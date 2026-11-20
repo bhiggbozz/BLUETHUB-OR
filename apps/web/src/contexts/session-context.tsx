@@ -21,6 +21,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { setIsRecording, setSessionIdRef } from '@/store/class-action-slice';
 import toast from 'react-hot-toast';
+import { BOARD_COORD_SPACE, readRecordingAspect } from '@/utils/board-space';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -398,6 +399,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         deviceType: string;
         screenWidth: number;
         screenHeight: number;
+        coordSpace?: typeof BOARD_COORD_SPACE;
+        boardAspectRatio?: number;
       } | undefined;
 
       try {
@@ -430,6 +433,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             deviceType: /mobile/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
             screenWidth: window.innerWidth,
             screenHeight: window.innerHeight,
+            // New recordings store board-normalized points, at the shape the
+            // board locked to (utils/board-space.ts).
+            coordSpace: BOARD_COORD_SPACE,
+            boardAspectRatio: readRecordingAspect(),
           };
 
           //console.log('[SessionContext] Built metadata for session:', metadata.lessonId);
@@ -454,6 +461,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             deviceType: /mobile/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
             screenWidth: window.innerWidth,
             screenHeight: window.innerHeight,
+            // New recordings store board-normalized points (utils/board-space.ts).
+            coordSpace: BOARD_COORD_SPACE,
+            boardAspectRatio: readRecordingAspect(),
           };
 
           console.warn('[SessionContext] activeLesson missing; using fallback session metadata');
@@ -482,6 +492,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           deviceType: /mobile/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
           screenWidth: window.innerWidth,
           screenHeight: window.innerHeight,
+          coordSpace: BOARD_COORD_SPACE,
+          boardAspectRatio: readRecordingAspect(),
         };
       }
 
@@ -582,6 +594,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         deviceType: string;
         screenWidth: number;
         screenHeight: number;
+        coordSpace?: typeof BOARD_COORD_SPACE;
+        boardAspectRatio?: number;
       } | undefined;
 
       if (existingSession) {
@@ -593,6 +607,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           deviceType: existingSession.recording.deviceType,
           screenWidth: existingSession.recording.screenWidth,
           screenHeight: existingSession.recording.screenHeight,
+          // A resumed session keeps the coordinate space it was started with.
+          coordSpace: existingSession.recording.coordSpace,
+          boardAspectRatio: existingSession.recording.boardAspectRatio,
         };
       }
 

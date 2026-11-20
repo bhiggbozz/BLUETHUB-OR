@@ -30,6 +30,9 @@ export type BoardDataMessage =
       /** Additive, not part of the backend brief — "eraser" renders with
        * destination-out compositing. Optional/absent means a normal stroke. */
       strokeType?: "stroke" | "eraser";
+      /** Normalized-board marker + aspect ratio (client-to-client only). */
+      cs?: "board-normalized-v1";
+      ar?: number;
     }
   | { t: "remove"; id: string }
   | { t: "clear"; b: number }
@@ -70,11 +73,13 @@ export function strokeSegmentToWireMessage(
     ts: Date.now() + serverOffsetMs - startedAtMs,
     b: segment.currentBoard,
     strokeType: segment.strokeType,
+    cs: segment.cs,
+    ar: segment.ar,
   };
 }
 
 export function wireStrokeToHubStroke(msg: Extract<BoardDataMessage, { t: "stroke" }>): HubStroke {
-  return { id: msg.id, pts: msg.pts, c: msg.c, w: msg.w, ts: msg.ts, currentBoard: msg.b, strokeType: msg.strokeType };
+  return { id: msg.id, pts: msg.pts, c: msg.c, w: msg.w, ts: msg.ts, currentBoard: msg.b, strokeType: msg.strokeType, cs: msg.cs, ar: msg.ar };
 }
 
 /** Default hold-back before a viewer draws an incoming main-board stroke, so

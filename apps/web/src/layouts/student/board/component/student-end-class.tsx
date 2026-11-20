@@ -12,6 +12,7 @@ import { useSession } from "@/contexts/session-context";
 import { useStudentSessionUpload, type StudentUploadResults } from "@/hooks/useStudentSessionUpload";
 import { boardSessionService, type GroupContentManifestPayload } from "@/services/board-session";
 import type { RootState } from "@/store";
+import { manifestBoardDimensions, manifestCoordFields } from "@/utils/board-space";
 import {
   getSession,
   cleanupEntireSession,
@@ -241,6 +242,8 @@ const StudentEndClass = () => {
     return {
       groupId,
       contentId,
+      // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+      ...manifestCoordFields(session.recording),
       stats: {
         totalDurationMs: session.recording.totalDurationMs,
         totalDurationFormatted: formatDuration(session.recording.totalDurationMs),
@@ -255,7 +258,7 @@ const StudentEndClass = () => {
       strokeBatches: strokeBatchesManifest,
       boards: Array.from(boardIndices).sort().map(index => ({
         index,
-        dimensions: { width: session.recording.screenWidth, height: session.recording.screenHeight },
+        dimensions: manifestBoardDimensions(session.recording),
         strokeCount: allStrokeBatches.flatMap(b => b.strokes).filter(s => s.currentBoard === index).length,
       })),
       boardSwitches: session.boardEvents.map(e => ({

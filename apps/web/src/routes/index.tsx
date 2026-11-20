@@ -221,27 +221,7 @@ const router = createBrowserRouter([
             <Provider store={store}><Replay /></Provider>
         </ErrorBoundary>
     },
-    {
-        // Top-level and role-agnostic — every signed-in role (Student, Parent,
-        // SubjectTeacher, ClassTeacher, HeadTeacher, Administrator,
-        // SuperAdministrator) can read the school calendar at the same URL,
-        // reached via a "Calendar" nav item in each role's own sidebar.
-        path: '/calendar',
-        element: <ErrorBoundary fallbackMessage="Calendar page error">
-            <Provider store={store}>
-                <CalendarProtectedRoute>
-                    <CalendarLayout />
-                </CalendarProtectedRoute>
-            </Provider>
-        </ErrorBoundary>,
-        children: [
-            { index: true, element: <CalendarPage /> },
-            {
-                path: 'setup',
-                element: <CalendarSetupProtectedRoute><CalendarSetupWizard /></CalendarSetupProtectedRoute>,
-            },
-        ],
-    },
+
     {
         path: "*",
         element: <NotFound />,
@@ -434,6 +414,27 @@ const router = createBrowserRouter([
                 path: 'attendance-analytics',
                 element: <AttendanceAnalytics />
             },
+                {
+        // Top-level and role-agnostic — every signed-in role (Student, Parent,
+        // SubjectTeacher, ClassTeacher, HeadTeacher, Administrator,
+        // SuperAdministrator) can read the school calendar at the same URL,
+        // reached via a "Calendar" nav item in each role's own sidebar.
+        path: 'calendar',
+        element: <ErrorBoundary fallbackMessage="Calendar page error">
+            <Provider store={store}>
+                <CalendarProtectedRoute>
+                    <CalendarLayout />
+                </CalendarProtectedRoute>
+            </Provider>
+        </ErrorBoundary>,
+        children: [
+            { index: true, element: <CalendarPage /> },
+            {
+                path: 'setup',
+                element: <CalendarSetupProtectedRoute><CalendarSetupWizard /></CalendarSetupProtectedRoute>,
+            },
+        ],
+    },
             {
                 path: 'assessment',
                 children: [

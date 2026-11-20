@@ -26,7 +26,7 @@ const CalendarLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuthContext();
-  const isSetup = location.pathname.startsWith("/calendar/setup");
+  const isSetup = location.pathname.startsWith("/admin/calendar/setup");
   const dashboardPath = dashboardPathFor(user?.roleName);
 
   return (

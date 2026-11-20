@@ -119,7 +119,8 @@ export const schoolService = {
       },
     );
   },
-  schoolLogo: (file: File) => {
+  /** `onProgress` receives the real upload percentage (0-100) when the browser reports it. */
+  schoolLogo: (file: File, onProgress?: (percent: number) => void) => {
     const formData = new FormData();
     formData.append("logo", file); // ← was "file", must be "logo"
     return API.put<TResponse<unknown>>(endpoints.schoolLogo, formData, {
@@ -127,6 +128,9 @@ export const schoolService = {
             "Content-Type": "multipart/form-data",
             "X-Tenant-ID": X_Tenant_ID,
         },
+        onUploadProgress: onProgress
+          ? (e) => { if (e.total) onProgress(Math.round((e.loaded / e.total) * 100)); }
+          : undefined,
     });
 },
   deleteSubjects:(data: IdeleteSubjects) => {

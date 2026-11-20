@@ -16,7 +16,7 @@ export function CalendarEmptyState({ access }: { access: CalendarWriteAccess }) 
         <p className="max-w-xs text-xs text-muted-foreground">
           Define your session and terms so everyone in the school can see the academic calendar.
         </p>
-        <Button onClick={() => navigate("/calendar/setup")} className="mt-1 bg-forestBlue-light hover:bg-forestBlue-light/90">
+        <Button onClick={() => navigate("/admin/calendar/setup")} className="mt-1 bg-forestBlue-light hover:bg-forestBlue-light/90">
           Set up your academic year
         </Button>
       </div>

@@ -167,80 +167,131 @@ function PresentAbsentBar({ present, absent }: { present: number; absent: number
   );
 }
 
-function RateBarList({
-  items,
-  fill,
-  emptyText,
-}: {
-  items: AttendanceAnalyticsItem[];
-  fill: string;
-  emptyText: string;
-}) {
+/** One row per class or subject: name and counts on top, a slim rate track below. */
+function RateBarList({ items, emptyText }: { items: AttendanceAnalyticsItem[]; emptyText: string }) {
   if (items.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>;
   }
   return (
-    <div className="space-y-3">
+    <ul className="space-y-4">
       {items.map((it) => {
         const rate = Math.max(0, Math.min(100, it.attendanceRate));
         return (
-          <div key={it.id} className="flex items-center gap-2 sm:gap-3">
-            <div className="w-24 sm:w-44 shrink-0 min-w-0">
-              <p className="truncate text-xs font-semibold text-foreground" title={it.name}>
+          <li key={it.id}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="min-w-0 truncate text-sm font-medium text-foreground" title={it.name}>
                 {it.name}
               </p>
-              <p className="text-[10px] text-muted-foreground">
-                {it.sessions} session{it.sessions === 1 ? "" : "s"} · {it.present}/{it.expected} present
+              <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {it.present} / {it.expected} · <span className="font-semibold text-foreground">{it.attendanceRate}%</span>
               </p>
             </div>
-            <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-muted">
-              <div
-                className="absolute inset-y-0 left-0 rounded-md transition-all"
-                style={{ width: `${rate}%`, backgroundColor: fill }}
-              />
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-chestnut/10">
+              <div className="h-full rounded-full bg-chestnut transition-[width] duration-500 ease-out" style={{ width: `${rate}%` }} />
             </div>
-            <div className="w-11 shrink-0 text-right">
-              <p className="text-xs font-bold text-foreground">{it.attendanceRate}%</p>
-              <p className="text-[10px] font-medium text-rose-500">{it.absent} absent</p>
-            </div>
-          </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              {it.sessions} session{it.sessions === 1 ? "" : "s"}
+              {it.absent > 0 && <span className="text-rose-500 dark:text-rose-400"> · {it.absent} absent</span>}
+            </p>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
-function TrendBars({ buckets }: { buckets: AttendanceAnalyticsBucket[] }) {
+/**
+ * Attendance rate per period, in time order. Same language as the dashboard's
+ * Subject Performance card: one faded series, with the latest period that had
+ * sessions as the one solid bar. A period with no sessions is "no data", not
+ * 0% attendance, so it gets a dashed baseline instead of a bar.
+ */
+function TrendCard({ buckets }: { buckets: AttendanceAnalyticsBucket[] }) {
   const rows = buckets.map((b) => ({
     label: b.label,
     rate: round1(b.totals.attendanceRate),
     absent: b.totals.absent,
+    hasData: b.totals.sessions > 0,
   }));
+  const withData = rows.filter((r) => r.hasData);
+  const latest = withData[withData.length - 1];
+  const previous = withData[withData.length - 2];
+  const change = latest && previous ? round1(latest.rate - previous.rate) : null;
+  const overall = buckets.reduce(
+    (acc, b) => ({ present: acc.present + b.totals.present, expected: acc.expected + b.totals.expected }),
+    { present: 0, expected: 0 },
+  );
+  const overallRate = overall.expected > 0 ? round1((overall.present / overall.expected) * 100) : 0;
+
   return (
-    <div className="flex h-48 items-end gap-2 sm:gap-3">
-      {rows.map((r) => {
-        const h = Math.max(3, Math.min(100, r.rate));
-        return (
-          <div key={r.label} className="flex h-full min-w-0 flex-1 flex-col items-center">
-            <span className="text-[10px] font-bold text-foreground">{r.rate}%</span>
-            <div className="flex min-h-0 w-full flex-1 items-end justify-center">
-              <div
-                className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-forestBlue-light to-forestBlue-light/70"
-                style={{ height: `${h}%` }}
-              />
-            </div>
-            <span className="mt-1 w-full truncate text-center text-[9px] text-muted-foreground" title={r.label}>
-              {r.label}
-            </span>
-            {r.absent > 0 && (
-              <span className="w-full truncate text-center text-[9px] text-rose-500" title={`${r.absent} absent`}>
-                -{r.absent}
+    <section className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Attendance trend</h3>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Attendance rate per period</p>
+        </div>
+        <div className="text-left sm:text-right">
+          {change !== null && latest && previous && (
+            <p className="text-[11px] text-muted-foreground">
+              <span
+                className={`font-semibold ${change >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}
+              >
+                {change >= 0 ? "+" : ""}
+                {change} pts
+              </span>{" "}
+              {latest.label} vs {previous.label}
+            </p>
+          )}
+          <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+            {overallRate}% across {withData.length} of {rows.length} periods with sessions
+          </p>
+        </div>
+      </div>
+
+      <ul className="mt-2 flex items-stretch gap-1.5 overflow-x-auto pt-6 pb-1 sm:gap-2" aria-label="Attendance rate per period">
+        {rows.map((r) => {
+          const isLatest = r === latest;
+          return (
+            <li
+              key={r.label}
+              className="group flex min-w-[44px] flex-1 flex-col items-center"
+              title={r.hasData ? `${r.label}: ${r.rate}% · ${r.absent} absent` : `${r.label}: no sessions`}
+            >
+              <div className="relative flex h-44 w-full items-end sm:h-52">
+                {r.hasData ? (
+                  <div
+                    className={`relative w-full rounded-[3px] transition-[height,background-color] duration-300 ease-out ${
+                      isLatest ? "bg-chestnut" : "bg-chestnut/25 group-hover:bg-chestnut/40"
+                    }`}
+                    style={{ height: `${Math.max(2, Math.min(100, r.rate))}%` }}
+                  >
+                    <span
+                      className={`absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold tabular-nums text-foreground transition-opacity ${
+                        isLatest ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {r.rate}%
+                    </span>
+                  </div>
+                ) : (
+                  <div className="w-full border-t border-dashed border-chestnut/25" />
+                )}
+              </div>
+              <span
+                className={`mt-2 w-full truncate text-center text-[11px] leading-tight ${
+                  isLatest ? "font-semibold text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {r.label}
               </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
+              <span className="h-4 w-full truncate text-center text-[10px] leading-4 text-muted-foreground">
+                {r.hasData ? (r.absent > 0 ? <span className="text-rose-500 dark:text-rose-400">{r.absent} absent</span> : "") : "no sessions"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -733,40 +784,36 @@ const AttendanceAnalytics = () => {
               <PresentAbsentBar present={totals!.present} absent={totals!.absent} />
 
               {/* ── Trend (multi-bucket periods) ── */}
-              {data.buckets.length > 1 && (
-                <section className="rounded-xl border border-border bg-card p-4">
-                  <h3 className="text-sm font-semibold text-foreground">Attendance trend</h3>
-                  <p className="mb-3 text-[11px] text-muted-foreground">Attendance rate per period</p>
-                  <TrendBars buckets={data.buckets} />
-                </section>
-              )}
+              {data.buckets.length > 1 && <TrendCard buckets={data.buckets} />}
 
               {/* ── By class / by subject ── */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <section className="rounded-xl border border-border bg-card p-4">
-                  <div className="mb-4 flex items-center gap-2">
-                    <School className="h-4 w-4 text-forestBlue-light" />
-                    <h3 className="text-sm font-semibold text-foreground">By Class</h3>
-                    <span className="ml-auto text-[11px] text-muted-foreground">{byClass.length} classes</span>
+                  <div className="mb-5 flex items-start gap-2">
+                    <School className="mt-0.5 h-4 w-4 text-chestnut" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">By Class</h3>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">Present of expected, highest first</p>
+                    </div>
+                    <span className="ml-auto text-[11px] text-muted-foreground">
+                      {byClass.length} {byClass.length === 1 ? "class" : "classes"}
+                    </span>
                   </div>
-                  <RateBarList
-                    items={byClass}
-                    fill="var(--color-forestBlue-light)"
-                    emptyText="No class-level attendance captured for this period."
-                  />
+                  <RateBarList items={byClass} emptyText="No class-level attendance captured for this period." />
                 </section>
 
                 <section className="rounded-xl border border-border bg-card p-4">
-                  <div className="mb-4 flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-forestBlue-strong" />
-                    <h3 className="text-sm font-semibold text-foreground">By Subject</h3>
-                    <span className="ml-auto text-[11px] text-muted-foreground">{bySubject.length} subjects</span>
+                  <div className="mb-5 flex items-start gap-2">
+                    <BookOpen className="mt-0.5 h-4 w-4 text-chestnut" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">By Subject</h3>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">Present of expected, highest first</p>
+                    </div>
+                    <span className="ml-auto text-[11px] text-muted-foreground">
+                      {bySubject.length} {bySubject.length === 1 ? "subject" : "subjects"}
+                    </span>
                   </div>
-                  <RateBarList
-                    items={bySubject}
-                    fill="var(--color-forestBlue-strong)"
-                    emptyText="No subject-level attendance captured for this period."
-                  />
+                  <RateBarList items={bySubject} emptyText="No subject-level attendance captured for this period." />
                 </section>
               </div>
 

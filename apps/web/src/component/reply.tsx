@@ -19,6 +19,8 @@ import toast from 'react-hot-toast';
 import { getImage } from '@/services/class-media';
 import { base64ToUint8 } from '@/utils';
 import { gzipDecompress } from '@/utils/gzip';
+import { BOARD_ASPECT, BOARD_COORD_SPACE, fitBoard, isNormalizedPoints, shouldSuggestRotate, widthToPx } from '@/utils/board-space';
+import RotateHint from '@/component/rotate-hint';
 import PdfScrollViewer from '@/component/pdf-scroll-viewer';
 
 // ─── local helper — converts "MM:SS" or "HH:MM:SS" → milliseconds ────────────
@@ -394,6 +396,10 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
   const boardSwitchTimelineRef = useRef<Array<{ timestampMs: number; toBoard: number }>>([]);
   /** Teacher's recording dimensions; null until manifest is parsed. */
   const recordedBoardDimsRef = useRef<{ width: number; height: number } | null>(null);
+  /** Aspect ratio stored with normalized recordings (manifest boardAspectRatio). */
+  const recordedAspectRef = useRef<number | null>(null);
+  /** True once any loaded stroke is in normalized board space. */
+  const hasNormalizedStrokesRef = useRef(false);
 
   // ─────────────────────────────────────────────────────────────────────────
   // THE SYNC ANCHOR
@@ -680,9 +686,11 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
           const parsed = JSON.parse(raw) as IActions;
           boardSwitchTimelineRef.current = parsed.boardSwitchTimeline ?? [];
           recordedBoardDimsRef.current = parsed.recordedBoardDimensions ?? null;
+          recordedAspectRef.current = parsed.boardAspectRatio && parsed.boardAspectRatio > 0 ? parsed.boardAspectRatio : null;
         } else {
           boardSwitchTimelineRef.current = [];
           recordedBoardDimsRef.current = null;
+          recordedAspectRef.current = null;
         }
       } catch (err) {
         console.error('Failed to parse replay manifest media actions:', err);
@@ -723,14 +731,29 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
         // sessionStrokesList is already filtered to the latest active session.
         const sessionStrokes = sessionStrokesList;
 
+        // How to read each stroke's points (see utils/board-space.ts):
+        //   • recording marked coordSpace="board-normalized-v1" → normalized 0..1
+        //   • otherwise decide per stroke: all values in 0..1 → normalized,
+        //     anything larger → LEGACY pixels from before normalization.
+        let recordingIsNormalized = false;
+        try {
+          const manifestRaw = localStorage.getItem('currentBatches');
+          recordingIsNormalized = !!manifestRaw && (JSON.parse(manifestRaw) as IActions).coordSpace === BOARD_COORD_SPACE;
+        } catch { /* fall back to per-stroke detection */ }
+
         const results = await Promise.allSettled(
           sessionStrokes.map(async (comp): Promise<Stroke> => {
             const binary = base64ToUint8(comp.data);
             const json = await gzipDecompress(binary);
             const points = JSON.parse(json) as number[];
+            const coordSpace: Stroke["coordSpace"] =
+              recordingIsNormalized || (Array.isArray(points) && isNormalizedPoints(points))
+                ? BOARD_COORD_SPACE
+                : "legacy-px";
             return {
               id: comp.id,
               points,
+              coordSpace,
               color: comp.color,
               width: comp.width,
               currentBoard: comp.currentBoard,
@@ -753,6 +776,7 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
           (a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0)
         );
 
+        hasNormalizedStrokesRef.current = sorted.some((s) => s.coordSpace === BOARD_COORD_SPACE);
         preloadedStrokesRef.current = sorted;
         setStrokes(sorted); // for UI count display only
 
@@ -2008,21 +2032,28 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
           className="relative h-full bg-[#f0f2f5] rounded-lg shadow-lg border border-gray-200 overflow-hidden"
         >
           {(() => {
-            // Scale recorded coordinate space to fit the current display size
-            // while preserving aspect ratio (letterboxed on the short axis).
+            // ── Board rectangle ────────────────────────────────────────────────
+            // Fit the largest rectangle of the RECORDED aspect ratio into the
+            // player and centre it (letterbox bars fill the rest). Ratio source,
+            // in order: the ratio stored with the recording, the recorded board
+            // dimensions, 16:9 for normalized data with neither. A legacy
+            // recording with no dimensions keeps the old full-area, 1:1 drawing.
             const recW = recordedBoardDimsRef.current?.width ?? 0;
             const recH = recordedBoardDimsRef.current?.height ?? 0;
             const hasRecordedDims = recW > 0 && recH > 0;
-            const boardScale = hasRecordedDims
-              ? Math.min(dimensions.width / recW, dimensions.height / recH)
-              : 1;
-            const boardOffsetX = hasRecordedDims
-              ? (dimensions.width - recW * boardScale) / 2
-              : 0;
-            const boardOffsetY = hasRecordedDims
-              ? (dimensions.height - recH * boardScale) / 2
-              : 0;
+            const aspect =
+              recordedAspectRef.current ??
+              (hasRecordedDims ? recW / recH : hasNormalizedStrokesRef.current ? BOARD_ASPECT : null);
+            const board = aspect
+              ? fitBoard(dimensions.width, dimensions.height, aspect)
+              : { x: 0, y: 0, width: dimensions.width, height: dimensions.height };
+            // LEGACY pixel strokes: uniform scale from the recorded pixel space
+            // onto this board (same maths the player used before normalization).
+            const legacyScale = hasRecordedDims ? board.width / recW : 1;
             return (
+              <>
+              {/* Wide recording on an upright phone: suggest rotating for a bigger board. */}
+              <RotateHint show={!!aspect && shouldSuggestRotate(aspect, dimensions.width, dimensions.height)} />
               <Stage
                 width={dimensions.width}
                 height={dimensions.height}
@@ -2031,48 +2062,49 @@ export default function Replay({ sessionId, onFinished, lessonId }: ReplayProps 
                 {/* Outer background + white board area (letterboxed) */}
                 <Layer listening={false}>
                   <Rect x={0} y={0} width={dimensions.width} height={dimensions.height} fill="#f0f2f5" />
-                  <Rect
-                    x={boardOffsetX}
-                    y={boardOffsetY}
-                    width={hasRecordedDims ? recW * boardScale : dimensions.width}
-                    height={hasRecordedDims ? recH * boardScale : dimensions.height}
-                    fill="white"
-                  />
+                  <Rect x={board.x} y={board.y} width={board.width} height={board.height} fill="white" />
                 </Layer>
 
-                {/* Drawing layer — scaled from recorded coord space to display space */}
-                <Layer
-                  listening={false}
-                  x={boardOffsetX}
-                  y={boardOffsetY}
-                  scaleX={boardScale}
-                  scaleY={boardScale}
-                >
-                  {drawn.map((stroke) => (
-                    <Line
-                      key={stroke.id}
-                      points={stroke.points}
-                      stroke={stroke.type === 'eraser' ? 'white' : stroke.color}
-                      // Use the actual recorded width, not a hardcoded guess — the
-                      // teacher board writes 2 (pen) / 30 (eraser) at capture time
-                      // (class.tsx), and this Layer is already scaled via
-                      // scaleX/scaleY below, which proportionally scales strokeWidth
-                      // too. Rendering at a fixed 4/20 regardless of the real value
-                      // made every pen stroke render at double its actual thickness,
-                      // which can visually merge/obscure adjacent strokes (e.g. tight
-                      // cursive letters) that were never actually missing from the data.
-                      strokeWidth={stroke.width || (stroke.type === 'eraser' ? 30 : 2)}
-                      lineCap="round"
-                      lineJoin="round"
-                      tension={0.4}
-                      opacity={stroke.type === 'eraser' ? 1 : 0.9}
-                      globalCompositeOperation={
-                        stroke.type === 'eraser' ? 'destination-out' : 'source-over'
-                      }
-                    />
-                  ))}
+                {/* Drawing layer. Each Line carries its own transform so normalized
+                    and legacy strokes keep their recorded order (the eraser's
+                    destination-out depends on it). */}
+                <Layer listening={false}>
+                  {drawn.map((stroke) => {
+                    const normalized = stroke.coordSpace === BOARD_COORD_SPACE;
+                    const isEraser = stroke.type === 'eraser';
+                    return (
+                      <Line
+                        key={stroke.id}
+                        points={stroke.points}
+                        x={board.x}
+                        y={board.y}
+                        // Denormalize: scaling by the board size turns 0..1
+                        // fractions into pixels on THIS screen. Stroke width is
+                        // not scaled by that (strokeScaleEnabled=false); it is
+                        // set from board width below, so thickness stays
+                        // proportional without stretching on the long axis.
+                        scaleX={normalized ? board.width : legacyScale}
+                        scaleY={normalized ? board.height : legacyScale}
+                        strokeScaleEnabled={!normalized}
+                        stroke={isEraser ? 'white' : stroke.color}
+                        // Normalized: width is in 1/10000 of board width. Legacy:
+                        // recorded pixels (2 pen / 30 eraser), scaled with the line.
+                        strokeWidth={
+                          normalized
+                            ? widthToPx(stroke.width || (isEraser ? 300 : 15), board)
+                            : stroke.width || (isEraser ? 30 : 2)
+                        }
+                        lineCap="round"
+                        lineJoin="round"
+                        tension={0.4}
+                        opacity={isEraser ? 1 : 0.9}
+                        globalCompositeOperation={isEraser ? 'destination-out' : 'source-over'}
+                      />
+                    );
+                  })}
                 </Layer>
               </Stage>
+              </>
             );
           })()}
 

@@ -41,7 +41,7 @@ const AdminLayout = () => {
               [&::-webkit-scrollbar-thumb]:bg-gray-400"
           >
             <SchoolRef mode="wallpaper" className="min-h-full">
-              <div className="">
+              <div className="p-2">
                 <Outlet context={{ openMobileNav: () => setMobileNavOpen(true) }} />
               </div>
             </SchoolRef>

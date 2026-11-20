@@ -1,36 +1,19 @@
 import { useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AxiosError } from "axios";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  Mail,
-  Menu,
-  User,
-  UserPlus,
-  UserX,
-} from "lucide-react";
+import { ArrowRight, Loader2, Mail, UserPlus } from "lucide-react";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@bluethub/ui-kit";
 import { parentService, type CreateParentData } from "@/services/parent";
 import StudentMultiSelect from "@/component/student-multi-select";
+import { MAX_STUDENTS_PER_PARENT, Notice, ParentPageShell, extractMsg } from "./shared";
 
-const MAX_STUDENTS = 10;
-
-const inputCls =
-  "w-full ring-2 ring-chestnut/15 focus:ring-chestnut/40 border-0 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-800 placeholder:text-gray-300 outline-none bg-white";
-
-function extractMsg(err: unknown, fallback: string): string {
-  return err instanceof AxiosError
-    ? err.response?.data?.responseMessage ?? err.response?.data?.message ?? err.message ?? fallback
-    : (err as Error).message ?? fallback;
-}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CreateParentPage = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
-  // ── Form ─────────────────────────────────────────────────────────────────
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
 
   const toggleStudent = (id: string) => {
@@ -39,7 +22,7 @@ const CreateParentPage = () => {
       if (next.has(id)) {
         next.delete(id);
       } else {
-        if (next.size >= MAX_STUDENTS) return prev;
+        if (next.size >= MAX_STUDENTS_PER_PARENT) return prev;
         next.add(id);
       }
       return next;
@@ -49,12 +32,21 @@ const CreateParentPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [invalidStudentIds, setInvalidStudentIds] = useState<string[]>([]);
-  const [result, setResult] = useState<CreateParentData | null>(null);
+  const [result, setResult] = useState<{ data: CreateParentData; name: string; email: string } | null>(null);
 
-  const canSubmit = firstName.trim() && lastName.trim() && email.trim() && selectedStudentIds.size > 0;
+  const emailValid = EMAIL_RE.test(email.trim());
+  // Everything the backend needs, as a checklist the admin can see.
+  const missing = [
+    !firstName.trim() && "first name",
+    !lastName.trim() && "last name",
+    !emailValid && "a valid email",
+    selectedStudentIds.size === 0 && "at least one student",
+  ].filter(Boolean) as string[];
+  const canSubmit = missing.length === 0;
 
-  const handleSubmit = async () => {
-    if (!canSubmit) return;
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit || submitting) return;
     setSubmitting(true);
     setErrorMsg("");
     setInvalidStudentIds([]);
@@ -66,12 +58,12 @@ const CreateParentPage = () => {
         parentEmail: email.trim(),
         studentIds: Array.from(selectedStudentIds),
       });
-      setResult(res.data.data);
-      setManageParentId(res.data.data.parentId);
+      setResult({ data: res.data.data, name: `${firstName.trim()} ${lastName.trim()}`, email: email.trim() });
       // Reset the form so the admin can register another parent right away.
       setFirstName("");
       setLastName("");
       setEmail("");
+      setEmailTouched(false);
       setSelectedStudentIds(new Set());
     } catch (err) {
       const anyErr = err as AxiosError<{ data?: { invalidStudentIds?: string[] } }>;
@@ -82,223 +74,168 @@ const CreateParentPage = () => {
     }
   };
 
-  // ── Manage an existing parent (unlink student / deactivate) ───────────────
-  // Operates on a parentId — from a creation above, from Search Parents
-  // (which deep-links here via ?parentId=), or entered manually.
-  const [searchParams] = useSearchParams();
-  const [manageParentId, setManageParentId] = useState(searchParams.get("parentId") ?? "");
-  const [unlinkStudentId, setUnlinkStudentId] = useState("");
-  const [unlinking, setUnlinking] = useState(false);
-  const [deactivating, setDeactivating] = useState(false);
-  const [manageMsg, setManageMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const handleUnlink = async () => {
-    if (!manageParentId.trim() || !unlinkStudentId.trim()) return;
-    setUnlinking(true);
-    setManageMsg(null);
-    try {
-      await parentService.removeStudentParent({
-        parentId: manageParentId.trim(),
-        studentId: unlinkStudentId.trim(),
-      });
-      setManageMsg({ ok: true, text: "Student unlinked from this parent." });
-      setUnlinkStudentId("");
-    } catch (err) {
-      setManageMsg({ ok: false, text: extractMsg(err, "Failed to unlink student.") });
-    } finally {
-      setUnlinking(false);
-    }
-  };
-
-  const handleDeactivate = async () => {
-    if (!manageParentId.trim()) return;
-    setDeactivating(true);
-    setManageMsg(null);
-    try {
-      await parentService.deactivateParent(manageParentId.trim());
-      setManageMsg({ ok: true, text: "Parent account deactivated — they can no longer log in." });
-    } catch (err) {
-      setManageMsg({ ok: false, text: extractMsg(err, "Failed to deactivate parent.") });
-    } finally {
-      setDeactivating(false);
-    }
-  };
-
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="backdrop-blur-sm lg:rounded-2xl border border-white/20 overflow-hidden bg-white/70">
-        <div className="flex gap-2 items-center px-5 h-20 bg-chestnut">
-          <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-          <div className="">
-            <h2 className="font-semibold text-base text-white leading-none">Attach Student to Parent</h2>
-            <p className="text-white/60 text-[11px] mt-1">
-              Link students to a parent account that already exists — this does not create a parent.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-6">
-          {/* ── Result banner ── */}
+    <ParentPageShell
+      title="Register a parent"
+      description="Create a parent account and link it to their children. Parents sign in to follow attendance and set practice quizzes."
+    >
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-4">
           {result && (
-            <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-              <div className="text-sm text-emerald-700">
-                <p className="font-semibold">
-                  {result.parentCreated
-                    ? "New parent account created — credentials emailed to them."
-                    : "Added to existing parent account — no email sent."}
+            <Notice
+              tone="success"
+              title={
+                result.data.parentCreated
+                  ? `Account created for ${result.name}`
+                  : `${result.name} already had an account, so the students were linked to it`
+              }
+            >
+              {result.data.parentCreated ? (
+                <p>
+                  Sign-in details were emailed to {result.email}
+                  {result.data.username && (
+                    <>
+                      {" "}· username <span className="font-mono font-semibold">{result.data.username}</span>
+                    </>
+                  )}
                 </p>
-                {result.parentCreated && result.username && (
-                  <p className="mt-0.5 text-xs">
-                    Username: <span className="font-mono font-semibold">{result.username}</span>
-                  </p>
-                )}
-                <p className="mt-0.5 text-xs">
-                  {result.linkedStudentIds.length} student(s) newly linked
-                  {result.alreadyLinkedStudentIds.length > 0 &&
-                    ` · ${result.alreadyLinkedStudentIds.length} already linked`}
-                </p>
-                <p className="mt-0.5 text-[11px] font-mono text-emerald-600/80">Parent ID: {result.parentId}</p>
-              </div>
-            </div>
+              ) : (
+                <p>No email was sent. They sign in with their existing details.</p>
+              )}
+              <p className="mt-1">
+                {result.data.linkedStudentIds.length} student{result.data.linkedStudentIds.length === 1 ? "" : "s"} linked
+                {result.data.alreadyLinkedStudentIds.length > 0 && ` · ${result.data.alreadyLinkedStudentIds.length} were already linked`}
+                {" · "}
+                <Link to="/admin/registration/parent/search" className="font-semibold underline underline-offset-2">
+                  View in Find & manage
+                </Link>
+              </p>
+            </Notice>
           )}
 
           {errorMsg && (
-            <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-xl px-4 py-3.5">
-              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
-              <div className="text-sm text-red-600">
-                <p>{errorMsg}</p>
-                {invalidStudentIds.length > 0 && (
-                  <p className="mt-0.5 text-xs">Invalid student ids: {invalidStudentIds.join(", ")}</p>
-                )}
-              </div>
-            </div>
+            <Notice tone="error" title="The parent wasn't registered">
+              <p>{errorMsg}</p>
+              {invalidStudentIds.length > 0 && (
+                <p className="mt-1">These students couldn't be linked: {invalidStudentIds.join(", ")}</p>
+              )}
+            </Notice>
           )}
 
-          {/* ── Form ── */}
-          <section className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5" /> First Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="e.g. Adaeze"
-                  className={inputCls}
+          <Card className="gap-0 py-0">
+            <form onSubmit={handleSubmit} noValidate>
+              <CardHeader className="border-b border-border py-5">
+                <CardTitle className="text-sm">Parent details</CardTitle>
+                <CardDescription className="text-xs">All fields are required.</CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-5 py-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="parent-first" className="text-xs font-semibold">
+                      First name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="parent-first" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="e.g. Adaeze" autoComplete="off" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="parent-last" className="text-xs font-semibold">
+                      Last name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input id="parent-last" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="e.g. Okafor" autoComplete="off" />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="parent-email" className="text-xs font-semibold">
+                    Email <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="parent-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onBlur={() => setEmailTouched(true)}
+                      placeholder="parent@example.com"
+                      className="pl-9"
+                      aria-invalid={emailTouched && !!email && !emailValid}
+                      aria-describedby="parent-email-hint"
+                    />
+                  </div>
+                  <p id="parent-email-hint" className={`text-[11px] ${emailTouched && email && !emailValid ? "text-destructive" : "text-muted-foreground"}`}>
+                    {emailTouched && email && !emailValid
+                      ? "Enter a valid email address."
+                      : "Their sign-in details are sent here. If this email already belongs to a parent, the students are linked to that account instead."}
+                  </p>
+                </div>
+
+                <StudentMultiSelect
+                  selectedIds={selectedStudentIds}
+                  onToggle={toggleStudent}
+                  maxStudents={MAX_STUDENTS_PER_PARENT}
+                  label="Their children"
                 />
+              </CardContent>
+
+              <div className="flex flex-col-reverse items-stretch gap-3 border-t border-border px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[11px] text-muted-foreground" aria-live="polite">
+                  {canSubmit ? "Ready to register." : `Still needed: ${missing.join(", ")}.`}
+                </p>
+                <Button type="submit" disabled={!canSubmit || submitting}>
+                  {submitting ? <Loader2 className="animate-spin" /> : <UserPlus />}
+                  {submitting ? "Registering..." : "Register parent"}
+                </Button>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">
-                  Last Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="e.g. Funmi"
-                  className={inputCls}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5" /> Email <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="parent@example.com"
-                className={inputCls}
-              />
-              <p className="text-[10px] text-gray-400">
-                If this email already belongs to a parent in this school, the students below are linked to that
-                existing account instead of creating a new one.
-              </p>
-            </div>
-
-            {/* ── Student multi-select ── */}
-            <StudentMultiSelect selectedIds={selectedStudentIds} onToggle={toggleStudent} maxStudents={MAX_STUDENTS} />
-
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit || submitting}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold text-white bg-chestnut hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
-              {submitting ? "Creating..." : "Create / Link Parent"}
-            </button>
-          </section>
-
-          {/* ── Manage existing parent ── */}
-          <section className="border-t border-gray-100 pt-6 space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-gray-800">Manage an existing parent</h3>
-              <p className="text-[11px] text-gray-400 mt-0.5">
-                Find a parent via Search Parents and click "Manage", or paste a Parent ID directly.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700">Parent ID</label>
-              <input
-                value={manageParentId}
-                onChange={(e) => setManageParentId(e.target.value)}
-                placeholder="Paste a parent id"
-                className={inputCls}
-              />
-            </div>
-
-            {manageMsg && (
-              <div
-                className={`flex items-start gap-2 rounded-lg px-3 py-2.5 text-xs ${manageMsg.ok ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200"
-                  }`}
-              >
-                {manageMsg.ok ? <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
-                {manageMsg.text}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Student ID to unlink</label>
-                <input
-                  value={unlinkStudentId}
-                  onChange={(e) => setUnlinkStudentId(e.target.value)}
-                  placeholder="Paste a student id"
-                  className={inputCls}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleUnlink}
-                disabled={!manageParentId.trim() || !unlinkStudentId.trim() || unlinking}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {unlinking ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserX className="w-4 h-4" />}
-                Unlink
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleDeactivate}
-              disabled={!manageParentId.trim() || deactivating}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-red-600 border border-red-200 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {deactivating ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertCircle className="w-4 h-4" />}
-              Deactivate this parent
-            </button>
-            <p className="text-[10px] text-gray-400">
-              Blocks login. Student links are left intact — there is no reactivate endpoint yet.
-            </p>
-          </section>
+            </form>
+          </Card>
         </div>
+
+        <aside className="space-y-4">
+          <Card className="gap-0 py-0">
+            <CardHeader className="py-5">
+              <CardTitle className="text-sm">What happens next</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-5">
+              <ol className="space-y-4">
+                {[
+                  ["New email", "A parent account is created and their sign-in details are emailed to them."],
+                  ["Email already used", "Nothing new is created. The students are linked to the existing parent and no email is sent."],
+                  ["After sign-in", "They see only their own children: attendance, and practice quizzes from topics taught."],
+                ].map(([title, line], i) => (
+                  <li key={title} className="flex gap-3">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-chestnut/10 text-[11px] font-semibold text-chestnut">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-foreground">{title}</p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{line}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-0 py-0">
+            <CardContent className="space-y-2 py-5">
+              <p className="text-xs font-semibold text-foreground">Good to know</p>
+              <ul className="list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-muted-foreground">
+                <li>A parent can have up to {MAX_STUDENTS_PER_PARENT} children linked.</li>
+                <li>To add children to an existing parent later, use Attach students.</li>
+                <li>To unlink a child or deactivate a parent, use Find & manage.</li>
+              </ul>
+              <Link
+                to="/admin/registration/parent/search"
+                className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-chestnut hover:underline"
+              >
+                Find & manage parents <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
-    </div>
+    </ParentPageShell>
   );
 };
 

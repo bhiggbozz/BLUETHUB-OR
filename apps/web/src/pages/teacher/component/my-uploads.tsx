@@ -4,20 +4,37 @@ import "katex/dist/katex.min.css";
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
 import {
-  CheckCircle2, Loader2, Plus, Trash2, X,
+  AlertCircle, CheckCircle2, FileStack, Loader2, Pencil, Plus, RotateCw, Trash2,
 } from "lucide-react";
 import {
   questionJobService,
   type JobSummaryDto,
   type JobPreviewResponseData,
-  type QuestionPreviewResponse,
-  type OptionPreviewDto,
 } from "@/services/question-job";
 import { questionService, type CreateOptionPayload } from "@/services/question";
 import { useAuthContext } from "@/contexts/auth-context";
-import { Button, Dialog, DialogContent, DialogTitle } from "@bluethub/ui-kit";
-import TitleBar from "@/shared/title-bar";
-import { useNavigate } from "react-router-dom";
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  Textarea,
+} from "@bluethub/ui-kit";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import PageHeader from "@/component/page-header";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface ContentPart {
@@ -147,50 +164,24 @@ const parseContentPartsFromApi = (raw: unknown): ContentPart[] => {
   return [];
 };
 
-const statusPillClass = (status: string) => {
-  switch (status) {
-    case "Completed":          return "bg-emerald-50 text-emerald-600 border-emerald-200";
-    case "Failed":             return "bg-red-50 text-red-500 border-red-200";
-    case "Processing":         return "bg-blue-50 text-blue-600 border-blue-200";
-    case "PartiallyCompleted": return "bg-amber-50 text-amber-600 border-amber-200";
-    default:                   return "bg-slate-50 text-slate-500 border-slate-200";
-  }
+/** Jobs with questions to review (a partial extraction still has some). */
+const isReviewable = (status: string) => status === "Completed" || status === "PartiallyCompleted";
+
+const STATUS_STYLE: Record<string, { label: string; variant: "success" | "warning" | "destructive" | "info" | "outline" }> = {
+  Completed: { label: "Ready to review", variant: "success" },
+  PartiallyCompleted: { label: "Partly extracted", variant: "warning" },
+  Processing: { label: "Extracting…", variant: "info" },
+  Pending: { label: "Queued", variant: "outline" },
+  Failed: { label: "Failed", variant: "destructive" },
 };
 
-// ── Sub-components ─────────────────────────────────────────────────────────────
-const SummaryCard = ({
-  label, value, tone,
-}: {
-  label: string;
-  value: number;
-  tone: "default" | "pending" | "processing" | "completed" | "failed";
-}) => {
-  const cls = {
-    default:    "bg-slate-50 text-slate-600 border-slate-200",
-    pending:    "bg-amber-50 text-amber-600 border-amber-200",
-    processing: "bg-blue-50 text-blue-600 border-blue-200",
-    completed:  "bg-emerald-50 text-emerald-600 border-emerald-200",
-    failed:     "bg-red-50 text-red-500 border-red-200",
-  }[tone];
-  return (
-    <div className={`rounded-md border p-3 flex flex-col gap-1 ${cls}`}>
-      <p className="text-[11px] font-semibold uppercase tracking-widest opacity-70">{label}</p>
-      <p className="text-base font-bold">{value}</p>
-    </div>
-  );
+const formatDateTime = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? value
+    : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
-
-const DifficultyPicker = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => (
-  <select
-    value={value}
-    onChange={(e) => onChange(Number(e.target.value))}
-    className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-  >
-    {[1, 2, 3, 4].map((d) => (
-      <option key={d} value={d}>{DIFFICULTY_LABELS[d]}</option>
-    ))}
-  </select>
-);
 
 // ── KaTeX renderer ──────────────────────────────────────────────────────────
 const renderKatex = (html: string): string => {
@@ -228,94 +219,6 @@ const RenderedHtml = ({ html, className = "" }: { html: string; className?: stri
   );
 };
 
-// ── Preview Modal ─────────────────────────────────────────────────────────────
-const PreviewModal = ({
-  preview,
-  onClose,
-}: {
-  preview: QuestionPreviewResponse;
-  onClose: () => void;
-}) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-      {/* Modal header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <CheckCircle2 size={18} className="text-emerald-500" />
-          <div>
-            <h3 className="font-semibold text-slate-800 text-sm">Question Preview</h3>
-            <p className="text-[11px] text-slate-400">
-              {preview.questionType} · {preview.marksAllocation} mark{preview.marksAllocation !== 1 ? "s" : ""}
-              {preview.difficultyLevel ? ` · ${preview.difficultyLevel}` : ""}
-            </p>
-          </div>
-        </div>
-        <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors">
-          <X size={16} className="text-slate-500" />
-        </button>
-      </div>
-
-      {/* Modal body */}
-      <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-5">
-        {/* Question HTML */}
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mb-2">Question</p>
-          <RenderedHtml
-            html={preview.questionHtml}
-            className="text-slate-800"
-          />
-        </div>
-
-        {/* Options (Objective only) */}
-        {preview.options && preview.options.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest">Options</p>
-            {preview.options
-              .sort((a, b) => a.orderIndex - b.orderIndex)
-              .map((opt: OptionPreviewDto) => (
-                <div
-                  key={opt.id}
-                  className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${
-                    opt.isCorrect
-                      ? "border-emerald-400 bg-emerald-50"
-                      : "border-slate-200 bg-white"
-                  }`}
-                >
-                  <span
-                    className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold mt-0.5 ${
-                      opt.isCorrect ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {opt.optionLabel}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <RenderedHtml
-                      html={opt.optionHtml || opt.optionText}
-                      className="text-slate-700"
-                    />
-                  </div>
-                  {opt.isCorrect && (
-                    <CheckCircle2 size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                  )}
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-
-      {/* Modal footer */}
-      <div className="px-5 py-4 border-t border-slate-100 shrink-0 flex justify-end">
-        <button
-          onClick={onClose}
-          className="px-5 py-2.5 rounded-lg bg-chestnut text-white text-sm font-semibold hover:bg-chestnut/90 transition-colors cursor-pointer"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-);
-
 // ── Main component ─────────────────────────────────────────────────────────
 const ADMIN_ROLES = ["SuperAdministrator", "Administrator"];
 
@@ -337,7 +240,6 @@ const MyUploads = () => {
   const [jobs, setJobs] = useState<JobSummaryDto[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [summary, setSummary] = useState({ total: 0, pending: 0, processing: 0, completed: 0, failed: 0 });
-  const [preview, setPreview] = useState<QuestionPreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isSavingEditedQuestions, setIsSavingEditedQuestions] = useState(false);
@@ -376,6 +278,21 @@ const MyUploads = () => {
   };
 
   const fetchStatuses = () => fetchJobs(true);
+
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const handleRetry = async (jobId: string) => {
+    setRetryingId(jobId);
+    try {
+      await questionJobService.retryJob(jobId);
+      toast.success("Extraction restarted");
+      void fetchJobs(true);
+    } catch (err) {
+      const e = err as AxiosError<{ responseMessage?: string }>;
+      toast.error(e.response?.data?.responseMessage ?? "The job couldn't be restarted. Try again.");
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   const confirmProcessedJobDirect = async (jobId: string) => {
     await questionJobService.confirmJob(jobId);
@@ -727,7 +644,7 @@ const MyUploads = () => {
           textContent: plainText,
           questionType: question.questionType,
           difficultyLevel: Math.max(1, Math.min(4, Number(question.difficultyLevel) || 1)),
-          marksAllocation: Math.max(1, Math.min(4, Number(question.marksAllocation || question.difficultyLevel) || 1)),
+          marksAllocation: Math.max(1, Math.min(100, Number(question.marksAllocation) || 1)),
           correctAnswer: null,
           options: buildOptionsPayload(question),
           boardSessionId: null,
@@ -793,409 +710,431 @@ const MyUploads = () => {
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [jobs]);
 
+  const outlet = useOutletContext<{ openMobileNav?: () => void } | undefined>();
+  const uploadPath = isAdmin ? "/admin/assessment/upload-scan" : "/teacher/assessment/upload-scan";
+  const filing =
+    [previewFiling?.classroomName, previewFiling?.subjectName, previewFiling?.topicName, previewFiling?.subTopicName]
+      .map((v) => (v ?? "").trim())
+      .filter(Boolean)
+      .join(" · ") || [previewJob?.topicName, previewJob?.subTopicName].filter(Boolean).join(" · ");
+
+  const tiles: { label: string; value: number; tone: string }[] = [
+    { label: "All uploads", value: summary.total, tone: "text-chestnut" },
+    { label: "Queued", value: summary.pending, tone: "text-muted-foreground" },
+    { label: "Extracting", value: summary.processing, tone: "text-sky-600 dark:text-sky-400" },
+    { label: "Ready", value: summary.completed, tone: "text-emerald-600 dark:text-emerald-400" },
+    { label: "Failed", value: summary.failed, tone: "text-red-500 dark:text-red-400" },
+  ];
+
   return (
     <div className="font-poppins">
-      <div className="border min-h-screen  border-white/20 overflow-hidden bg-white/80 backdrop-blur-sm">
-        <TitleBar title="My Uploads" hasVertical hasBackIcons onBack={() => navigate(-1)} />
+      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+        <PageHeader
+          title="My uploads"
+          description="Files sent for question extraction. Review and confirm the questions to add them to the bank."
+          icon={FileStack}
+          onMenu={outlet?.openMobileNav}
+          onBack={() => navigate(-1)}
+        />
 
-        <div className="p-3 space-y-5">
-          <div className="rounded-md bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff] border border-[#f3dccb] p-4 sm:p-5">
-            <h1 className="text-sm font-bold text-chestnut leading-tight">Question Upload Status</h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Track pending, processing, completed and failed question extraction jobs.
-            </p>
+        <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+          {/* ── Counts ── */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {tiles.map((t) => (
+              <Card key={t.label} className="gap-1 p-3 sm:p-4">
+                <span className="text-[11px] font-medium text-muted-foreground">{t.label}</span>
+                <span className={`text-2xl font-semibold tabular-nums ${t.tone}`}>
+                  {loadingJobs ? <span aria-hidden className="inline-block h-7 w-8 animate-pulse rounded-md bg-muted align-middle" /> : t.value}
+                </span>
+              </Card>
+            ))}
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-            <SummaryCard label="Total" value={summary.total} tone="default" />
-            <SummaryCard label="Pending" value={summary.pending} tone="pending" />
-            <SummaryCard label="Processing" value={summary.processing} tone="processing" />
-            <SummaryCard label="Completed" value={summary.completed} tone="completed" />
-            <SummaryCard label="Failed" value={summary.failed} tone="failed" />
-          </div>
-
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">Jobs</h2>
-              {loadingJobs && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+          {/* ── Jobs ── */}
+          <Card className="gap-0 overflow-hidden py-0">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Uploads</h2>
+                <p className="text-[11px] text-muted-foreground">
+                  {jobs.some((j) => j.status === "Pending" || j.status === "Processing")
+                    ? "Checking for updates every few seconds…"
+                    : "Newest first"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => void fetchJobs()} disabled={loadingJobs}>
+                  <RotateCw className={loadingJobs ? "animate-spin" : ""} /> Refresh
+                </Button>
+                <Button size="sm" onClick={() => navigate(uploadPath)}>
+                  <Plus /> New upload
+                </Button>
+              </div>
             </div>
 
-            {!loadingJobs && jobs.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
-                No upload jobs found for the selected filters.
+            {loadingJobs && jobs.length === 0 ? (
+              <div className="divide-y divide-border">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="space-y-2 px-4 py-4">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                ))}
               </div>
-            )}
-
-            <div className="divide-y divide-slate-100">
-              {jobs.map((job) => {
-                const canViewQuestions = job.status === "Completed";
-
-                return (
-                  <article
-                    key={job.jobId}
-                    className="px-4 py-3 sm:py-4"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            ) : jobs.length === 0 ? (
+              <div className="px-6 py-14 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-chestnut/10 text-chestnut">
+                  <FileStack className="h-6 w-6" />
+                </span>
+                <p className="mt-3 text-sm font-semibold text-foreground">No uploads yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">Upload a past paper or worksheet and its questions are extracted for you.</p>
+                <Button size="sm" className="mt-4" onClick={() => navigate(uploadPath)}>
+                  <Plus /> Upload a file
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {jobs.map((job) => {
+                  const st = STATUS_STYLE[job.status] ?? { label: job.status, variant: "outline" as const };
+                  const reviewable = isReviewable(job.status);
+                  return (
+                    <li key={job.jobId} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">
-                          {job.topicName} • {job.subTopicName}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Type: {job.questionType} • Extracted: {job.extractedCount} • Attempts: {job.attemptCount}
-                        </p>
-                        <p className="text-xs text-slate-400 mt-1">Created: {job.createdAt}</p>
-                        {job.completedAt && (
-                          <p className="text-xs text-slate-400">Completed: {job.completedAt}</p>
-                        )}
-                        {job.failureReason && (
-                          <p className="text-xs text-red-600 mt-1">Reason: {job.failureReason}</p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${statusPillClass(job.status)}`}>
-                          {job.status}
-                        </span>
-                        <Button
-                          type="button"
-                          onClick={() => void handleOpenJobPreview(job)}
-                          disabled={!canViewQuestions}
-                          className="h-8 rounded-md bg-chestnut hover:bg-chestnut/90 text-white text-xs font-semibold px-3 disabled:bg-slate-200 disabled:text-slate-500"
-                        >
-                          View Questions
-                        </Button>
-                      </div>
-                    </div>
-                    {!canViewQuestions && (
-                      <p className="text-[11px] text-slate-400 mt-2">
-                        Questions can be viewed after this job is completed.
-                      </p>
-                    )}
-                  </article>
-                )
-              })}
-            </div>
-          </div>
-
-          <Dialog open={!!previewJob} onOpenChange={(open) => !open && setPreviewJob(null)}>
-            <DialogContent className="max-w-3xl rounded-2xl p-0 overflow-hidden w-[90%] lg:w-full">
-              <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-                <DialogTitle className="text-base font-semibold text-slate-800">Uploaded Job Questions</DialogTitle>
-                {previewJob && (
-                  <p className="text-xs text-slate-500 mt-1">
-                    {[previewFiling?.classroomName, previewFiling?.subjectName, previewFiling?.topicName, previewFiling?.subTopicName]
-                      .map((v) => (v ?? "").trim())
-                      .filter(Boolean)
-                      .join(" · ") || `${previewJob.topicName ?? ""} • ${previewJob.subTopicName ?? ""}`}
-                    {" • "}{previewJob.questionType}
-                  </p>
-                )}
-              </div>
-
-              <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-                {previewLoading && (
-                  <div className="py-10 flex items-center justify-center text-slate-500 text-sm gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading questions...
-                  </div>
-                )}
-
-                {!previewLoading && editableQuestions.length === 0 && (
-                  <div className="py-10 text-center text-slate-400 text-sm">
-                    No questions returned for this job.
-                  </div>
-                )}
-
-                {!previewLoading && editableQuestions.length > 0 && (
-                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                    {saveError && (
-                      <p className="text-xs text-rose-600 font-medium">{saveError}</p>
-                    )}
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs text-slate-600 font-medium">
-                        {editableQuestions.length} question{editableQuestions.length !== 1 ? "s" : ""}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        {isAdmin && (
-                          <label className="flex items-center gap-1.5 cursor-pointer select-none text-xs font-medium text-slate-600">
-                            <input
-                              type="checkbox"
-                              checked={isAdminOnly}
-                              onChange={(e) => setIsAdminOnly(e.target.checked)}
-                              className="w-3.5 h-3.5 rounded accent-indigo-600"
-                            />
-                            Mark all as admin-only
-                          </label>
-                        )}
-                        {!isEditMode && (
-                        <Button
-                          type="button"
-                          onClick={() => setIsEditMode((prev) => !prev)}
-                          className={`h-8 rounded-lg border px-3 text-xs font-semibold ${isEditMode ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-white text-slate-700"}`}
-                        >
-                          Edit Questions
-                        </Button>
-                        )}
-                        {isEditMode && (
-                          <Button
-                            type="button"
-                            onClick={addQuestion}
-                            className="h-8 rounded-lg bg-chestnut hover:bg-chestnut/90 text-white px-3 text-xs font-semibold"
-                          >
-                            <Plus className="w-3.5 h-3.5 mr-1" />
-                            Add Question
-                          </Button>
-                        )}
-                        {isEditMode && (
-                          <Button
-                            type="button"
-                            onClick={() => void handleSaveEditedQuestions()}
-                            disabled={isSavingEditedQuestions}
-                            className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 text-xs font-semibold disabled:bg-slate-300 disabled:text-slate-500"
-                          >
-                            {isSavingEditedQuestions ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                Saving...
-                              </span>
-                            ) : (
-                              "Save"
-                            )}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {!previewLoading && editableQuestions.map((question, index) => (
-                  <article key={question.localId} className="rounded-xl border border-slate-200 p-4  space-y-3">
-                    <div className="flex items-center justify-between md:hidden">
-                      <p className="text-sm font-semibold text-slate-800 leading-6 shrink-0 md:hidden">
-                        {question.questionNumber ?? index + 1}.
-                      </p>
-                      <div className="flex items-center md:hidden gap-2 shrink-0">
-                        <span className="rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold px-2 py-1">
-                          {question.questionTypeName || `Type ${question.questionType}`}
-                        </span>
-                        {isEditMode && (
-                          <button
-                            type="button"
-                            onClick={() => removeQuestion(question.localId)}
-                            className="h-8 w-8 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50"
-                            title="Remove question"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 mx-auto" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-
-                    <div className="">
-                      <div className="text-sm font-semibold text-slate-800 leading-6 w-full">
-                        <div className="hidden md:flex items-center justify-between  ">
-                          <p className="hidden md:block">{question.questionNumber ?? index + 1}.</p>
-                          <div className="hidden md:flex items-center gap-2 shrink-0">
-                            <span className="rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold px-2 py-1">
-                              {question.questionTypeName || `Type ${question.questionType}`}
-                            </span>
-                            {isEditMode && (
-                              <button
-                                type="button"
-                                onClick={() => removeQuestion(question.localId)}
-                                className="h-8 w-8 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50"
-                                title="Remove question"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 mx-auto" />
-                              </button>
-                            )}
-                          </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={st.variant}>{st.label}</Badge>
+                          <span className="text-[11px] text-muted-foreground">{job.questionType}</span>
                         </div>
+                        <p className="mt-1.5 truncate text-sm font-semibold text-foreground">
+                          {[job.topicName, job.subTopicName].filter(Boolean).join(" · ") || "Untitled upload"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {typeof job.extractedCount === "number" && reviewable && `${job.extractedCount} question${job.extractedCount === 1 ? "" : "s"} found · `}
+                          Uploaded {formatDateTime(job.createdAt)}
+                          {job.completedAt && ` · finished ${formatDateTime(job.completedAt)}`}
+                          {(job.attemptCount ?? 0) > 1 && ` · ${job.attemptCount} attempts`}
+                        </p>
+                        {job.failureReason && (
+                          <p className="mt-1 flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {job.failureReason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {job.status === "Failed" && (
+                          <Button variant="outline" size="sm" onClick={() => void handleRetry(job.jobId)} disabled={retryingId === job.jobId}>
+                            {retryingId === job.jobId ? <Loader2 className="animate-spin" /> : <RotateCw />} Retry
+                          </Button>
+                        )}
+                        {reviewable ? (
+                          <Button size="sm" onClick={() => void handleOpenJobPreview(job)}>
+                            Review questions
+                          </Button>
+                        ) : job.status !== "Failed" ? (
+                          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Working…
+                          </span>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
 
+      {/* ── Review extracted questions ── */}
+      <Dialog open={!!previewJob} onOpenChange={(open) => !open && !isSavingEditedQuestions && setPreviewJob(null)}>
+        <DialogContent className="flex max-h-[92vh] w-[95%] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="border-b border-border px-5 py-4 text-left">
+            <DialogTitle className="text-base">Review extracted questions</DialogTitle>
+            <DialogDescription className="text-xs">
+              {filing}
+              {previewJob?.questionType ? ` · ${previewJob.questionType}` : ""}
+            </DialogDescription>
+          </DialogHeader>
 
-                        {!isEditMode && !!question.questionHtml?.trim() ? (
-                          <div
-                            className="mt-1 prose prose-sm max-w-none text-slate-700"
-                            dangerouslySetInnerHTML={{
-                              __html: renderKatex(question.questionHtml),
-                            }}
-                          />
-                        ) : !isEditMode ? (
-                          <div className="mt-1 space-y-2 text-slate-700 font-normal">
-                            {parseContentParts(question.contentParts).length === 0 ? (
-                              <p
-                                dangerouslySetInnerHTML={{
-                                  __html: renderKatex(question.questionText || stripHtml(question.questionHtml || "")),
-                                }}
-                              />
-                            ) : parseContentParts(question.contentParts).map((part, partIndex) => {
-                              const key = `${question.id}-${partIndex}`;
+          <div className="flex-1 space-y-3 overflow-y-auto p-5">
+            {previewLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-28 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : editableQuestions.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">No questions were found in this file.</p>
+            ) : (
+              editableQuestions.map((question, index) => (
+                <article key={question.localId} className="space-y-3 rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground">Question {question.questionNumber ?? index + 1}</span>
+                    <div className="flex items-center gap-1.5">
+                      {!isEditMode && (
+                        <>
+                          <Badge variant="secondary">{QUESTION_TYPE_CHOICES.find((c) => c.value === question.questionType)?.label ?? question.questionTypeName}</Badge>
+                          <Badge variant="outline">{DIFFICULTY_LABELS[question.difficultyLevel] ?? "Easy"}</Badge>
+                          <Badge variant="outline">
+                            {question.marksAllocation} mark{question.marksAllocation === 1 ? "" : "s"}
+                          </Badge>
+                        </>
+                      )}
+                      {isEditMode && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => removeQuestion(question.localId)}
+                          aria-label={`Remove question ${question.questionNumber ?? index + 1}`}
+                        >
+                          <Trash2 />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {!isEditMode ? (
+                    <>
+                      {/* Question body, as extracted (HTML, LaTeX and images) */}
+                      {question.questionHtml?.trim() ? (
+                        <div
+                          className="prose prose-sm max-w-none text-foreground dark:prose-invert"
+                          dangerouslySetInnerHTML={{ __html: renderKatex(question.questionHtml) }}
+                        />
+                      ) : (
+                        <div className="space-y-2 text-sm text-foreground">
+                          {parseContentParts(question.contentParts).length === 0 ? (
+                            <p dangerouslySetInnerHTML={{ __html: renderKatex(question.questionText || "") }} />
+                          ) : (
+                            parseContentParts(question.contentParts).map((part, partIndex) => {
+                              const key = `${question.localId}-${partIndex}`;
                               if (part.type === "latex") {
                                 const isBlock = part.display === "block";
                                 return (
                                   <span
                                     key={key}
-                                    className={isBlock ? "block my-2" : "inline"}
+                                    className={isBlock ? "my-2 block" : "inline"}
                                     dangerouslySetInnerHTML={{ __html: renderLatex(part.value ?? "", isBlock) }}
                                   />
                                 );
                               }
-
                               if (part.type === "image") {
                                 const src = part.value ?? "";
-                                if (/^https?:\/\//i.test(src)) {
-                                  return (
-                                    <img
-                                      key={key}
-                                      src={src}
-                                      alt="Question visual"
-                                      className="my-2 rounded-lg border border-slate-200 max-h-64 w-auto"
-                                      loading="lazy"
-                                    />
-                                  );
-                                }
-                                return (
-                                  <p key={key} className="text-xs italic text-slate-500">
-                                    [Image placeholder: {part.value ?? "image"}]
+                                return /^https?:\/\//i.test(src) ? (
+                                  <img key={key} src={src} alt="Question figure" loading="lazy" className="my-2 max-h-64 w-auto rounded-lg border border-border" />
+                                ) : (
+                                  <p key={key} className="text-xs text-muted-foreground italic">
+                                    [Image: {part.value || "not available"}]
                                   </p>
                                 );
                               }
-
                               return <p key={key}>{part.value ?? ""}</p>;
-                            })}
-                          </div>
+                            })
+                          )}
+                        </div>
+                      )}
+
+                      {/* Answers — visible without entering edit mode */}
+                      {isOptionQuestionType(question.questionType) &&
+                        (question.options.length > 0 ? (
+                          <ul className="space-y-1.5">
+                            {question.options.map((o) => (
+                              <li
+                                key={o.id}
+                                className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                                  o.isCorrect ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50" : "border-border"
+                                }`}
+                              >
+                                <span className="font-semibold text-muted-foreground">{o.label}.</span>
+                                <RenderedHtml html={o.text || "<em>Empty option</em>"} className="flex-1 text-foreground dark:prose-invert" />
+                                {o.isCorrect && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Correct answer" />}
+                              </li>
+                            ))}
+                          </ul>
                         ) : (
-                          <div className="space-y-3 mt-2">
-                            <div>
+                          <p className="text-xs text-amber-700 dark:text-amber-400">No options were extracted. Edit this question to add them.</p>
+                        ))}
+                      {isOptionQuestionType(question.questionType) &&
+                        question.options.length > 0 &&
+                        !question.options.some((o) => o.isCorrect) && (
+                          <p className="text-xs text-amber-700 dark:text-amber-400">No correct answer marked yet. Edit to choose one before saving.</p>
+                        )}
+                    </>
+                  ) : (
+                    /* ── Edit mode ── */
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-[11px] font-semibold text-muted-foreground">Type</Label>
+                          <Select value={String(question.questionType)} onValueChange={(v) => updateQuestionType(question.localId, Number(v))}>
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {QUESTION_TYPE_CHOICES.map((c) => (
+                                <SelectItem key={c.value} value={String(c.value)}>
+                                  {c.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {/* Difficulty and marks are separate: picking a difficulty no longer overwrites marks. */}
+                        <div className="space-y-1.5">
+                          <Label className="text-[11px] font-semibold text-muted-foreground">Difficulty</Label>
+                          <Select
+                            value={String(question.difficultyLevel || 1)}
+                            onValueChange={(v) => updateQuestion(question.localId, { difficultyLevel: Math.max(1, Math.min(4, Number(v))) })}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[1, 2, 3, 4].map((d) => (
+                                <SelectItem key={d} value={String(d)}>
+                                  {DIFFICULTY_LABELS[d]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`marks-${question.localId}`} className="text-[11px] font-semibold text-muted-foreground">
+                            Marks
+                          </Label>
+                          <Input
+                            id={`marks-${question.localId}`}
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={question.marksAllocation}
+                            onChange={(e) => updateQuestion(question.localId, { marksAllocation: Number(e.target.value) })}
+                          />
+                        </div>
+                      </div>
 
-                              <div className="grid w-full grid-cols-1 sm:grid-cols-3 gap-3">
-                                <select
-                                  value={question.questionType}
-                                  onChange={(e) => updateQuestionType(question.localId, Number(e.target.value))}
-                                  className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                                >
-                                  {QUESTION_TYPE_CHOICES.map((choice) => (
-                                    <option key={choice.value} value={choice.value}>{choice.label}</option>
-                                  ))}
-                                </select>
-
-                                <DifficultyPicker
-                                  value={question.marksAllocation || question.difficultyLevel}
-                                  onChange={(nextDifficulty) =>
-                                    updateQuestion(question.localId, {
-                                      difficultyLevel: Math.max(1, Math.min(4, nextDifficulty)),
-                                      marksAllocation: Math.max(1, Math.min(4, nextDifficulty)),
-                                    })
-                                  }
-                                />
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Question</p>
-                              <p className="text-xs font-semibold text-indigo-500 uppercase tracking-wide">Live Preview</p>
-                            </div>
-
-                            <div
-                              className="prose prose-sm max-w-none rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-sm text-slate-700 min-h-[44px]"
-                              dangerouslySetInnerHTML={{
-                                __html: renderKatex(question.questionText || ""),
-                              }}
-                            />
-
-                            <textarea
-                              rows={4}
-                              value={question.questionText}
-                              onChange={(e) => {
-                                const safeText = sanitizePlainTextInput(e.target.value);
-                                updateQuestion(question.localId, {
-                                  questionText: safeText,
-                                  questionHtml: "",
-                                  contentParts: [],
-                                });
-                              }}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
-                              placeholder="Edit question text"
-                            />
-
-                            {isOptionQuestionType(question.questionType) && (
-                              <div className="space-y-2 rounded-lg border border-slate-200 p-2 md:p-3 bg-slate-50/60">
-                                <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Options</p>
-
-                                {question.options.map((option) => (
-                                  <div key={option.id} className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setCorrectOption(question.localId, option.id)}
-                                      className={`flex items-center justify-center shrink-0 rounded-full border text-xs font-bold h-7 w-7 sm:h-8 sm:w-8 aspect-square ${option.isCorrect
-                                        ? "bg-emerald-500 border-emerald-500 text-white"
-                                        : "bg-white border-slate-300 text-slate-500"
-                                        }`}
-                                      title="Mark as correct"
-                                    >
-                                      {option.label}
-                                    </button>
-
-                                    <input
-                                      type="text"
-                                      value={option.text}
-                                      onChange={(e) => updateOption(question.localId, option.id, e.target.value)}
-                                      className="h-9 flex-1 min-w-0 rounded-lg border border-slate-200 px-3 text-sm"
-                                      placeholder={`Option ${option.label}`}
-                                    />
-
-                                    {question.questionType !== 4 && question.options.length > 2 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => removeOption(question.localId, option.id)}
-                                        className="flex items-center justify-center shrink-0 h-7 w-7 sm:h-8 sm:w-8 aspect-square rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50"
-                                        title="Remove option"
-                                      >
-                                        <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                ))}
-
-                                {question.questionType !== 4 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => addOption(question.localId)}
-                                    className="h-8 rounded-lg border border-slate-300 bg-white text-slate-600 px-3 text-xs font-semibold"
-                                  >
-                                    <Plus className="w-3.5 h-3.5 inline mr-1" />
-                                    Add Option
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor={`text-${question.localId}`} className="text-[11px] font-semibold text-muted-foreground">
+                            Question text
+                          </Label>
+                          <span className="text-[11px] text-muted-foreground">Maths in $…$ is previewed below</span>
+                        </div>
+                        <Textarea
+                          id={`text-${question.localId}`}
+                          rows={4}
+                          value={question.questionText}
+                          onChange={(e) =>
+                            updateQuestion(question.localId, {
+                              questionText: sanitizePlainTextInput(e.target.value),
+                              questionHtml: "",
+                              contentParts: [],
+                            })
+                          }
+                          placeholder="Type the question"
+                        />
+                        {question.questionText && (
+                          <div
+                            className="prose prose-sm max-w-none rounded-lg border border-chestnut/15 bg-chestnut/5 px-3 py-2 text-foreground dark:prose-invert"
+                            dangerouslySetInnerHTML={{ __html: renderKatex(question.questionText) }}
+                          />
                         )}
                       </div>
+
+                      {isOptionQuestionType(question.questionType) && (
+                        <fieldset className="space-y-2 rounded-lg border border-border p-3">
+                          <legend className="px-1 text-[11px] font-semibold text-muted-foreground">Options · tap a letter to mark the correct answer</legend>
+                          {question.options.map((option) => (
+                            <div key={option.id} className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setCorrectOption(question.localId, option.id)}
+                                aria-pressed={option.isCorrect}
+                                aria-label={`Mark option ${option.label} as correct`}
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-colors ${
+                                  option.isCorrect ? "border-emerald-500 bg-emerald-500 text-white" : "border-border text-muted-foreground hover:border-emerald-400"
+                                }`}
+                              >
+                                {option.label}
+                              </button>
+                              <Input
+                                value={option.text}
+                                onChange={(e) => updateOption(question.localId, option.id, e.target.value)}
+                                placeholder={`Option ${option.label}`}
+                                aria-label={`Option ${option.label}`}
+                                className="flex-1"
+                              />
+                              {question.questionType !== 4 && question.options.length > 2 && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="text-muted-foreground hover:text-destructive"
+                                  onClick={() => removeOption(question.localId, option.id)}
+                                  aria-label={`Remove option ${option.label}`}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                          {question.questionType !== 4 && (
+                            <Button variant="outline" size="sm" onClick={() => addOption(question.localId)}>
+                              <Plus /> Add option
+                            </Button>
+                          )}
+                        </fieldset>
+                      )}
                     </div>
+                  )}
+                </article>
+              ))
+            )}
+          </div>
 
-                  </article>
-                ))}
-
-                {/* Preview loading overlay */}
-                {previewLoading && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
-                    <div className="bg-white rounded-2xl px-8 py-6 flex items-center gap-3 shadow-xl">
-                      <Loader2 size={20} className="animate-spin text-indigo-500" />
-                      <span className="text-sm font-semibold text-slate-700">Loading preview…</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Preview modal */}
-                {preview && <PreviewModal preview={preview} onClose={() => setPreview(null)} />}
+          {/* ── Footer: save is always available; editing is optional ── */}
+          {!previewLoading && editableQuestions.length > 0 && (
+            <div className="space-y-2 border-t border-border px-5 py-4">
+              {saveError && (
+                <p role="alert" className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {saveError}
+                </p>
+              )}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs text-muted-foreground">
+                    {editableQuestions.length} question{editableQuestions.length === 1 ? "" : "s"}
+                  </span>
+                  {isAdmin && (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+                      <Checkbox checked={isAdminOnly} onCheckedChange={(v) => setIsAdminOnly(v === true)} />
+                      Mark all as admin-only
+                    </label>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {isEditMode ? (
+                    <>
+                      <Button variant="outline" size="sm" onClick={addQuestion} disabled={isSavingEditedQuestions}>
+                        <Plus /> Add question
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => setIsEditMode(false)} disabled={isSavingEditedQuestions}>
+                        Done editing
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="outline" size="sm" onClick={() => setIsEditMode(true)} disabled={isSavingEditedQuestions}>
+                      <Pencil /> Edit
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => void handleSaveEditedQuestions()} disabled={isSavingEditedQuestions}>
+                    {isSavingEditedQuestions ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                    {isSavingEditedQuestions ? "Saving…" : `Save ${editableQuestions.length} to question bank`}
+                  </Button>
+                </div>
               </div>
-            </DialogContent>
-          </Dialog>
-
-        </div>
-      </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

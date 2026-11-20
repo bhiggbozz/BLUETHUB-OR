@@ -183,7 +183,10 @@ export interface ReplayEvent {
 
 export type Stroke = {
   id: string;
+  /** Normalized 0..1 board fractions (coordSpace "board-normalized-v1") or legacy pixels. See utils/board-space.ts. */
   points: number[];
+  /** How to read points/width. Missing = decide per stroke (legacy recordings). */
+  coordSpace?: "board-normalized-v1" | "legacy-px";
   color: string;
   width: number;
   type: string;
@@ -211,6 +214,10 @@ export interface IActions {
   /** Dimensions of the teacher's board at recording time. Used by the replay
    *  player to scale strokes proportionally onto any display size. */
   recordedBoardDimensions?: { width: number; height: number };
+  /** Present on normalized recordings: points are 0..1 board fractions. */
+  coordSpace?: "board-normalized-v1";
+  /** Board aspect ratio (width / height) the recording was made at. */
+  boardAspectRatio?: number;
 }
 
 export const MEDIA_STORAGE_KEY = "MEDIA_INSTANCES";
@@ -365,6 +372,10 @@ export interface LocalSession {
     deviceType: string;
     screenWidth: number;
     screenHeight: number;
+    /** Set on sessions recorded with normalized board coordinates. */
+    coordSpace?: "board-normalized-v1";
+    /** Board aspect ratio (width / height) used for this recording. */
+    boardAspectRatio?: number;
   };
 
   totalAudioChunks: number;
@@ -480,6 +491,9 @@ export interface ReplayDownloadCache {
 
 export interface SessionManifest {
   version: string;
+  /** Normalized-coordinate recordings only; absent on legacy pixel recordings. */
+  coordSpace?: "board-normalized-v1";
+  boardAspectRatio?: number;
 
   session: {
     id: string;

@@ -1,93 +1,107 @@
-import TitleBar from "@/shared/title-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
-import { CheckCircle2, ChevronDown, FileText, ImagePlus, Loader2, Upload } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, ImagePlus, Loader2, ScanText, Upload, X } from "lucide-react";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@bluethub/ui-kit";
 import { schoolService } from "@/services/school";
 import { questionJobService, type JobQuestionType } from "@/services/question-job";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
+import PageHeader from "@/component/page-header";
 
 // ── Types ──────────────────────────────────────────────────────────────────
-interface Subject { id: string; name: string; }
-interface Classroom { id: string; name: string; }
-interface TopicOption { id: string; name: string; }
-interface SubTopicOption { id: string; name: string; }
+interface Option { id: string; name: string; }
+
+const ADMIN_ROLES = ["SuperAdministrator", "Administrator"];
+const MAX_BYTES = 20 * 1024 * 1024;
+const ACCEPT =
+  "image/jpeg,image/jpg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.doc,.docx";
+
+const QUESTION_TYPES: { value: JobQuestionType; label: string; hint: string }[] = [
+  { value: "Objective", label: "Objective", hint: "Multiple choice" },
+  { value: "Theory", label: "Theory", hint: "Written answers" },
+  { value: "TrueFalse", label: "True / False", hint: "Two options" },
+];
+
+const formatSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Image, PDF, DOC or DOCX by MIME type or extension (some browsers report docs as octet-stream). */
+function isAllowedFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  const type = (file.type || "").toLowerCase();
+  return (
+    /^image\/(jpeg|jpg|png|webp)$/.test(type) ||
+    type.includes("pdf") ||
+    type.includes("word") ||
+    type.includes("officedocument") ||
+    type === "application/octet-stream" ||
+    /\.(jpe?g|png|webp|pdf|docx?)$/.test(name)
+  );
+}
 
 // ── Small helpers ──────────────────────────────────────────────────────────
 const Field = ({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) => (
-  <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-      {label}{required && <span className="text-red-400 ml-0.5">*</span>}
-    </label>
+  <div className="space-y-1.5">
+    <Label className="text-[11px] font-semibold text-muted-foreground">
+      {label} {required && <span className="text-destructive">*</span>}
+    </Label>
     {children}
   </div>
 );
 
-const Sel = ({
+const Pick = ({
   value, options, placeholder, onSelect, loading, disabled,
 }: {
-  value: string; options: { id: string; name: string }[];
-  placeholder: string; onSelect: (id: string) => void;
-  loading?: boolean; disabled?: boolean;
-}) => {
-  const [open, setOpen] = useState(false);
-  const selected = options.find(o => o.id === value);
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        disabled={disabled || loading}
-        onClick={() => setOpen(p => !p)}
-        className="w-full flex items-center justify-between px-3 py-2.5 text-sm border border-black/15 rounded-lg bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:border-indigo-400 transition-colors"
-      >
-        <span className={selected ? "text-slate-700 font-medium" : "text-slate-400"}>
-          {loading ? "Loading…" : selected?.name || placeholder}
-        </span>
-        {loading ? <Loader2 size={14} className="animate-spin text-slate-400" /> : <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />}
-      </button>
-      {open && !loading && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-black/10 rounded-lg shadow-lg overflow-hidden max-h-52 overflow-y-auto">
-          {options.length === 0 ? (
-            <div className="py-3 text-center text-sm text-slate-400">No options</div>
-          ) : options.map(o => (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => { onSelect(o.id); setOpen(false); }}
-              className={`w-full text-left px-3 py-2.5 text-sm transition-colors ${value === o.id ? "bg-indigo-50 text-indigo-600 font-semibold" : "text-slate-700 hover:bg-slate-50"}`}
-            >
-              {o.name}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
+  value: string; options: Option[]; placeholder: string; onSelect: (id: string) => void; loading?: boolean; disabled?: boolean;
+}) => (
+  <Select value={value} onValueChange={onSelect} disabled={disabled || loading}>
+    <SelectTrigger className="w-full">
+      <SelectValue placeholder={loading ? "Loading…" : options.length === 0 && !disabled ? "Nothing to choose yet" : placeholder} />
+    </SelectTrigger>
+    <SelectContent>
+      {options.map((o) => (
+        <SelectItem key={o.id} value={o.id}>
+          {o.name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
 
 // ── Main component ─────────────────────────────────────────────────────────
-const ADMIN_ROLES = ["SuperAdministrator", "Administrator"];
-
 const UploadScan = () => {
   const navigate = useNavigate();
+  const outlet = useOutletContext<{ openMobileNav?: () => void } | undefined>();
   const fileRef = useRef<HTMLInputElement>(null);
   const { user, isLoading: authLoading, refreshUser } = useAuthContext();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
 
   // Cascade state
   const [classroomId, setClassroomId] = useState("");
-
   const [subjectId, setSubjectId] = useState("");
-
-  const [topics, setTopics] = useState<TopicOption[]>([]);
+  const [topics, setTopics] = useState<Option[]>([]);
   const [topicsLoading, setTopicsLoading] = useState(false);
   const [topicId, setTopicId] = useState("");
-
-  const [subtopics, setSubtopics] = useState<SubTopicOption[]>([]);
-  const [subtopicsLoading, setSubtopicsLoading] = useState(false);
+  const [subtopics, setSubtopics] = useState<Option[]>([]);
   const [subtopicId, setSubtopicId] = useState("");
   const [topicsData, setTopicsData] = useState<any[]>([]);
+
+  // Admins aren't assigned to classes, so they choose from every class and its subjects.
+  const [adminClassrooms, setAdminClassrooms] = useState<Option[]>([]);
+  const [adminSubjects, setAdminSubjects] = useState<Option[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
 
   // Form fields
   const [questionType, setQuestionType] = useState<JobQuestionType>("Objective");
@@ -95,198 +109,149 @@ const UploadScan = () => {
   const [marksAllocation, setMarksAllocation] = useState(1);
   const [isAdminOnly, setIsAdminOnly] = useState(false);
 
-  // Image
+  // File
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   // Submission
   const [submitting, setSubmitting] = useState(false);
   const [submittedJobId, setSubmittedJobId] = useState<string | null>(null);
 
-  const classrooms = useMemo<Classroom[]>(() => {
+  const teacherClassrooms = useMemo<Option[]>(() => {
     const roleData = user?.roleData;
     if (!roleData || !isTeacherRoleData(roleData)) return [];
-    return roleData.classrooms.map((item) => ({
-      id: String(item.classroomId),
-      name: String(item.className),
-    }));
+    return roleData.classrooms.map((item) => ({ id: String(item.classroomId), name: String(item.className) }));
   }, [user?.roleData]);
 
-  const subjects = useMemo<Subject[]>(() => {
+  const teacherSubjects = useMemo<Option[]>(() => {
     const roleData = user?.roleData;
     if (!roleData || !isTeacherRoleData(roleData)) return [];
-    const selectedClassroom = roleData.classrooms.find(
-      (item) => String(item.classroomId) === classroomId
-    );
-    return (selectedClassroom?.subjects ?? []).map((item) => ({
-      id: String(item.subjectId),
-      name: String(item.subjectName),
-    }));
+    const selected = roleData.classrooms.find((item) => String(item.classroomId) === classroomId);
+    return (selected?.subjects ?? []).map((item) => ({ id: String(item.subjectId), name: String(item.subjectName) }));
   }, [user?.roleData, classroomId]);
 
+  const classrooms = isAdmin ? adminClassrooms : teacherClassrooms;
+  const subjects = isAdmin ? adminSubjects : teacherSubjects;
+
   useEffect(() => {
-    if (!authLoading) {
-      void refreshUser();
-    }
+    if (!authLoading) void refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
 
+  // Admin: every class.
   useEffect(() => {
-    if (classroomId && !classrooms.some((item) => item.id === classroomId)) {
-      setClassroomId("");
-      setSubjectId("");
-      setTopicId("");
-      setSubtopicId("");
-      setTopics([]);
-      setSubtopics([]);
-    }
-  }, [classroomId, classrooms]);
+    if (!isAdmin) return;
+    setAdminLoading(true);
+    schoolService
+      .getAllClassRooms({ pageNumber: 1, pageSize: 200 })
+      .then((res) => {
+        const payload = (res.data as any)?.data;
+        const raw: any[] = Array.isArray(payload) ? payload : (payload?.classrooms ?? payload?.Classrooms ?? []);
+        setAdminClassrooms(raw.map((c) => ({ id: String(c.id ?? c.Id), name: String(c.name ?? c.Name ?? c.className ?? "") })).filter((c) => c.id));
+      })
+      .catch(() => toast.error("Classes couldn't be loaded"))
+      .finally(() => setAdminLoading(false));
+  }, [isAdmin]);
 
+  // Admin: the chosen class's subjects.
   useEffect(() => {
-    if (subjectId && !subjects.some((item) => item.id === subjectId)) {
-      setSubjectId("");
-      setTopicId("");
-      setSubtopicId("");
-      setTopics([]);
-      setSubtopics([]);
-      setTopicsData([]);
-    }
-  }, [subjectId, subjects]);
-
-  useEffect(() => {
-    if (!subjectId) {
-      setTopics([]);
-      setSubtopics([]);
-      setTopicsData([]);
+    if (!isAdmin || !classroomId) {
+      setAdminSubjects([]);
       return;
     }
+    setAdminLoading(true);
+    schoolService
+      .getSubjectsByClassroomId(classroomId)
+      .then((res) => {
+        const data = (res.data as any)?.data;
+        const flat = [...(data?.majorSubjects ?? []), ...(data?.minorSubjects ?? [])];
+        setAdminSubjects(flat.map((s: any) => ({ id: String(s.subjectId ?? s.id), name: String(s.subjectName ?? s.subject ?? s.name) })));
+      })
+      .catch(() => toast.error("Subjects couldn't be loaded"))
+      .finally(() => setAdminLoading(false));
+  }, [isAdmin, classroomId]);
 
+  // Teacher: drop a selection that's no longer in their assignments.
+  useEffect(() => {
+    if (isAdmin) return;
+    if (classroomId && !teacherClassrooms.some((item) => item.id === classroomId)) {
+      setClassroomId("");
+      setSubjectId("");
+    }
+  }, [isAdmin, classroomId, teacherClassrooms]);
+
+  useEffect(() => {
+    if (isAdmin) return;
+    if (subjectId && !teacherSubjects.some((item) => item.id === subjectId)) setSubjectId("");
+  }, [isAdmin, subjectId, teacherSubjects]);
+
+  // Topics for the subject.
+  useEffect(() => {
     setTopicId("");
     setSubtopicId("");
     setTopics([]);
     setSubtopics([]);
     setTopicsData([]);
+    if (!subjectId) return;
     setTopicsLoading(true);
-
     schoolService
       .getSubjectCurriculum(subjectId, classroomId)
       .then((res) => {
         const raw = (res.data as any)?.data ?? (res.data as any)?.Data ?? {};
         const nextTopics: any[] = raw.Topics ?? raw.topics ?? [];
-
         setTopicsData(nextTopics);
-        setTopics(
-          nextTopics.map((t: any) => ({
-            id: String(t.Id ?? t.id ?? t.topicId ?? ""),
-            name: String(t.Name ?? t.name ?? t.topicName ?? ""),
-          }))
-        );
+        setTopics(nextTopics.map((t: any) => ({ id: String(t.Id ?? t.id ?? t.topicId ?? ""), name: String(t.Name ?? t.name ?? t.topicName ?? "") })));
       })
-      .catch(() => {
-        setTopics([]);
-        toast.error("Could not load topics");
-      })
+      .catch(() => toast.error("Topics couldn't be loaded"))
       .finally(() => setTopicsLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectId]);
 
+  // Sub-topics come with the topic.
   useEffect(() => {
+    setSubtopicId("");
     if (!topicId) {
       setSubtopics([]);
       return;
     }
-
-    setSubtopicsLoading(true);
-    setSubtopicId("");
-
-    const matched = topicsData.find(
-      (t: any) => String(t.Id ?? t.id ?? t.topicId) === topicId
+    const matched = topicsData.find((t: any) => String(t.Id ?? t.id ?? t.topicId) === topicId);
+    setSubtopics(
+      (matched?.SubTopics ?? matched?.subTopics ?? []).map((s: any) => ({
+        id: String(s.Id ?? s.id ?? s.subTopicId ?? ""),
+        name: String(s.Name ?? s.name ?? s.subTopicName ?? ""),
+      }))
     );
-
-    const nextSubtopics: SubTopicOption[] = (matched?.SubTopics ?? matched?.subTopics ?? []).map((s: any) => ({
-      id: String(s.Id ?? s.id ?? s.subTopicId ?? ""),
-      name: String(s.Name ?? s.name ?? s.subTopicName ?? ""),
-    }));
-
-    setSubtopics(nextSubtopics);
-    setSubtopicsLoading(false);
   }, [topicId, topicsData]);
 
-  const handleClassroomChange = async (id: string) => {
+  const handleClassroomChange = (id: string) => {
     setClassroomId(id);
     setSubjectId("");
-    setTopicId("");
-    setSubtopicId("");
-    setTopics([]);
-    setSubtopics([]);
-    setTopicsData([]);
-  };
-
-  const handleSubjectChange = (id: string) => {
-    setSubjectId(id);
-    setTopicId("");
-    setSubtopicId("");
-    setTopics([]);
-    setSubtopics([]);
-    setTopicsData([]);
-  };
-
-  const handleTopicChange = (id: string) => {
-    setTopicId(id);
-    setSubtopicId("");
-    setSubtopics([]);
   };
 
   const missingFields = useMemo(() => {
     const missing: string[] = [];
-    if (!imageFile) missing.push("file");
-    if (!classroomId) missing.push("classroom");
+    if (!imageFile) missing.push("a file");
+    if (!classroomId) missing.push("class");
     if (!subjectId) missing.push("subject");
     if (!topicId) missing.push("topic");
     if (!subtopicId) missing.push("sub-topic");
+    if (!(marksAllocation >= 1)) missing.push("marks of 1 or more");
     return missing;
-  }, [imageFile, classroomId, subjectId, topicId, subtopicId]);
+  }, [imageFile, classroomId, subjectId, topicId, subtopicId, marksAllocation]);
 
-  // ── Image pick ───────────────────────────────────────────────────────────
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const allowed = [
-      "image/jpeg",
-      "image/jpg",
-      "image/png",
-      "image/webp",
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ];
-    const lowerName = file.name.toLowerCase();
-    const lowerType = (file.type || "").toLowerCase();
-    const hasKnownDocMime =
-      lowerType.includes("pdf") ||
-      lowerType.includes("word") ||
-      lowerType.includes("officedocument") ||
-      lowerType === "application/octet-stream";
-    const hasAllowedExtension =
-      lowerName.endsWith(".jpg") ||
-      lowerName.endsWith(".jpeg") ||
-      lowerName.endsWith(".png") ||
-      lowerName.endsWith(".webp") ||
-      lowerName.endsWith(".pdf") ||
-      lowerName.endsWith(".doc") ||
-      lowerName.endsWith(".docx");
-
-    if (!allowed.includes(file.type) && !hasAllowedExtension && !hasKnownDocMime) {
-      toast.error("Only image, PDF, DOC and DOCX files are supported");
+  // ── File pick ────────────────────────────────────────────────────────────
+  const takeFile = (file: File) => {
+    if (!isAllowedFile(file)) {
+      toast.error("Use an image (JPG, PNG, WebP), PDF, DOC or DOCX file.");
       return;
     }
-
-    if (file.size > 20 * 1024 * 1024) {
-      toast.error("File must be under 20 MB");
+    if (file.size > MAX_BYTES) {
+      toast.error(`That file is ${formatSize(file.size)}. The limit is 20 MB.`);
       return;
     }
-
     setImageFile(file);
-
-    const isImage = file.type.startsWith("image/") || /(\.jpg|\.jpeg|\.png|\.webp)$/i.test(file.name);
+    const isImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
     if (isImage) {
       const reader = new FileReader();
       reader.onload = () => setImagePreview(reader.result as string);
@@ -294,18 +259,17 @@ const UploadScan = () => {
     } else {
       setImagePreview(null);
     }
+  };
 
-    e.target.value = "";
+  const clearFile = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   // ── Submit ───────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
-    if (!imageFile) { toast.error("Select an image first"); return; }
-    if (!classroomId) { toast.error("Select a classroom"); return; }
-    if (!subjectId) { toast.error("Select a subject"); return; }
-    if (!topicId) { toast.error("Select a topic"); return; }
-    if (!subtopicId) { toast.error("Select a sub-topic"); return; }
-    if (marksAllocation < 1) { toast.error("Marks must be at least 1"); return; }
+    if (!imageFile || missingFields.length > 0) return;
 
     const form = new FormData();
     // Send both keys for backward compatibility with existing backend binders.
@@ -327,43 +291,58 @@ const UploadScan = () => {
       const { data } = await questionJobService.submitJob(form);
       const jobId = data.data?.jobId ?? (data as any).jobId;
       setSubmittedJobId(jobId);
-      toast.success("Your request is being processed at the moment.");
+      toast.success("File sent for extraction");
     } catch (err) {
       const e = err as AxiosError<{ responseMessage?: string }>;
-      toast.error(e.response?.data?.responseMessage ?? e.message ?? "Submission failed");
+      toast.error(e.response?.data?.responseMessage ?? e.message ?? "The file couldn't be sent. Try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  const uploadsPath = isAdmin ? "/admin/assessment/my-uploads" : "/teacher/assessments/My-Uploads";
+  const header = (
+    <PageHeader
+      title="Extract questions"
+      description="Upload a past paper or worksheet and its questions are extracted for you to review."
+      icon={ScanText}
+      onMenu={outlet?.openMobileNav}
+      onBack={() => navigate(-1)}
+    />
+  );
+
   // ── Success state ────────────────────────────────────────────────────────
   if (submittedJobId) {
     return (
-      <div className="md:p-3 lg:p-6 font-poppins ">
-        <div className="backdrop-blur-sm lg:rounded-2xl border border-white/20 overflow-hidden">
-          <TitleBar title="Upload and scan" hasVertical hasBackIcons />
-          <div className="p-3 md:p-6 lg:p-8 bg-white/70 h-[70vh] lg:h-auto backdrop-blur-sm flex flex-col items-center gap-6 text-center">
-            <CheckCircle2 className="w-16 h-16 text-emerald-500" />
-            <div> 
-              <h2 className="text-xl font-bold text-slate-800">Request Accepted</h2>
-              <p className="text-sm text-slate-500 mt-1">Your request is being processed at the moment.</p>
-              <p className="text-sm text-slate-500 mt-1">A background process will pick it from the database and update the status when processing is complete.</p>
-              <p className="text-xs text-slate-400 mt-2 font-mono">Job ID: {submittedJobId}</p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => { setSubmittedJobId(null); setImageFile(null); setImagePreview(null); }}
-                className="px-5 py-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                Upload Another
-              </button>
-              <button
-                onClick={() => navigate(isAdmin ? "/admin/assessment/my-uploads" : "/teacher/assessments/My-Uploads")}
-                className="px-5 py-2.5 rounded-lg bg-chestnut text-white text-sm font-semibold hover:bg-chestnut/90 transition-colors"
-              >
-                Check Processing Status →
-              </button>
-            </div>
+      <div className="font-poppins">
+        <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+          {header}
+          <div className="mx-auto max-w-xl p-4 sm:p-6">
+            <Card className="items-center gap-4 px-6 py-10 text-center">
+              <CheckCircle2 className="h-14 w-14 text-emerald-500" />
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">File sent for extraction</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Questions are being pulled out of your file now. This can take a few minutes. When it’s done, review and
+                  confirm them in My uploads before they join the question bank.
+                </p>
+                <p className="mt-3 font-mono text-[11px] text-muted-foreground">Job ID: {submittedJobId}</p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSubmittedJobId(null);
+                    clearFile();
+                  }}
+                >
+                  Upload another
+                </Button>
+                <Button onClick={() => navigate(uploadsPath)}>
+                  Go to My uploads <ArrowRight />
+                </Button>
+              </div>
+            </Card>
           </div>
         </div>
       </div>
@@ -372,200 +351,198 @@ const UploadScan = () => {
 
   return (
     <div className="font-poppins">
-      <div className="backdrop-blur-sm lg:rounded-2xl border border-white/20 overflow-hidden">
-        <TitleBar title="Upload and scan" hasVertical hasBackIcons onBack={() => navigate(-1)} />
+      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+        {header}
 
-        <div className="p-3 sm:p-4 bg-white/70 backdrop-blur-sm">
-          <div className="mb-6">
-            <h1 className="text-sm font-bold text-slate-800">
-              Question Scanner
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Upload a question file (image, PDF, DOC or DOCX) — questions will be extracted and formatted for you
-            </p>
-          </div>
+        <div className="mx-auto max-w-6xl p-4 sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row">
+            {/* ── Left: the file ── */}
+            <div className="min-w-0 flex-1 space-y-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept={ACCEPT}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) takeFile(f);
+                  e.target.value = "";
+                }}
+              />
 
-          <div className="flex flex-col lg:flex-row gap-6">
-
-            {/* ── LEFT: File upload ─────────────────────────────── */}
-            <div className="flex-1 flex flex-col gap-4">
-              <input ref={fileRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.doc,.docx" className="hidden" onChange={handleFileChange} />
-
-              {imageFile && imagePreview ? (
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50" style={{ minHeight: 280 }}>
-                  <img
-                    src={imagePreview}
-                    alt="Question"
-                    className="w-full h-full object-contain"
-                    style={{ maxHeight: 400, display: "block", margin: "0 auto" }}
-                  />
-                  <button
-                    onClick={() => { setImageFile(null); setImagePreview(null); }}
-                    className="absolute top-3 right-3 bg-black/50 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-black/70 transition-colors cursor-pointer"
-                  >
-                    Change image
-                  </button>
-                </div>
-              ) : imageFile ? (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6" style={{ minHeight: 280 }}>
-                  <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
-                    <FileText size={42} className="text-indigo-300" />
-                    <p className="text-sm font-semibold text-slate-700 break-all max-w-full">{imageFile.name}</p>
-                    <p className="text-xs text-slate-400">{(imageFile.size / (1024 * 1024)).toFixed(2)} MB</p>
-                    <button
-                      onClick={() => { setImageFile(null); setImagePreview(null); }}
-                      className="mt-1 bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      Change file
-                    </button>
+              {imageFile ? (
+                <Card className="gap-0 overflow-hidden py-0">
+                  {imagePreview ? (
+                    <div className="flex min-h-72 items-center justify-center bg-muted/40 p-3">
+                      <img src={imagePreview} alt="Uploaded question page" className="max-h-[28rem] w-auto rounded-md object-contain" />
+                    </div>
+                  ) : (
+                    <div className="flex min-h-72 flex-col items-center justify-center gap-3 bg-muted/40 p-6 text-center">
+                      <FileText className="h-12 w-12 text-chestnut/50" />
+                      <p className="text-xs text-muted-foreground">Preview isn’t available for documents. The whole file will be read.</p>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{imageFile.name}</p>
+                      <p className="text-[11px] text-muted-foreground">{formatSize(imageFile.size)}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                        Change file
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" onClick={clearFile} aria-label="Remove file">
+                        <X />
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                </Card>
               ) : (
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-3 w-full rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 hover:border-indigo-400 hover:bg-indigo-50 transition-all duration-200 cursor-pointer"
-                  style={{ minHeight: 280 }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    const f = e.dataTransfer.files[0];
+                    if (f) takeFile(f);
+                  }}
+                  className={`flex min-h-72 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 text-center transition-colors ${
+                    dragging ? "border-chestnut bg-chestnut/5" : "border-chestnut/25 bg-card hover:border-chestnut/50 hover:bg-chestnut/[0.02]"
+                  }`}
                 >
-                  <ImagePlus size={40} className="text-indigo-300" />
-                  <div className="text-center">
-                    <p className="text-sm font-semibold text-indigo-500">Click to upload question file</p>
-                    <p className="text-xs text-slate-400 mt-1">JPEG · PNG · WebP · PDF · DOC · DOCX — max 20 MB</p>
-                  </div>
+                  <span className={`flex h-14 w-14 items-center justify-center rounded-full ${dragging ? "bg-chestnut/10 text-chestnut" : "bg-muted text-muted-foreground"}`}>
+                    <ImagePlus className="h-6 w-6" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">
+                      Drag and drop a question file, or <span className="text-chestnut">browse</span>
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">JPG, PNG, WebP, PDF, DOC or DOCX · up to 20 MB</span>
+                  </span>
                 </button>
               )}
+
+              <ol className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
+                {["Upload a clear photo or document", "Questions are extracted automatically", "Review and confirm them in My uploads"].map((s, i) => (
+                  <li key={s} className="flex items-start gap-2 rounded-lg border border-border bg-card px-3 py-2">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-chestnut/10 text-[10px] font-semibold text-chestnut">
+                      {i + 1}
+                    </span>
+                    {s}
+                  </li>
+                ))}
+              </ol>
             </div>
 
-            {/* ── RIGHT: Form fields ─────────────────────────────── */}
-            <div className="lg:w-80 shrink-0 flex flex-col gap-4">
-
-              {/* Classroom */}
-              <Field label="Classroom" required>
-                <Sel
+            {/* ── Right: where the questions go ── */}
+            <Card className="h-fit gap-4 p-4 sm:p-5 lg:w-80 lg:shrink-0">
+              <h2 className="text-sm font-semibold text-foreground">Where these questions belong</h2>
+              <Field label="Class" required>
+                <Pick
                   value={classroomId}
                   options={classrooms}
-                  placeholder="Select classroom"
+                  placeholder="Choose a class"
                   onSelect={handleClassroomChange}
-                  loading={authLoading}
-                  disabled={false}
+                  loading={authLoading || (isAdmin && adminLoading && classrooms.length === 0)}
                 />
               </Field>
-
-              {/* Subject */}
               <Field label="Subject" required>
-                <Sel
+                <Pick
                   value={subjectId}
                   options={subjects}
-                  placeholder={classroomId ? "Select subject" : "Select classroom first"}
-                  onSelect={handleSubjectChange}
-                  loading={authLoading}
+                  placeholder={classroomId ? "Choose a subject" : "Choose a class first"}
+                  onSelect={setSubjectId}
+                  loading={isAdmin && adminLoading && !!classroomId && subjects.length === 0}
                   disabled={!classroomId}
                 />
               </Field>
-
-              {/* Topic */}
               <Field label="Topic" required>
-                <Sel
+                <Pick
                   value={topicId}
                   options={topics}
-                  placeholder={subjectId ? "Select topic" : "Select subject first"}
-                  onSelect={handleTopicChange}
+                  placeholder={subjectId ? "Choose a topic" : "Choose a subject first"}
+                  onSelect={setTopicId}
                   loading={topicsLoading}
                   disabled={!subjectId}
                 />
               </Field>
-
-              {/* Sub-topic */}
               <Field label="Sub-topic" required>
-                <Sel
+                <Pick
                   value={subtopicId}
                   options={subtopics}
-                  placeholder={topicId ? "Select sub-topic" : "Select topic first"}
+                  placeholder={topicId ? "Choose a sub-topic" : "Choose a topic first"}
                   onSelect={setSubtopicId}
-                  loading={subtopicsLoading}
                   disabled={!topicId}
                 />
               </Field>
 
-              {/* Question Type */}
-              <Field label="Question Type" required>
-                <div className="flex gap-2">
-                  {(["Objective", "Theory", "TrueFalse"] as JobQuestionType[]).map(t => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setQuestionType(t)}
-                      className={`flex-1 py-2 rounded-lg text-xs font-semibold border-2 transition-all cursor-pointer ${questionType === t
-                          ? "border-indigo-500 bg-indigo-50 text-indigo-700"
-                          : "border-slate-200 text-slate-500 hover:border-slate-300"
+              <Field label="Question type" required>
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Question type">
+                  {QUESTION_TYPES.map((t) => {
+                    const active = questionType === t.value;
+                    return (
+                      <button
+                        key={t.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setQuestionType(t.value)}
+                        title={t.hint}
+                        className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
+                          active ? "border-chestnut bg-chestnut/5 text-chestnut" : "border-border text-muted-foreground hover:border-chestnut/30"
                         }`}
-                    >
-                      {t === "TrueFalse" ? "True/False" : t}
-                    </button>
-                  ))}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </Field>
 
-              {/* Marks */}
-              <Field label="Marks Allocation" required>
-                <input
+              <Field label="Marks per question" required>
+                <Input
                   type="number"
                   min={1}
                   max={100}
                   value={marksAllocation}
-                  onChange={e => setMarksAllocation(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 text-sm border border-black/15 rounded-lg focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 outline-none transition-all"
+                  onChange={(e) => setMarksAllocation(Number(e.target.value))}
+                  aria-invalid={!(marksAllocation >= 1)}
                 />
               </Field>
 
-              {/* Has Images */}
-              <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={hasImages}
-                  onChange={e => setHasImages(e.target.checked)}
-                  className="w-4 h-4 rounded accent-indigo-600"
-                />
-                <span className="text-sm font-medium text-slate-600">
-                  Question contains images / diagrams
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+                <Checkbox checked={hasImages} onCheckedChange={(v) => setHasImages(v === true)} className="mt-0.5" />
+                <span>
+                  Questions include images or diagrams
+                  <span className="block text-[11px] text-muted-foreground">Helps the extractor keep them with their questions.</span>
                 </span>
               </label>
 
               {/* Admin-only tier — visible only to Administrator/SuperAdministrator */}
               {isAdmin && (
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isAdminOnly}
-                    onChange={e => setIsAdminOnly(e.target.checked)}
-                    className="w-4 h-4 rounded accent-indigo-600"
-                  />
-                  <span className="text-sm font-medium text-slate-600">
-                    Mark as admin-only
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+                  <Checkbox checked={isAdminOnly} onCheckedChange={(v) => setIsAdminOnly(v === true)} className="mt-0.5" />
+                  <span>
+                    Admin-only questions
+                    <span className="block text-[11px] text-muted-foreground">Hidden from teachers in the question bank.</span>
                   </span>
                 </label>
               )}
 
-              {/* Submit */}
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={submitting || !imageFile || !classroomId || !subjectId || !topicId || !subtopicId}
-                className="flex items-center justify-center gap-2 w-full py-2 rounded-md bg-chestnut hover:bg-chestnut/90 disabled:opacity-50 disabled:cursor-not-allowed text-white text-base font-semibold transition-all cursor-pointer mt-2"
-              >
-                {submitting ? (
-                  <><Loader2 size={16} className="animate-spin" /> Submitting…</>
-                ) : (
-                  <><Upload size={16} /> Submit for Processing</>
-                )}
-              </button>
-
-              {missingFields.length > 0 && (
-                <p className="text-xs text-amber-600">
-                  To enable submit, select: {missingFields.join(", ")}.
-                </p>
-              )}
-            </div>
+              <Button onClick={handleSubmit} disabled={submitting || missingFields.length > 0} className="w-full">
+                {submitting ? <Loader2 className="animate-spin" /> : <Upload />}
+                {submitting ? "Sending…" : "Extract questions"}
+              </Button>
+              <p className="text-[11px] text-muted-foreground" aria-live="polite">
+                {missingFields.length > 0 ? `Still needed: ${missingFields.join(", ")}.` : "Ready to extract."}
+              </p>
+            </Card>
           </div>
         </div>
       </div>

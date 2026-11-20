@@ -54,6 +54,8 @@ interface SessionMetadata {
   deviceType: string;
   screenWidth: number;
   screenHeight: number;
+  coordSpace?: "board-normalized-v1";
+  boardAspectRatio?: number;
 }
 
 type ToWorkerMsg =
@@ -375,6 +377,8 @@ self.onmessage = async (e: MessageEvent<ToWorkerMsg>) => {
                 deviceType: sessionMetadata.deviceType,
                 screenWidth: sessionMetadata.screenWidth,
                 screenHeight: sessionMetadata.screenHeight,
+                coordSpace: sessionMetadata.coordSpace,
+                boardAspectRatio: sessionMetadata.boardAspectRatio,
               },
               totalAudioChunks: 0,
               totalStrokeBatches: 0,

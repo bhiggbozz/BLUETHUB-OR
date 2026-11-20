@@ -210,6 +210,9 @@ const buildReplayBatches = (manifest: SessionManifestPayload): IActions => {
       );
       return b ? { width: b.dimensions.width, height: b.dimensions.height } : undefined;
     })(),
+    // Normalized recordings: tell the player how to read points and which ratio to draw at.
+    coordSpace: manifest.coordSpace,
+    boardAspectRatio: manifest.boardAspectRatio,
   };
 };
 

@@ -205,6 +205,12 @@ const buildReplayBatches = (
     totalDuration: totalDurationMs,
     totalBatches: batches.length,
     batches,
+    // Same board-scaling info student-replay passes, so this player sizes boards the same way.
+    recordedBoardDimensions: manifest.boards?.find(
+      (b) => (b.dimensions?.width ?? 0) > 0 && (b.dimensions?.height ?? 0) > 0
+    )?.dimensions,
+    coordSpace: manifest.coordSpace,
+    boardAspectRatio: manifest.boardAspectRatio,
   };
 };
 

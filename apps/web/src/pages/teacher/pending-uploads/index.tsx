@@ -41,6 +41,7 @@ import {
 import type { LocalSession, LocalAudioChunk, LocalStrokeBatch } from "@/utils/constant";
 import { useSessionUpload, type UploadResults } from "@/hooks/useSessionUpload";
 import { boardSessionService } from "@/services/board-session";
+import { manifestBoardDimensions, manifestCoordFields } from "@/utils/board-space";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -508,6 +509,8 @@ const PendingUploads = () => {
 
     return {
       version: "2.0" as const,
+      // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+      ...manifestCoordFields(session.recording),
       session: {
         id: session.id,
         lessonId: session.lessonId,
@@ -590,7 +593,7 @@ const PendingUploads = () => {
       })),
       boards: [{
         index: 1,
-        dimensions: { width: session.recording.screenWidth, height: session.recording.screenHeight },
+        dimensions: manifestBoardDimensions(session.recording),
         strokeCount: strokeBatches.length,
       }],
       chapters: session.adjustments.chapters.map((c) => ({

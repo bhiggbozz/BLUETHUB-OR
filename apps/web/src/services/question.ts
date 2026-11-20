@@ -251,6 +251,8 @@ export interface QuestionSummaryDto {
   imageUrl?: string | null;
   boardSnapshotUrl?: string | null;
   isAdminOnly?: boolean;
+  /** Only when the list endpoint includes them; the bank shows them if present. */
+  options?: OptionDto[];
 }
 
 export interface QuestionDetailResponseData {

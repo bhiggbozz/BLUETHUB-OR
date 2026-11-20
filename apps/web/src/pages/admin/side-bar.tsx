@@ -74,7 +74,7 @@ const MAIN_LINKS: NavItem[] = [
     { name: "Dashboard", icons: dashboardIcon, path: "/admin" },
     { name: "Analytics", icons: analyticsIcon, path: "/admin/analytics" },
     { name: "Attendance", icons: AttendanceIcon, path: "/admin/attendance-analytics" },
-    { name: "Calendar", icons: calendarIcon, path: "/calendar" },
+    { name: "Calendar", icons: calendarIcon, path: "/admin/calendar" },
     // { name: "Message", icons: messageIcon, path: "/admin/message" },
 ];
 

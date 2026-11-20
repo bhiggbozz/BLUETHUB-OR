@@ -16,6 +16,12 @@ export interface HubStroke {
    * means a normal stroke — additive field, harmless for the hub to just
    * store/relay opaquely alongside the rest of the stroke JSON. */
   strokeType?: "stroke" | "eraser";
+  /** Present on resolution-independent strokes: pts are 0..1 board fractions
+   * and w is in 1/10000 of board width (see utils/board-space.ts). Absent =
+   * legacy pixel stroke. Additive; relayed opaquely like strokeType. */
+  cs?: "board-normalized-v1";
+  /** Board aspect ratio (width / height) the stroke was drawn on. */
+  ar?: number;
 }
 
 export interface StudentBoardInfo {

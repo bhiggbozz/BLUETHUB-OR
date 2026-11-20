@@ -46,7 +46,7 @@ export function CalendarAdminPanel({ termCount, onEditYear, onAddTerm, onDeleteY
           variant="outline"
           size="sm"
           className="w-full justify-start gap-2"
-          onClick={() => navigate("/calendar/setup")}
+          onClick={() => navigate("/admin/calendar/setup")}
         >
           <CalendarPlus className="h-3.5 w-3.5" /> New academic year
         </Button>
