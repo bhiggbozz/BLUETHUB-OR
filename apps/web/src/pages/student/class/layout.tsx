@@ -1,8 +1,13 @@
-import StudentAppBar from "../component/app-bar";
-import ClassView from "./class-view";
-import SelectSubject from "./component/select-subject";
-import SelectTopic from "./component/select-topic";
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Eye, MonitorPlay, Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
+import { EmptyState, PageHeader, StatChip } from "../component/ui/primitives";
+import { useLoad } from "../component/ui/use-load";
+import { fetchStudentSummary } from "../component/dashboard/data";
+import { subjectHue } from "../component/ui/subject-visual";
+import VideoLessonCard from "./component/video-card";
 import { useLocation } from "react-router-dom";
 import studentService, { type StudentPublishedLesson, type StudentSubjectItem } from "@/services/student";
 import toast from "react-hot-toast";
@@ -12,14 +17,6 @@ const SELECTED_SUBJECT_STORAGE_KEY = "student.recordedClass.subjectId";
 
 interface RecordedClassLocationState {
   subjectId?: string;
-}
-
-interface LessonSummary {
-  total: number;
-  approved: number;
-  pendingApproval: number;
-  rejected: number;
-  published: number;
 }
 
 const ClassLayout = () => {
@@ -34,7 +31,6 @@ const ClassLayout = () => {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(preferredSubjectId);
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
   const [lessons, setLessons] = useState<StudentPublishedLesson[]>([]);
-  const [summary, setSummary] = useState<LessonSummary | null>(null);
   const [loadingSubjects, setLoadingSubjects] = useState(true);
   const [loadingLessons, setLoadingLessons] = useState(false);
 
@@ -130,7 +126,6 @@ const ClassLayout = () => {
   useEffect(() => {
     if (!selectedSubjectId) {
       setLessons([]);
-      setSummary(null);
       return;
     }
 
@@ -141,16 +136,12 @@ const ClassLayout = () => {
         const payload = response?.data?.data as {
           lessons?: StudentPublishedLesson[];
           Lessons?: StudentPublishedLesson[];
-          summary?: LessonSummary;
-          Summary?: LessonSummary;
         } | undefined;
         setLessons(payload?.lessons ?? payload?.Lessons ?? []);
-        setSummary(payload?.summary ?? payload?.Summary ?? null);
       } catch (error) {
         console.error("Failed to load lessons for subject:", error);
         toast.error("Unable to load lessons for this subject");
         setLessons([]);
-        setSummary(null);
       } finally {
         setLoadingLessons(false);
       }
@@ -174,19 +165,34 @@ const ClassLayout = () => {
     return Array.from(uniqueTopics.entries()).map(([value, label]) => ({ value, label }));
   }, [lessons]);
 
+  const [query, setQuery] = useState("");
+  const [onlyUnwatched, setOnlyUnwatched] = useState(false);
+
+  // Lessons the backend says this student hasn't opened yet (dashboard summary).
+  const summaryState = useLoad(fetchStudentSummary);
+  const unwatchedIds = useMemo(
+    () => new Set((summaryState.data?.unwatchedLessons ?? []).map((l) => l.lessonId)),
+    [summaryState.data]
+  );
+
   const filteredLessons = useMemo(() => {
-    let filtered = lessons;
+    const q = query.trim().toLowerCase();
+    return lessons.filter((lesson) => {
+      if (selectedTopicId && lesson.topicId !== selectedTopicId) return false;
+      if (onlyUnwatched && !unwatchedIds.has(lesson.id)) return false;
+      if (!q) return true;
+      return [lesson.topicName, lesson.subTopic, lesson.aim, lesson.teacherName]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(q));
+    });
+  }, [lessons, selectedTopicId, query, onlyUnwatched, unwatchedIds]);
 
-    if (selectedTopicId) {
-      filtered = filtered.filter((lesson) => lesson.topicId === selectedTopicId);
-    }
-
-    return filtered;
-  }, [lessons, selectedSubjectId, selectedTopicId]);
+  const unwatchedInSubject = useMemo(() => lessons.filter((l) => unwatchedIds.has(l.id)).length, [lessons, unwatchedIds]);
 
   const handleSubjectChange = (subjectId: string) => {
     setSelectedSubjectId(subjectId);
     setSelectedTopicId("");
+    setQuery("");
     sessionStorage.setItem(SELECTED_SUBJECT_STORAGE_KEY, subjectId);
   };
 
@@ -195,76 +201,141 @@ const ClassLayout = () => {
     [subjectOptions, selectedSubjectId],
   );
 
-  const uniqueTopicCount = useMemo(
-    () => new Set(filteredLessons.map((lesson) => lesson.topicId)).size,
-    [filteredLessons],
-  );
+  const loading = loadingSubjects || loadingLessons;
+  const filtersActive = !!selectedTopicId || !!query || onlyUnwatched;
+  const clearFilters = () => {
+    setSelectedTopicId("");
+    setQuery("");
+    setOnlyUnwatched(false);
+  };
+
+  const chip = (active: boolean) =>
+    cn(
+      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-all",
+      active
+        ? "bg-[#4F61E8] text-white shadow-[0_8px_18px_-10px_rgba(79,97,232,0.9)]"
+        : "bg-white text-[var(--st-muted)] ring-1 ring-[var(--st-line)] hover:text-[var(--st-text)] hover:ring-[#4F61E8]/40"
+    );
 
   return (
-    <div
-      className="px-2 md:px-0 lg:px-7 min-h-screen transition-all duration-300 border-none 
-      overflow-y-auto 
-      [&::-webkit-scrollbar]:w-1
-      [&::-webkit-scrollbar]:h-2.5 
-      [&::-webkit-scrollbar-track]:rounded-full
-      [&::-webkit-scrollbar-track]:bg-gray-100
-      [&::-webkit-scrollbar-thumb]:rounded-full
-      [&::-webkit-scrollbar-thumb]:bg-gray-400
-      dark:[&::-webkit-scrollbar-track]:bg-neutral-700
-      dark:[&::-webkit-scrollbar-thumb]:bg-neutral-500"
-    >
-      {/* App Bar */}
-      <StudentAppBar />
+    <div>
+      <PageHeader eyebrow="Recorded classes" title={selectedSubjectLabel} description="Rewatch approved lessons, open their materials, and take the quiz attached to each one.">
+        {!loading && lessons.length > 0 && (
+          <>
+            <StatChip label={lessons.length === 1 ? "lesson" : "lessons"} value={lessons.length} />
+            <StatChip label={topicOptions.length === 1 ? "topic" : "topics"} value={topicOptions.length} />
+            {unwatchedInSubject > 0 && <StatChip label="not watched" value={unwatchedInSubject} tone="brand" />}
+          </>
+        )}
+      </PageHeader>
 
-      <section className="mt-4 sm:mt-6 rounded-[20px] sm:rounded-[28px] border border-white/70 bg-[radial-gradient(circle_at_top_right,_rgba(79,97,232,0.15),_transparent_48%),linear-gradient(180deg,_#ffffff_0%,_#f5f8ff_100%)] px-4 sm:px-5 py-4 sm:py-5">
-        <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#4F61E8]">Recorded classes</p>
-        <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3 sm:gap-4">
-          <div className="w-full sm:w-auto">
-            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 break-words">{selectedSubjectLabel}</h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Browse approved class recordings, then filter by topic to find exactly what you need.
-            </p>
+      {/* Subjects */}
+      {subjectOptions.length > 1 && (
+        <nav aria-label="Subjects" className="-mx-3 mb-4 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+          <div className="flex gap-2 sm:flex-wrap">
+            {subjectOptions.map((subject) => {
+              const active = subject.value === selectedSubjectId;
+              return (
+                <button key={subject.value} type="button" onClick={() => handleSubjectChange(subject.value)} aria-pressed={active} className={chip(active)}>
+                  <span className={cn("size-2 rounded-full bg-gradient-to-br", subjectHue(subject.value), active && "ring-2 ring-white/70")} />
+                  {subject.label}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <div className="rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 sm:px-4 py-1.5 sm:py-2 flex items-center lg:gap-4 justify-between  flex-1 sm:flex-none">
-              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Lessons</p>
-              <p className="text-base sm:text-lg font-semibold text-slate-900">{filteredLessons.length}</p>
-            </div>
-            <div className="rounded-xl sm:rounded-2xl border border-slate-200 bg-white px-3 sm:px-4 py-1.5 sm:py-2 flex items-center lg:gap-4  justify-between flex-1 sm:flex-none">
-              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Topics</p>
-              <p className="text-base sm:text-lg font-semibold text-slate-900">{uniqueTopicCount}</p>
-            </div>
-          </div>
+        </nav>
+      )}
+
+      {/* Search + topic filter */}
+      <div className="st-card mb-5 space-y-3 p-3 sm:p-4">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label className="relative flex-1">
+            <span className="sr-only">Search lessons</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--st-faint)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by topic, subtopic or teacher"
+              className="h-10 w-full rounded-xl border border-[var(--st-line)] bg-[var(--st-sunken)] pl-9 pr-3 text-sm text-[var(--st-text)] outline-none transition-colors placeholder:text-[var(--st-faint)] focus:border-[#4F61E8]/50 focus:bg-white focus:ring-2 focus:ring-[#4F61E8]/15"
+            />
+          </label>
+          {unwatchedInSubject > 0 && (
+            <button type="button" onClick={() => setOnlyUnwatched((v) => !v)} aria-pressed={onlyUnwatched} className={chip(onlyUnwatched)}>
+              <Eye className="size-4" />
+              Not watched yet
+            </button>
+          )}
         </div>
-      </section>
 
-      {/* Main Layout */}
-      <section className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)] gap-4 sm:gap-5 mt-4 sm:mt-6 justify-center">
-        {/* Left Sidebar */}
-        <section className="flex flex-col gap-4 sm:gap-6">
-          <SelectSubject
-            options={subjectOptions}
-            value={selectedSubjectId}
-            onChange={handleSubjectChange}
-          />
-          <SelectTopic
-            options={topicOptions}
-            value={selectedTopicId}
-            onChange={setSelectedTopicId}
-          />
-        </section>
+        {topicOptions.length > 1 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--st-faint)]">Topic</span>
+            <button type="button" onClick={() => setSelectedTopicId("")} aria-pressed={!selectedTopicId} className={cn(chip(!selectedTopicId), "h-8 rounded-lg px-3 text-xs")}>
+              All
+            </button>
+            {topicOptions.map((topic) => (
+              <button
+                key={topic.value}
+                type="button"
+                onClick={() => setSelectedTopicId(topic.value)}
+                aria-pressed={selectedTopicId === topic.value}
+                className={cn(chip(selectedTopicId === topic.value), "h-8 rounded-lg px-3 text-xs")}
+              >
+                {topic.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-        {/* Right Content Area */}
-        <section className="w-full">
-          <ClassView
-            lessons={filteredLessons}
-            loading={loadingSubjects || loadingLessons}
-            selectedSubjectLabel={selectedSubjectLabel}
-            selectedTopicLabel={topicOptions.find((topic) => topic.value === selectedTopicId)?.label}
-            summary={summary}
+      {loading ? (
+        <div className="space-y-4" aria-busy="true" aria-label="Loading lessons">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="st-card flex gap-4 p-5">
+              <div className="st-skeleton hidden h-32 w-44 shrink-0 rounded-2xl sm:block" />
+              <div className="flex-1 space-y-2.5">
+                <div className="st-skeleton h-3 w-24" />
+                <div className="st-skeleton h-5 w-2/3" />
+                <div className="st-skeleton h-3 w-full" />
+                <div className="st-skeleton h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : subjectOptions.length === 0 ? (
+        <div className="st-card">
+          <EmptyState icon={MonitorPlay} title="No subjects assigned" hint="Recorded lessons appear here once your school assigns you subjects." />
+        </div>
+      ) : filteredLessons.length === 0 ? (
+        <div className="st-card">
+          <EmptyState
+            icon={MonitorPlay}
+            title={filtersActive ? "No lessons match your filters" : "No recorded lessons yet"}
+            hint={filtersActive ? "Try a different topic or search term." : `When your ${selectedSubjectLabel} teacher publishes a lesson, it will show up here.`}
+            action={
+              filtersActive ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--st-line)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--st-text)] hover:text-[var(--st-brand-fg)]"
+                >
+                  <X className="size-3.5" />
+                  Clear filters
+                </button>
+              ) : undefined
+            }
           />
-        </section>
-      </section>
+        </div>
+      ) : (
+        <motion.ul key={`${selectedSubjectId}-${selectedTopicId}-${onlyUnwatched}`} variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-4">
+          {filteredLessons.map((lesson) => (
+            <motion.li key={lesson.id} variants={fadeUp}>
+              <VideoLessonCard lesson={lesson} unwatched={unwatchedIds.has(lesson.id)} />
+            </motion.li>
+          ))}
+        </motion.ul>
+      )}
     </div>
   );
 };

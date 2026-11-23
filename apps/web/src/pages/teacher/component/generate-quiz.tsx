@@ -1,4 +1,3 @@
-import TitleBar from "@/shared/title-bar";
 import {
   Button,
   Dialog,
@@ -19,6 +18,7 @@ import {
   Square,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from "lucide-react";
 import { schoolService } from "@/services/school";
 import {
@@ -33,6 +33,8 @@ import {
   type QuizConfiguredDto,
 } from "@/services/quiz";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
+import { FormSelect } from "@/component/shared/form-select";
+import { TeacherPageHeader } from "./ui/primitives";
 
 interface ApiItem {
   id: string;
@@ -94,22 +96,17 @@ const SelectField = ({
   loading?: boolean;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+    <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
       {label}
     </Label>
-    <select
-      value={value ?? ""}
+    <FormSelect
+      value={value}
+      onValueChange={onChange}
       disabled={disabled || loading}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50 w-full"
-    >
-      <option value="">{loading ? "Loading..." : placeholder}</option>
-      {items.map((item) => (
-        <option key={item.id} value={item.id}>
-          {item.name}
-        </option>
-      ))}
-    </select>
+      placeholder={loading ? "Loading..." : placeholder}
+      options={items.map((item) => ({ value: String(item.id), label: item.name }))}
+      className="focus:border-chestnut focus:ring-2 focus:ring-chestnut/15"
+    />
   </div>
 );
 
@@ -125,11 +122,11 @@ const Toggle = ({
   onChange: (v: boolean) => void;
   description?: string;
 }) => (
-  <div className="flex items-start justify-between gap-3 p-3 sm:p-4 rounded-xl bg-slate-50 border border-slate-100">
+  <div className="flex items-start justify-between gap-3 p-3 sm:p-4 rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)]">
     <div className="min-w-0">
-      <p className="text-sm font-semibold text-slate-700">{label}</p>
+      <p className="text-sm font-semibold text-[var(--tc-muted)]">{label}</p>
       {description && (
-        <p className="text-[11px] text-slate-400 mt-0.5">{description}</p>
+        <p className="text-[11px] text-[var(--tc-subtle)] mt-0.5">{description}</p>
       )}
     </div>
     <button
@@ -166,7 +163,7 @@ const NumberField = ({
   disabled?: boolean;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+    <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
       {label}
     </Label>
     <div className="relative">
@@ -185,10 +182,10 @@ const NumberField = ({
             if (!isNaN(n)) onChange(n);
           }
         }}
-        className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
+        className="h-11 w-full rounded-xl border border-[var(--tc-line)] bg-white px-3 pr-8 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
       />
       {suffix && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--tc-subtle)] pointer-events-none">
           {suffix}
         </span>
       )}
@@ -608,42 +605,31 @@ const GenerateQuiz = () => {
   };
 
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="max-w-6xl mx-auto lg:rounded-2xl border border-white/20 overflow-hidden bg-white/80 backdrop-blur-sm">
-        <TitleBar
-          title="Generate Quiz"
-          hasVertical
-          hasBackIcons
-          onBack={() => navigate(-1)}
+    <div>
+      <div className="mx-auto max-w-6xl">
+        <TeacherPageHeader
+          eyebrow="Quiz"
+          title={selectedSubjectName ? `Generate a ${selectedSubjectName} quiz` : "Generate quiz"}
+          description={
+            selectedClassName
+              ? `${selectedClassName}: pick questions, then generate a quiz code to attach to a lesson.`
+              : "Choose a class and subject to browse questions, then generate a quiz code."
+          }
+          icon={Sparkles}
+          back={{ label: "Back", onClick: () => navigate(-1) }}
         />
 
-        <div className="lg:p-6 p-3 space-y-4 sm:space-y-5 md:space-y-6">
-          {/* ── Header card ── */}
-          <div className="rounded-md bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff] border border-[#f3dccb] p-4 sm:p-5 md:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h1 className="text-sm font-bold text-chestnut leading-tight">
-                  {selectedSubjectName ?? "Generate Quiz"}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  {selectedClassName
-                    ? `${selectedClassName} — select questions then generate a quiz code`
-                    : "Select a class and subject to browse questions"}
-                </p>
-              </div>
-            </div>
-          </div>
-
+        <div className="space-y-5">
           {/* ── Quiz Settings card ── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
+          <div className="tc-card overflow-hidden">
             <button
               type="button"
               onClick={() => setConfigExpanded((v) => !v)}
-              className="w-full flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-slate-50/80 hover:bg-slate-50 transition-colors"
+              className="w-full flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-[var(--tc-sunken)]/80 hover:bg-[var(--tc-sunken)] transition-colors"
             >
               <div className="flex items-center gap-2.5">
                 <Settings2 className="w-4 h-4 text-chestnut" />
-                <span className="text-sm  font-bold text-slate-800">
+                <span className="text-sm  font-bold text-[var(--tc-ink)]">
                   Quiz Settings
                 </span>
                 {configDirty && (
@@ -653,16 +639,16 @@ const GenerateQuiz = () => {
                 )}
               </div>
               {configExpanded ? (
-                <ChevronUp className="w-4 h-4 text-slate-400" />
+                <ChevronUp className="w-4 h-4 text-[var(--tc-subtle)]" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
+                <ChevronDown className="w-4 h-4 text-[var(--tc-subtle)]" />
               )}
             </button>
 
             {configExpanded && (
               <div className="p-3 sm:p-4 md:p-5 space-y-4 sm:space-y-5">
                 {configLoading ? (
-                  <div className="flex items-center justify-center py-8 gap-2 text-sm text-slate-400">
+                  <div className="flex items-center justify-center py-8 gap-2 text-sm text-[var(--tc-subtle)]">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Loading settings...
                   </div>
@@ -686,7 +672,7 @@ const GenerateQuiz = () => {
                         max={99}
                       />
                       <div className="flex flex-col gap-1.5">
-                        <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+                        <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
                           Time Limit
                         </Label>
                         <div className="flex items-center gap-2">
@@ -704,9 +690,9 @@ const GenerateQuiz = () => {
                                 if (!isNaN(n)) updateConfig("timeLimitMinutes", n);
                               }
                             }}
-                            className="h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
+                            className="h-11 flex-1 rounded-xl border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
                           />
-                          <span className="text-xs text-slate-400 shrink-0">minutes</span>
+                          <span className="text-xs text-[var(--tc-subtle)] shrink-0">minutes</span>
                         </div>
                       </div>
                     </div>
@@ -769,8 +755,8 @@ const GenerateQuiz = () => {
                     {/* ── Score per Difficulty ── */}
                     <div className="space-y-2 sm:space-y-3">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-700">Score per Difficulty</span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-sm font-bold text-[var(--tc-muted)]">Score per Difficulty</span>
+                        <span className="text-[11px] text-[var(--tc-subtle)]">
                           Assign marks for each question difficulty level
                         </span>
                       </div>
@@ -812,7 +798,7 @@ const GenerateQuiz = () => {
                         type="button"
                         variant="outline"
                         onClick={handleResetConfig}
-                        className="h-10 rounded-md border-slate-200 text-slate-600 hover:text-slate-800 hover:bg-slate-50 font-semibold text-sm"
+                        className="h-10 rounded-md border-[var(--tc-line)] text-[var(--tc-muted)] hover:text-[var(--tc-ink)] hover:bg-[var(--tc-sunken)] font-semibold text-sm"
                       >
                         Reset to Defaults
                       </Button>
@@ -869,10 +855,10 @@ const GenerateQuiz = () => {
 
           {/* ── Topic chips ── */}
           {topics.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 md:p-5 space-y-3 sm:space-y-4">
+            <div className="rounded-2xl border border-[var(--tc-line)] bg-white p-3 sm:p-4 md:p-5 space-y-3 sm:space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-sm font-semibold text-slate-700">Topics</h2>
+                  <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Topics</h2>
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
                   <button
@@ -883,7 +869,7 @@ const GenerateQuiz = () => {
                     }}
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${!selectedTopicId
                         ? "bg-chestnut text-white border-chestnut"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                        : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                       }`}
                   >
                     All topics
@@ -898,7 +884,7 @@ const GenerateQuiz = () => {
                       }}
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${selectedTopicId === t.topicId
                           ? "bg-chestnut text-white border-chestnut"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                          : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                         }`}
                     >
                       {t.topicName} ({t.questionCount})
@@ -910,9 +896,9 @@ const GenerateQuiz = () => {
               {subtopics.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-sm font-semibold text-slate-700">Subtopics</h2>
+                    <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Subtopics</h2>
                     {summaryLoading && (
-                      <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />
                     )}
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -921,7 +907,7 @@ const GenerateQuiz = () => {
                       onClick={() => setSelectedSubTopicId(undefined)}
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${!selectedSubTopicId
                           ? "bg-chestnut text-white border-chestnut"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                          : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                         }`}
                     >
                       All
@@ -933,7 +919,7 @@ const GenerateQuiz = () => {
                         onClick={() => setSelectedSubTopicId(s.id)}
                         className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${selectedSubTopicId === s.id
                             ? "bg-chestnut text-white border-chestnut"
-                            : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                            : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                           }`}
                       >
                         {s.name} ({s.questionCount})
@@ -946,14 +932,14 @@ const GenerateQuiz = () => {
           )}
 
           {/* ── Questions list ── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-3 sm:px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div className="tc-card overflow-hidden">
+            <div className="px-3 sm:px-4 py-3 border-b border-[var(--tc-line)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={toggleSelectAll}
                   disabled={questions.length === 0}
-                  className="text-slate-500 hover:text-chestnut disabled:opacity-30 transition-colors shrink-0"
+                  className="text-[var(--tc-subtle)] hover:text-chestnut disabled:opacity-30 transition-colors shrink-0"
                   title={allSelected ? "Deselect all" : "Select all"}
                 >
                   {allSelected ? (
@@ -964,10 +950,10 @@ const GenerateQuiz = () => {
                     <Square className="w-5 h-5" />
                   )}
                 </button>
-                <h3 className="text-sm font-semibold text-slate-700 truncate">
+                <h3 className="text-sm font-semibold text-[var(--tc-muted)] truncate">
                   Questions
                   {questions.length > 0 && (
-                    <span className="ml-1.5 text-slate-400 font-normal">
+                    <span className="ml-1.5 text-[var(--tc-subtle)] font-normal">
                       ({questions.length})
                     </span>
                   )}
@@ -980,13 +966,13 @@ const GenerateQuiz = () => {
                   </span>
                 )}
                 {questionsLoading && (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />
                 )}
               </div>
             </div>
 
             {!questionsLoading && !selectedClassId && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 Select a class and subject to load questions.
               </div>
             )}
@@ -995,18 +981,18 @@ const GenerateQuiz = () => {
               selectedClassId &&
               selectedSubjectId &&
               !selectedTopicId && (
-                <div className="px-4 py-10 text-center text-sm text-slate-400">
+                <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                   Select a topic above to load questions.
                 </div>
               )}
 
             {!questionsLoading && selectedTopicId && questions.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 No saved questions found for this selection.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {questions.map((question, idx) => {
                 const isSelected = selectedIds.has(question.id);
                 return (
@@ -1014,7 +1000,7 @@ const GenerateQuiz = () => {
                     key={question.id}
                     type="button"
                     onClick={() => toggleQuestion(question.id)}
-                    className={`w-full text-left px-3 sm:px-4 py-3 sm:py-4 transition-colors flex items-start gap-3 ${isSelected ? "bg-chestnut/5" : "hover:bg-slate-50"
+                    className={`w-full text-left px-3 sm:px-4 py-3 sm:py-4 transition-colors flex items-start gap-3 ${isSelected ? "bg-chestnut/5" : "hover:bg-[var(--tc-sunken)]"
                       }`}
                   >
                     <span className="mt-0.5 shrink-0 text-chestnut">
@@ -1027,11 +1013,11 @@ const GenerateQuiz = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-xs text-slate-400 font-medium">
+                          <p className="text-xs text-[var(--tc-subtle)] font-medium">
                             #{idx + 1}
                           </p>
                           <div className="flex items-center gap-1.5">
-                            <p className="text-sm font-semibold text-slate-700 leading-5 mt-0.5 line-clamp-2">
+                            <p className="text-sm font-semibold text-[var(--tc-muted)] leading-5 mt-0.5 line-clamp-2">
                               {question.title || "Untitled question"}
                             </p>
                             {question.isAdminOnly && (
@@ -1041,12 +1027,12 @@ const GenerateQuiz = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-400 mt-1 truncate">
+                          <p className="text-xs text-[var(--tc-subtle)] mt-1 truncate">
                             {question.topicName || question.topic || "No topic"}
                           </p>
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">
+                          <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-[var(--tc-brand-softer)] text-[var(--tc-muted)] whitespace-nowrap">
                             {question.questionTypeName || `Type ${question.questionType}`}
                           </span>
                           <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap">
@@ -1104,8 +1090,8 @@ const GenerateQuiz = () => {
         }}
       >
         <DialogContent className="max-w-sm rounded-2xl p-0 overflow-hidden mx-4">
-          <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-            <DialogTitle className="text-base font-semibold text-slate-800">
+          <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+            <DialogTitle className="text-base font-semibold text-[var(--tc-ink)]">
               {configuredResult ? "Quiz Updated!" : "Quiz Created!"}
             </DialogTitle>
           </div>
@@ -1113,7 +1099,7 @@ const GenerateQuiz = () => {
           {(quizResult || configuredResult) && (
             <div className="p-5 space-y-5">
               <div className="text-center">
-                <p className="text-xs text-slate-400 uppercase tracking-widest font-semibold mb-2">
+                <p className="text-xs text-[var(--tc-subtle)] uppercase tracking-widest font-semibold mb-2">
                   Quiz Code
                 </p>
                 <div className="flex items-center justify-center gap-3">
@@ -1123,7 +1109,7 @@ const GenerateQuiz = () => {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="text-slate-400 hover:text-chestnut transition-colors shrink-0"
+                    className="text-[var(--tc-subtle)] hover:text-chestnut transition-colors shrink-0"
                     title="Copy code"
                   >
                     {copied ? (
@@ -1135,7 +1121,7 @@ const GenerateQuiz = () => {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm text-slate-600 text-center">
+              <div className="rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)] p-3 text-sm text-[var(--tc-muted)] text-center">
                 {(configuredResult?.questionCount ?? quizResult?.questionCount)} question
                 {(configuredResult?.questionCount ?? quizResult?.questionCount) !== 1 ? "s" : ""} included. Share this
                 code with students to start the quiz.

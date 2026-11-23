@@ -1,25 +1,31 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { AxiosError } from "axios";
-import { assessmentService, type AttemptResult } from "@/services/assessment";
-import {
-  Loader2,
-  CheckCircle2,
-  XCircle,
-  ArrowLeft,
-  BarChart3,
-  Clock,
-  Trophy,
-  Target,
-  SkipForward,
-} from "lucide-react";
+import { motion } from "framer-motion";
+import { CheckCircle2, Hourglass, MessageSquareText, SkipForward, XCircle } from "lucide-react";
+import { assessmentService, type AnswerResult, type AttemptResult } from "@/services/assessment";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
+import { BackLink, PanelError, ScoreRing } from "../component/ui/primitives";
+
+type Outcome = "correct" | "wrong" | "pending" | "skipped";
+
+const outcomeOf = (a: AnswerResult): Outcome =>
+  a.isSkipped ? "skipped" : a.isCorrect === true ? "correct" : a.isCorrect === false ? "wrong" : "pending";
+
+const OUTCOME: Record<Outcome, { label: string; icon: React.ElementType; chip: string; score: string }> = {
+  correct: { label: "Correct", icon: CheckCircle2, chip: "bg-emerald-50 text-emerald-600", score: "text-emerald-600" },
+  wrong: { label: "Incorrect", icon: XCircle, chip: "bg-rose-50 text-rose-600", score: "text-rose-600" },
+  pending: { label: "Awaiting grading", icon: Hourglass, chip: "bg-amber-50 text-amber-600", score: "text-amber-600" },
+  skipped: { label: "Skipped", icon: SkipForward, chip: "bg-slate-100 text-slate-500", score: "text-slate-400" },
+};
 
 const AssessmentResultPage = () => {
   const { attemptId } = useParams<{ attemptId: string }>();
-  const navigate = useNavigate();
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -42,151 +48,149 @@ const AssessmentResultPage = () => {
       }
     };
     void load();
-    return () => { cancelled = true; };
-  }, [attemptId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId, nonce]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-6 w-6 animate-spin text-[#4255db]" />
+      <div className="mx-auto max-w-3xl space-y-4">
+        <div className="st-skeleton h-5 w-40" />
+        <div className="st-card st-skeleton h-56" />
+        <div className="st-card st-skeleton h-72" />
       </div>
     );
   }
 
   if (!result) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-3 text-slate-500 px-6 text-center">
-        <XCircle className="h-10 w-10" />
-        <p className="text-sm font-medium">{errorMsg || "Result not found."}</p>
-        <button onClick={() => navigate("/student/assessment")} className="text-[#4255db] text-sm font-semibold">
-          Go back
-        </button>
+      <div className="mx-auto max-w-xl">
+        <BackLink to="/student/assessment" label="Back to assessments" />
+        <div className="st-card p-5">
+          <PanelError message={errorMsg || "Result not found."} onRetry={() => setNonce((n) => n + 1)} />
+        </div>
       </div>
     );
   }
 
+  const counts = result.answers.reduce(
+    (acc, a) => {
+      acc[outcomeOf(a)]++;
+      return acc;
+    },
+    { correct: 0, wrong: 0, pending: 0, skipped: 0 } as Record<Outcome, number>
+  );
+  const awaiting = counts.pending > 0 && result.status !== "FullyGraded";
+  const obtained = result.autoMarksObtained + result.manualMarksObtained;
+
+  const verdict = awaiting
+    ? { title: "Submitted — awaiting grading", tone: "from-amber-500 to-orange-500", note: "Your teacher still needs to mark some answers, so this score may go up." }
+    : result.isPassed
+      ? { title: "You passed", tone: "from-emerald-500 to-teal-500", note: "Well done. Review the breakdown below to see where you scored." }
+      : { title: "Not passed this time", tone: "from-rose-500 to-pink-500", note: "Look through the breakdown to see which questions to revisit." };
+
   return (
-    <div className="mx-auto max-w-[800px] p-4 md:p-6">
-      <button
-        onClick={() => navigate("/student/assessment")}
-        className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Assessments
-      </button>
+    <div className="mx-auto max-w-3xl">
+      <BackLink to="/student/assessment" label="Back to assessments" />
 
-      <div className="rounded-[24px] border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className={`px-6 py-6 ${result.isPassed ? "bg-gradient-to-r from-emerald-500 to-emerald-600" : "bg-gradient-to-r from-red-500 to-red-600"}`}>
-          <div className="text-center">
-            <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
-              {result.isPassed ? (
-                <CheckCircle2 className="w-8 h-8 text-white" />
-              ) : (
-                <XCircle className="w-8 h-8 text-white" />
-              )}
-            </div>
-            <h1 className="text-2xl font-bold text-white">{result.isPassed ? "Passed!" : "Failed"}</h1>
-            <p className="text-white/80 text-sm mt-1">{result.title}</p>
-            <p className="text-white/60 text-xs mt-0.5 font-mono">{result.assessmentCode}</p>
-          </div>
-        </div>
-
-        <div className="p-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-center">
-              <BarChart3 className="w-4 h-4 text-slate-400 mx-auto mb-1" />
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Score</p>
-              <p className={`text-xl font-bold ${result.isPassed ? "text-emerald-600" : "text-red-500"}`}>
-                {result.finalScorePercent.toFixed(0)}%
+      <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="space-y-5">
+        <motion.section variants={fadeUp} className="st-card overflow-hidden">
+          <div className={cn("h-1.5 bg-gradient-to-r", verdict.tone)} />
+          <div className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:items-center">
+            <ScoreRing value={result.finalScorePercent} size={132} label="score" />
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="font-mono text-xs text-[var(--st-subtle)]">
+                {result.assessmentCode} · Attempt #{result.attemptNumber}
               </p>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-center">
-              <Trophy className="w-4 h-4 text-amber-400 mx-auto mb-1" />
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Obtained</p>
-              <p className="text-xl font-bold text-slate-800">
-                {(result.autoMarksObtained + result.manualMarksObtained).toFixed(0)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-center">
-              <Target className="w-4 h-4 text-purple-500 mx-auto mb-1" />
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Total</p>
-              <p className="text-xl font-bold text-slate-800">{result.totalMarks.toFixed(0)}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-center">
-              <Clock className="w-4 h-4 text-blue-500 mx-auto mb-1" />
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Attempt</p>
-              <p className="text-xl font-bold text-slate-800">#{result.attemptNumber}</p>
+              <h1 className="st-display mt-1 text-2xl font-semibold text-[var(--st-text)]">{verdict.title}</h1>
+              <p className="mt-0.5 truncate text-sm font-medium text-[var(--st-muted)]">{result.title}</p>
+              <p className="mt-2 text-sm text-[var(--st-subtle)]">{verdict.note}</p>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-4">
-            <span>Auto: {result.autoMarksObtained.toFixed(0)} marks</span>
-            {result.manualMarksObtained > 0 && (
-              <>
-                <span>·</span>
-                <span>Manual: {result.manualMarksObtained.toFixed(0)} marks</span>
-              </>
-            )}
-            <span>·</span>
-            <span>Submitted: {new Date(result.submittedAt).toLocaleDateString()}</span>
-          </div>
-
-          <div className="border-t border-slate-100 pt-4">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Question Breakdown</p>
-            {result.answers.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 px-4 py-8 text-center">
-                <BarChart3 className="size-8 text-slate-300" />
-                <p className="text-sm font-medium text-slate-500">Detailed question results are not available</p>
-                <p className="text-xs text-slate-400">The assessment has not been configured to show correct answers.</p>
+          <dl className="grid grid-cols-2 gap-px border-t border-[var(--st-line)] bg-[var(--st-line)] sm:grid-cols-4">
+            {[
+              { k: "Marks", v: `${obtained.toFixed(0)} / ${result.totalMarks.toFixed(0)}` },
+              { k: "Auto-marked", v: result.autoMarksObtained.toFixed(0) },
+              { k: "Teacher-marked", v: result.manualMarksObtained.toFixed(0) },
+              { k: "Submitted", v: new Date(result.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
+            ].map((s) => (
+              <div key={s.k} className="bg-white px-5 py-3.5">
+                <dt className="text-[11px] font-medium text-[var(--st-subtle)]">{s.k}</dt>
+                <dd className="st-num text-lg font-semibold text-[var(--st-text)]">{s.v}</dd>
               </div>
-            ) : (
-              <div className="space-y-2">
-                {result.answers.map((answer, i) => (
-                  <div
-                    key={answer.questionId}
-                    className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {answer.isSkipped ? (
-                        <SkipForward className="w-4 h-4 text-slate-400 shrink-0" />
-                      ) : answer.isCorrect === true ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      ) : answer.isCorrect === false ? (
-                        <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-                      ) : (
-                        <span className="w-4 h-4 rounded-full bg-amber-100 flex items-center justify-center text-[8px] text-amber-700 font-bold shrink-0">P</span>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">
-                          Question {i + 1}
-                        </p>
-                        <p className="text-xs text-slate-400">
-                          {answer.questionType === 0 ? "Objective" : "Theory"} · {answer.maxMarks} mark{answer.maxMarks !== 1 ? "s" : ""}
-                          {answer.teacherFeedback && ` · Feedback: ${answer.teacherFeedback}`}
+            ))}
+          </dl>
+        </motion.section>
+
+        <motion.section variants={fadeUp} className="st-card p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold text-[var(--st-text)]">Question breakdown</h2>
+            {result.answers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                {(Object.keys(OUTCOME) as Outcome[])
+                  .filter((k) => counts[k] > 0)
+                  .map((k) => (
+                    <span key={k} className={cn("rounded-full px-2.5 py-1", OUTCOME[k].chip)}>
+                      {counts[k]} {OUTCOME[k].label.toLowerCase()}
+                    </span>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          {result.answers.length === 0 ? (
+            <p className="rounded-xl bg-[var(--st-sunken)] px-4 py-8 text-center text-sm text-[var(--st-subtle)]">
+              Your teacher hasn't enabled a per-question breakdown for this assessment.
+            </p>
+          ) : (
+            <ol className="grid gap-2 sm:grid-cols-2">
+              {result.answers.map((answer, i) => {
+                const o = OUTCOME[outcomeOf(answer)];
+                return (
+                  <li key={answer.questionId} className="rounded-xl border border-[var(--st-line)] p-3">
+                    <div className="flex items-center gap-3">
+                      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", o.chip)}>
+                        <o.icon className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13.5px] font-semibold text-[var(--st-text)]">Question {i + 1}</p>
+                        <p className="text-[11px] text-[var(--st-subtle)]">
+                          {answer.questionType === 0 ? "Objective" : "Theory"} · {o.label}
                         </p>
                       </div>
+                      <span className={cn("st-num shrink-0 text-sm font-semibold", o.score)}>
+                        {answer.isSkipped ? "—" : `${answer.marksObtained.toFixed(0)}/${answer.maxMarks.toFixed(0)}`}
+                      </span>
                     </div>
-                    <span className={`text-sm font-bold shrink-0 ml-3 ${
-                      answer.isSkipped ? "text-slate-400" : answer.isCorrect === true ? "text-emerald-600" : answer.isCorrect === false ? "text-red-500" : "text-amber-600"
-                    }`}>
-                      {answer.isSkipped ? "—" : `${answer.marksObtained.toFixed(0)}/${answer.maxMarks.toFixed(0)}`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                    {answer.teacherFeedback && (
+                      <p className="mt-2.5 flex gap-2 rounded-lg bg-[var(--st-brand-softer)] px-3 py-2 text-xs text-[var(--st-muted)]">
+                        <MessageSquareText className="mt-0.5 size-3.5 shrink-0 text-[var(--st-brand-fg)]" />
+                        <span>{answer.teacherFeedback}</span>
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </motion.section>
 
-          <div className="mt-6">
-            <button
-              onClick={() => navigate("/student/assessment")}
-              className="w-full rounded-full bg-[#4255db] px-6 py-3 text-sm font-semibold text-white hover:bg-[#3447cc] transition-colors"
-            >
-              Back to Assessments
-            </button>
-          </div>
-        </div>
-      </div>
+        <motion.div variants={fadeUp} className="flex flex-col gap-2 sm:flex-row">
+          <Link
+            to="/student/assessment/assessment-score"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-[var(--st-line)] bg-white text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)]"
+          >
+            All my scores
+          </Link>
+          <Link
+            to="/student/assessment"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#4F61E8] text-sm font-semibold text-white transition-colors hover:bg-[#3246C5]"
+          >
+            Back to assessments
+          </Link>
+        </motion.div>
+      </motion.div>
     </div>
   );
 };

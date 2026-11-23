@@ -1,240 +1,194 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  CalendarDays,
-  ClipboardList,
-  Plus,
-  Users,
+  ArrowUpRight,
+  BarChart3,
   BookOpen,
+  CirclePlay,
+  ClipboardList,
   GraduationCap,
   LibraryBig,
-  BarChart2,
-  TrendingUp,
-  ClipboardCheck,
-  ChevronLeft,
-  ChevronRight,
+  RefreshCw,
+  Trophy,
+  Upload,
+  UserCheck,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
-// import { teacherService, type TeacherDashboardStats } from "@/services/teacher";
-import { performanceService, type ClassTeacherNavbarDto, type SubjectTeacherNavbarDto } from "@/services/performance";
-import { useAuthContext } from "@/contexts/auth-context";
+import type { ClassTeacherNavbarDto, SubjectTeacherNavbarDto } from "@/services/performance";
+import { useCountUp } from "@/hooks/useCountUp";
+import { PALETTE_SHORTCUT } from "@/hooks/useCommandPaletteHotkey";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
 
+export type TeacherNavbarDto = SubjectTeacherNavbarDto | ClassTeacherNavbarDto;
 
-type TeacherNavbarDto = SubjectTeacherNavbarDto | ClassTeacherNavbarDto;
+interface Kpi {
+  label: string;
+  value: number;
+  hint: string;
+  icon: LucideIcon;
+  /** Rendered as a percentage with a meter. */
+  percent?: boolean;
+}
 
+function scoreTone(v: number) {
+  if (v >= 70) return { bar: "bg-emerald-500", text: "text-emerald-600" };
+  if (v >= 50) return { bar: "bg-[var(--tc-accent)]", text: "text-amber-600" };
+  return { bar: "bg-rose-500", text: "text-rose-600" };
+}
 
-const quickActions = [
-  { label: "Submit lesson", description: "Send to admin for review", icon: <Plus className="text-chestnut size-4" />, path: "/teacher/submit-lesson" },
-  { label: "New assessment", description: "Create & assign to class", icon: <ClipboardList className="text-chestnut size-4" />, path: "/teacher/assessment" },
-  { label: "Question Bank", description: "Scan & manage questions", icon: <BookOpen className="text-chestnut size-4" />, path: "/teacher/question-bank" },
-  { label: "My Lessons", description: "View submitted lessons", icon: <CalendarDays className="text-chestnut size-4" />, path: "/teacher/my-lessons" },
-];
+function KpiCard({ kpi }: { kpi: Kpi }) {
+  const animated = useCountUp(kpi.value);
+  const Icon = kpi.icon;
+  const tone = kpi.percent ? scoreTone(kpi.value) : null;
+  const display = kpi.percent ? `${animated.toFixed(1)}%` : Math.round(animated).toLocaleString();
 
-const Activity = () => {
-  const navigate  = useNavigate();
-  const { user }  = useAuthContext();
-  const role      = user?.roleName;
+  return (
+    <motion.div variants={fadeUp} className="tc-card group relative overflow-hidden p-4">
+      <div className="flex items-start justify-between gap-2">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--tc-brand-soft)] text-[var(--tc-brand)] transition-transform duration-300 group-hover:scale-105">
+          <Icon className="size-[18px]" />
+        </span>
+        {tone && kpi.value > 0 && (
+          <span className={cn("text-[11px] font-semibold", tone.text)}>
+            {kpi.value >= 70 ? "Strong" : kpi.value >= 50 ? "Fair" : "Needs focus"}
+          </span>
+        )}
+      </div>
+      <p className="tc-num mt-3 text-[26px] font-semibold leading-none text-[var(--tc-ink)]">{display}</p>
+      <p className="mt-1.5 text-[12.5px] font-medium text-[var(--tc-ink)]/80">{kpi.label}</p>
+      <p className="text-[11.5px] text-[var(--tc-subtle)]">{kpi.hint}</p>
+      {tone && (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--tc-brand-soft)]" role="presentation">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${Math.min(100, Math.max(0, kpi.value))}%` }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            className={cn("h-full rounded-full", tone.bar)}
+          />
+        </div>
+      )}
+    </motion.div>
+  );
+}
 
-  const [stats,   setStats]   = useState<TeacherNavbarDto | null>(null);
-  const [loading, setLoading] = useState(true);
+function KpiSkeleton() {
+  return (
+    <div className="tc-card p-4">
+      <div className="tc-skeleton size-9 rounded-xl" />
+      <div className="tc-skeleton mt-3 h-6 w-16" />
+      <div className="tc-skeleton mt-2 h-3 w-24" />
+      <div className="tc-skeleton mt-1.5 h-3 w-20" />
+    </div>
+  );
+}
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+interface KpiGridProps {
+  stats: TeacherNavbarDto | null;
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+  roleName?: string;
+}
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await performanceService.getNavbar();
-        if (res.data.status === 'failed') return;
-        setStats(res.data.data as TeacherNavbarDto);
-      } catch (err) {
-        console.error("Failed to fetch dashboard stats:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
-  }, []);
-
-  const cardData = [
-    {
-      label: "Total Students",
-      count: stats?.totalStudents ?? 0,
-      change: "Across all classes",
-      icon: <Users className="text-chestnut" />,
-    },
-    {
-      label: "Active Classes",
-      count: (stats as SubjectTeacherNavbarDto)?.classCount ?? 0,
-      change: "Assigned to you",
-      icon: <GraduationCap className="text-chestnut" />,
-    },
-    // only SubjectTeacher has subjectCount
-    ...(role === "SubjectTeacher" ? [{
-      label: "Subjects",
-      count: (stats as SubjectTeacherNavbarDto)?.subjectCount ?? 0,
-      change: "Currently teaching",
-      icon: <LibraryBig className="text-chestnut" />,
-    }] : []),
-    {
-      label: "Avg Score",
-      count: `${((stats as SubjectTeacherNavbarDto)?.overallAverageScore ?? 0).toFixed(1)}%`,
-      change: "Class average",
-      icon: <BarChart2 className="text-chestnut" />,
-    },
-    {
-      label: "Pass Rate",
-      count: `${((stats as SubjectTeacherNavbarDto)?.overallPassRate ?? 0).toFixed(1)}%`,
-      change: "Students passing",
-      icon: <TrendingUp className="text-chestnut" />,
-    },
-    {
-      label: "Pending Grading",
-      count: stats?.pendingGradingItems ?? 0,
-      change: "Awaiting grades",
-      icon: <ClipboardCheck className="text-chestnut" />,
-    },
-    {
-      label: "Lessons This Week",
-      count: stats?.lessonsThisWeek ?? 0,
-      change: "Recorded classes",
-      icon: <BookOpen className="text-chestnut" />,
-    },
-    {
-      label: "Pending Approvals",
-      count: stats?.pendingApprovals ?? 0,
-      change: "Awaiting review",
-      icon: <ClipboardList className="text-chestnut" />,
-    },
-    {
-      label: "Today's Classes",
-      count: stats?.classesToday ?? 0,
-      change: "Scheduled today",
-      icon: <CalendarDays className="text-chestnut" />,
-    },
-  ];
-
-  const updateScrollButtons = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  };
-
-  useEffect(() => {
-    updateScrollButtons(); // check immediately in case content already overflows
-    const el = scrollRef.current;
-    if (!el) return;
-    el.addEventListener("scroll", updateScrollButtons, { passive: true });
-    window.addEventListener("resize", updateScrollButtons);
-    return () => {
-      el.removeEventListener("scroll", updateScrollButtons);
-      window.removeEventListener("resize", updateScrollButtons);
-    };
-  }, [loading, cardData.length]); // re-check once loading finishes and cards are in the DOM
-
-  const scrollByAmount = (dir: "left" | "right") => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir === "left" ? -220 : 220, behavior: "smooth" });
-  };
+/** Headline numbers for the teacher's classes. Action counts live in the focus panel. */
+export function KpiGrid({ stats, loading, error, onRetry, roleName }: KpiGridProps) {
+  const showSubjects = roleName === "SubjectTeacher";
+  const cols = showSubjects ? "lg:grid-cols-5" : "lg:grid-cols-4";
 
   if (loading) {
     return (
-      <div className="w-full space-y-2">
-        <div className="flex gap-3 overflow-x-auto py-2 px-1">
-          {[...Array(5)].map((_, i) => (
-          <div
-            key={i}
-            className="bg-white rounded-[11px] border border-[#D9D9D9] px-4 py-3 min-w-48 max-w-48 shrink-0 animate-pulse"
-          >
-            <div className="h-8 w-8 bg-gray-200 rounded-[8px]" />
-            <div className="h-7 bg-gray-200 rounded w-14 mt-2" />
-            <div className="h-3 bg-gray-100 rounded w-20 mt-1.5" />
-            </div>
-          ))}
-        </div>
+      <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3", showSubjects ? "sm:grid-cols-3" : "sm:grid-cols-4", cols)}>
+        {Array.from({ length: showSubjects ? 5 : 4 }, (_, i) => (
+          <KpiSkeleton key={i} />
+        ))}
       </div>
     );
   }
 
-  return (
-    <div className="w-full space-y-2">
-      <div className="relative">
-        {canScrollLeft && (
-          <button
-            type="button"
-            onClick={() => scrollByAmount("left")}
-            aria-label="Scroll left"
-            className="absolute left-0.5 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white border border-[#D9D9D9] shadow-md flex items-center justify-center hover:bg-gray-50 transition"
-          >
-            <ChevronLeft className="size-4 text-[#3A3A3A]" />
-          </button>
-        )}
-
-        <div
-          ref={scrollRef}
-          className="flex gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none snap-x snap-mandatory scroll-smooth py-1 px-0"
-        >
-          {cardData.map((card) => (
-            <div
-              key={card.label}
-              className="bg-white rounded-[11px] border border-[#D9D9D9] px-4 py-3 md:min-w-[190px] md:max-w-[190px] snap-start shrink-0 transition hover:shadow-md"
-            >
-              <div className="h-8 w-8 bg-[#EEF1FB] rounded-[8px] flex items-center justify-center">
-                {card.icon}
-              </div>
-              <h4 className="font-semibold text-2xl leading-tight text-[#0F0F0E] pt-2">
-                {card.count}
-              </h4>
-              <h3 className="font-normal text-[11px] text-[#3A3A3A80] capitalize pt-0.5">
-                {card.label}
-              </h3>
-              <p className="text-chestnut font-normal text-xs pt-0.5">{card.change}</p>
-            </div>
-          ))}
+  if (error || !stats) {
+    return (
+      <div className="tc-card flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-[var(--tc-ink)]">Couldn't load your class numbers</p>
+          <p className="text-[12.5px] text-[var(--tc-muted)]">Check your connection, then try again.</p>
         </div>
-
-        {canScrollRight && (
-          <button
-            type="button"
-            onClick={() => scrollByAmount("right")}
-            aria-label="Scroll right"
-            className="absolute right-0.5 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white border border-[#D9D9D9] shadow-md flex items-center justify-center hover:bg-gray-50 transition"
-          >
-            <ChevronRight className="size-4 text-[#3A3A3A]" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex h-9 items-center gap-2 rounded-xl border border-[var(--tc-line-strong)] bg-white px-3 text-[13px] font-semibold text-[var(--tc-brand)] outline-none hover:bg-[var(--tc-brand-softer)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          <RefreshCw className="size-4" /> Retry
+        </button>
       </div>
+    );
+  }
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        {quickActions.map((action) => (
-          <div
-            key={action.label}
-            onClick={() => navigate(action.path)}
-            className="group border border-[#E8E8E3] p-1.5 md:py-2.5 md:px-3 rounded-[10px] bg-white flex items-center gap-2 cursor-pointer transition-all duration-300 relative overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-linear-to-r from-chestnut/3 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+  const kpis: Kpi[] = [
+    { label: "Students", value: stats.totalStudents ?? 0, hint: "Across all your classes", icon: Users },
+    { label: "Classes", value: stats.classCount ?? 0, hint: "Assigned to you", icon: GraduationCap },
+    ...(showSubjects
+      ? [{ label: "Subjects", value: (stats as SubjectTeacherNavbarDto).subjectCount ?? 0, hint: "Currently teaching", icon: LibraryBig }]
+      : []),
+    { label: "Average score", value: stats.overallAverageScore ?? 0, hint: "Class average", icon: BarChart3, percent: true },
+    { label: "Pass rate", value: stats.overallPassRate ?? 0, hint: "Students passing", icon: Trophy, percent: true },
+  ];
 
-            <div className="bg-[#EEF1FB] size-7 md:size-8 rounded-lg flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:bg-chestnut/10 transition-all duration-300">
-              {action.icon}
-            </div>
-
-            <div className="space-y-0 relative">
-              <h3 className="text-[#0F0F0E] font-medium text-[11px] group-hover:text-chestnut transition-colors duration-300">
-                {action.label}
-              </h3>
-              <p className="text-[#A8A8A4] text-[10px] font-normal leading-tight">
-                {action.description}
-              </p>
-            </div>
-
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-chestnut/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          </div>
-        ))}
-      </div>
-    </div>
+  return (
+    <motion.div
+      variants={stagger(0.05)}
+      initial="hidden"
+      animate="show"
+      className={cn("grid grid-cols-2 gap-2.5 sm:gap-3", showSubjects ? "sm:grid-cols-3" : "sm:grid-cols-4", cols)}
+    >
+      {kpis.map((k) => (
+        <KpiCard key={k.label} kpi={k} />
+      ))}
+    </motion.div>
   );
-};
+}
 
-export default Activity;
+const quickActions: { label: string; description: string; icon: LucideIcon; path: string }[] = [
+  { label: "Submit lesson", description: "Send to admin for review", icon: Upload, path: "/teacher/submit-lesson" },
+  { label: "Start class", description: "Record on the whiteboard", icon: CirclePlay, path: "/teacher/start-class" },
+  { label: "New assessment", description: "Create & assign to class", icon: ClipboardList, path: "/teacher/assessment" },
+  { label: "Question bank", description: "Browse & manage questions", icon: BookOpen, path: "/teacher/assessment/view-questions" },
+  { label: "Take attendance", description: "Mark today's register", icon: UserCheck, path: "/teacher/attendance" },
+  { label: "My lessons", description: "Track submitted lessons", icon: LibraryBig, path: "/teacher/my-lessons" },
+];
+
+/** Shortcuts into the most common teacher workflows. */
+export function QuickActions() {
+  return (
+    <section aria-labelledby="tc-quick-actions">
+      <div className="mb-2.5 flex items-end justify-between px-0.5">
+        <h2 id="tc-quick-actions" className="tc-display text-[15px] font-semibold text-[var(--tc-ink)]">
+          Quick actions
+        </h2>
+        <p className="hidden text-[11.5px] text-[var(--tc-subtle)] lg:block">
+          Tip: press <span className="tc-kbd">{PALETTE_SHORTCUT}</span> to jump anywhere
+        </p>
+      </div>
+      <motion.ul variants={stagger(0.04, 0.1)} initial="hidden" animate="show" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
+        {quickActions.map((a) => (
+          <motion.li key={a.path} variants={fadeUp}>
+            <Link
+              to={a.path}
+              className="tc-card group flex h-full items-center gap-3 p-3 outline-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--tc-brand)]/25 hover:shadow-[var(--tc-shadow-lg)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:p-3.5"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tc-brand-soft)] text-[var(--tc-brand)] transition-colors duration-200 group-hover:bg-[var(--tc-brand)] group-hover:text-white">
+                <a.icon className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-[var(--tc-ink)]">{a.label}</span>
+                <span className="block truncate text-[11.5px] text-[var(--tc-subtle)]">{a.description}</span>
+              </span>
+              <ArrowUpRight className="hidden size-4 shrink-0 text-[var(--tc-subtle)] opacity-0 transition-opacity group-hover:opacity-100 sm:block" />
+            </Link>
+          </motion.li>
+        ))}
+      </motion.ul>
+    </section>
+  );
+}

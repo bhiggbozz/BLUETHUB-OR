@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { v4 as uuidv4 } from "uuid";
 import {
-  ArrowLeft,
   Calendar as CalendarIcon,
   Check,
   File as FileIcon,
@@ -32,6 +31,8 @@ import { moduleService, type ModuleStudent } from "@/services/module";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
 import { runConcurrent, uploadToCloudinary, uploadToSupabase } from "@/utils/media-upload-helpers";
 import { getErrorMessage } from "@/utils/errors";
+import { FormSelect } from "@/component/shared/form-select";
+import { TeacherPageHeader, tcInput } from "../component/ui/primitives";
 
 const MAX_STUDENTS = 3;
 const MIN_DURATION = 5;
@@ -77,8 +78,7 @@ const toLocalDatetimeMin = (): string => {
   return now.toISOString().slice(0, 16);
 };
 
-const inputCls =
-  "h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-chestnut/20 bg-white disabled:bg-gray-50 disabled:text-gray-400";
+const inputCls = tcInput;
 
 const CreateLiveClass = () => {
   const navigate = useNavigate();
@@ -370,130 +370,120 @@ const CreateLiveClass = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/50 p-3 font-poppins">
-      <button
-        onClick={() => navigate("/teacher/live-class")}
-        className="mb-4 flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-700"
-      >
-        <ArrowLeft size={14} /> Back
-      </button>
-
-      <div className="mx-auto max-w-xl space-y-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-chestnut/10">
-            <Video size={22} className="text-chestnut" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-gray-900">Schedule a live class</h1>
-            <p className="text-sm text-gray-500">Pick a class, write what it's about, then set the time.</p>
-          </div>
-        </div>
-
-        <div className="space-y-5 rounded-2xl border border-gray-100 bg-white p-5">
+    <div className="mx-auto max-w-2xl">
+      <TeacherPageHeader
+        back={{ to: "/teacher/live-class", label: "Live classes" }}
+        eyebrow="Live class"
+        title="Schedule a live class"
+        description="Pick a class, write what it's about, then set the time. Students see it on their dashboard."
+        icon={Video}
+      />
+      <div className="space-y-5">
+        <div className="tc-card space-y-5 p-5 sm:p-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Classroom</Label>
-              <select value={classroomId} onChange={(e) => setClassroomId(e.target.value)} className={inputCls}>
-                <option value="">Choose a classroom...</option>
-                {classrooms.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Classroom</Label>
+              <FormSelect
+                value={classroomId}
+                onValueChange={setClassroomId}
+                placeholder="Choose a classroom..."
+                options={classrooms.map((c) => ({ value: String(c.id), label: c.label }))}
+                className={inputCls}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Subject</Label>
-              <select
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Subject</Label>
+              <FormSelect
                 value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
+                onValueChange={setSubjectId}
                 disabled={!classroomId || loadingSubjects}
+                placeholder={loadingSubjects ? "Loading..." : "Choose a subject..."}
+                options={subjects.map((s) => ({ value: String(s.id), label: s.label }))}
                 className={inputCls}
-              >
-                <option value="">{loadingSubjects ? "Loading..." : "Choose a subject..."}</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
+              />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Topic</Label>
-              <select
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Topic</Label>
+              <FormSelect
                 value={topicId}
-                onChange={(e) => setTopicId(e.target.value)}
+                onValueChange={setTopicId}
                 disabled={!subjectId || loadingTopics}
+                placeholder={loadingTopics ? "Loading..." : "Choose a topic..."}
+                options={topics.map((t) => ({ value: String(t.id), label: t.label }))}
                 className={inputCls}
-              >
-                <option value="">{loadingTopics ? "Loading..." : "Choose a topic..."}</option>
-                {topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
+              />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Subtopic</Label>
-              <select
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Subtopic</Label>
+              <FormSelect
                 value={subTopicId}
-                onChange={(e) => {
-                  setSubTopicId(e.target.value);
-                  setSubTopicValue(subTopics.find((s) => s.id === e.target.value)?.label ?? "");
+                onValueChange={(v) => {
+                  setSubTopicId(v);
+                  setSubTopicValue(subTopics.find((s) => s.id === v)?.label ?? "");
                 }}
                 disabled={!topicId}
+                placeholder="Choose a subtopic..."
+                options={subTopics.map((s) => ({ value: String(s.id), label: s.label }))}
                 className={inputCls}
-              >
-                <option value="">Choose a subtopic...</option>
-                {subTopics.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
+              />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">Title (optional)</Label>
+            <Label className="text-xs font-semibold text-[var(--tc-ink)]">Title (optional)</Label>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={aim || "Defaults to the aim"} />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">Aim</Label>
+            <Label className="text-xs font-semibold text-[var(--tc-ink)]">Aim</Label>
             <Input value={aim} onChange={(e) => setAim(e.target.value)} placeholder="What should students take away?" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">Description</Label>
+            <Label className="text-xs font-semibold text-[var(--tc-ink)]">Description</Label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={2000}
               rows={3}
               placeholder="What will you cover in this session?"
-              className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-chestnut/20"
+              className="w-full resize-none rounded-lg border border-[var(--tc-line)] px-3 py-2 text-sm text-[var(--tc-muted)] outline-none focus:ring-2 focus:ring-chestnut/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">Quiz code (optional)</Label>
+            <Label className="text-xs font-semibold text-[var(--tc-ink)]">Quiz code (optional)</Label>
             <Input
               value={quizCode}
               onChange={(e) => setQuizCode(e.target.value)}
               placeholder="e.g. QZ-AB12CD — from Generate Quiz"
             />
-            <p className="text-[10px] text-gray-400">
+            <p className="text-[11px] text-[var(--tc-subtle)]">
               Attach a quiz you created. Students can't answer it in class yet.
             </p>
           </div>
 
           {/* Media */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">Supporting media (optional)</Label>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-200 py-4 text-sm text-gray-500 hover:border-chestnut/40 hover:text-chestnut">
+            <Label className="text-xs font-semibold text-[var(--tc-ink)]">Supporting media (optional)</Label>
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--tc-line)] py-4 text-sm text-[var(--tc-subtle)] hover:border-chestnut/40 hover:text-chestnut">
               <Upload className="size-4" /> Add files
               <input type="file" multiple className="hidden" onChange={handleFilesPicked} />
             </label>
             {uploadFiles.length > 0 && (
               <div className="space-y-1.5">
                 {uploadFiles.map((f) => (
-                  <div key={f.uid} className="flex items-center gap-2 rounded-lg border border-gray-100 px-3 py-2 text-xs">
-                    <FileIcon className="size-3.5 shrink-0 text-gray-400" />
-                    <span className="min-w-0 flex-1 truncate text-gray-700">{f.file.name}</span>
-                    {f.status === "uploading" && <span className="text-gray-400">{f.progress}%</span>}
+                  <div key={f.uid} className="flex items-center gap-2 rounded-lg border border-[var(--tc-line)] px-3 py-2 text-xs">
+                    <FileIcon className="size-3.5 shrink-0 text-[var(--tc-subtle)]" />
+                    <span className="min-w-0 flex-1 truncate text-[var(--tc-muted)]">{f.file.name}</span>
+                    {f.status === "uploading" && <span className="text-[var(--tc-subtle)]">{f.progress}%</span>}
                     {f.status === "done" && <Check className="size-3.5 text-emerald-500" />}
                     {f.status === "error" && (
                       <button onClick={() => handleRetry(f.uid)} className="flex items-center gap-1 text-red-500 hover:underline">
                         <RefreshCw className="size-3 shrink-0" /> Retry
                       </button>
                     )}
-                    <button onClick={() => handleRemoveFile(f.uid)} className="text-gray-400 hover:text-red-500">
+                    <button onClick={() => handleRemoveFile(f.uid)} className="text-[var(--tc-subtle)] hover:text-red-500">
                       <X className="size-3.5" />
                     </button>
                   </div>
@@ -504,7 +494,7 @@ const CreateLiveClass = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+              <Label className="flex items-center gap-1.5 text-xs font-bold text-[var(--tc-muted)]">
                 <CalendarIcon className="size-3.5" /> Starts at
               </Label>
               <Input
@@ -515,7 +505,7 @@ const CreateLiveClass = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Length (minutes)</Label>
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Length (minutes)</Label>
               <Input
                 type="number"
                 min={MIN_DURATION}
@@ -530,20 +520,20 @@ const CreateLiveClass = () => {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-bold text-gray-700">Students</Label>
-              <span className={`text-[11px] font-semibold ${selectedStudentIds.size >= MAX_STUDENTS ? "text-amber-600" : "text-gray-400"}`}>
+              <Label className="text-xs font-semibold text-[var(--tc-ink)]">Students</Label>
+              <span className={`text-[11px] font-semibold ${selectedStudentIds.size >= MAX_STUDENTS ? "text-amber-600" : "text-[var(--tc-subtle)]"}`}>
                 {selectedStudentIds.size}/{MAX_STUDENTS} selected
               </span>
             </div>
-            <div className="rounded-xl border border-gray-100 max-h-56 overflow-y-auto divide-y divide-gray-50">
+            <div className="rounded-xl border border-[var(--tc-line)] max-h-56 overflow-y-auto divide-y divide-[var(--tc-line)]">
               {!classroomId ? (
-                <p className="py-8 text-center text-xs text-gray-400">Choose a classroom above first.</p>
+                <p className="py-8 text-center text-xs text-[var(--tc-subtle)]">Choose a classroom above first.</p>
               ) : studentsLoading ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-gray-400">
+                <div className="flex items-center justify-center gap-2 py-8 text-[var(--tc-subtle)]">
                   <Loader2 className="size-4 animate-spin" /> <span className="text-xs">Loading students...</span>
                 </div>
               ) : classStudents.length === 0 ? (
-                <p className="py-8 text-center text-xs text-gray-400">No active students found in this class.</p>
+                <p className="py-8 text-center text-xs text-[var(--tc-subtle)]">No active students found in this class.</p>
               ) : (
                 classStudents.map((s) => {
                   const checked = selectedStudentIds.has(s.id);
@@ -555,13 +545,13 @@ const CreateLiveClass = () => {
                     >
                       <div
                         onClick={() => !capped && toggleStudent(s.id)}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${checked ? "bg-chestnut border-chestnut" : "border-gray-300"}`}
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${checked ? "bg-chestnut border-chestnut" : "border-[var(--tc-line-strong)]"}`}
                       >
                         {checked && <Check className="size-3 text-white" />}
                       </div>
                       <div className="min-w-0 flex-1" onClick={() => !capped && toggleStudent(s.id)}>
-                        <p className="truncate text-sm font-medium text-gray-700">{s.firstName} {s.lastName}</p>
-                        <p className="truncate text-[11px] text-gray-400">{s.userName}</p>
+                        <p className="truncate text-sm font-medium text-[var(--tc-muted)]">{s.firstName} {s.lastName}</p>
+                        <p className="truncate text-[11px] text-[var(--tc-subtle)]">{s.userName}</p>
                       </div>
                     </label>
                   );

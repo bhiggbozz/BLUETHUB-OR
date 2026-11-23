@@ -257,9 +257,9 @@ const PreClassModal = ({
         {/* Close button */}
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors z-10"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[var(--tc-brand-softer)] hover:bg-[var(--tc-brand-soft)] flex items-center justify-center transition-colors z-10"
         >
-          <X size={14} className="text-gray-500" />
+          <X size={14} className="text-[var(--tc-subtle)]" />
         </button>
 
         {/* Header */}
@@ -287,7 +287,7 @@ const PreClassModal = ({
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-16">
               <Loader2 size={32} className="animate-spin text-chestnut mb-3" />
-              <p className="text-sm text-gray-500">Loading lesson details...</p>
+              <p className="text-sm text-[var(--tc-subtle)]">Loading lesson details...</p>
             </div>
           ) : (
             <div className="px-6 py-5">
@@ -300,19 +300,19 @@ const PreClassModal = ({
 
               {/* Lesson Info Card */}
               {lesson && (
-                <div className="rounded-2xl mb-6  border-gray-100">
+                <div className="rounded-2xl mb-6  border-[var(--tc-line)]">
                   <div className="flex items-start gap-3">
                     <div className="w-12 h-12 rounded-xl bg-chestnut/10 flex items-center justify-center shrink-0">
                       <BookOpen size={20} className="text-chestnut" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-medium capitalize text-gray-900 text-base">
+                      <h3 className="font-medium capitalize text-[var(--tc-ink)] text-base">
                         {lesson.topicName}
                       </h3>
-                      <p className="text-sm text-gray-500 mt-0.5">
+                      <p className="text-sm text-[var(--tc-subtle)] mt-0.5">
                         {lesson.subTopic}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-gray-400">
+                      <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-[var(--tc-subtle)]">
                         <span className="flex items-center gap-1">
                           <BookOpen size={12} />
                           {lesson.subjectName}
@@ -346,7 +346,7 @@ const PreClassModal = ({
                             </span>
                           )}
                           {lesson.accessEndsAt && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 bg-gray-50 border border-gray-200 rounded-full px-2.5 py-1">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--tc-subtle)] bg-[var(--tc-sunken)] border border-[var(--tc-line)] rounded-full px-2.5 py-1">
                               Ends {new Date(lesson.accessEndsAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                             </span>
                           )}
@@ -356,14 +356,14 @@ const PreClassModal = ({
                     {lessonMediaLinks.length > 0 && (
                       <div className="text-center shrink-0">
                         <p className="text-base font-bold text-chestnut">{lessonMediaLinks.length}</p>
-                        <p className="text-[10px] text-gray-400 uppercase">Media Files</p>
+                        <p className="text-[10px] text-[var(--tc-subtle)] uppercase">Media Files</p>
                       </div>
                     )}
                   </div>
 
                   {lessonMediaLinks.length > 0 && (
-                    <div className="mt-4 rounded-xl border border-gray-200 bg-white/80 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                    <div className="mt-4 rounded-xl border border-[var(--tc-line)] bg-white/80 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--tc-subtle)] mb-2">
                         Lesson Media Links
                       </p>
                       <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
@@ -389,7 +389,7 @@ const PreClassModal = ({
               <div className="mb-6">
                 <div className="flex items-center gap-2 mb-4">
                   <AlertTriangle size={16} className="text-amber-500" />
-                  <h3 className="font-semibold text-gray-800 text-sm uppercase tracking-wide">
+                  <h3 className="font-semibold text-[var(--tc-ink)] text-sm uppercase tracking-wide">
                     Important Guidelines
                   </h3>
                 </div>
@@ -400,16 +400,16 @@ const PreClassModal = ({
                     return (
                       <div
                         key={index}
-                        className="flex items-start gap-3 p-3 rounded-xl bg-white border border-gray-100 hover:border-gray-200 transition-colors"
+                        className="flex items-start gap-3 p-3 rounded-xl bg-white border border-[var(--tc-line)] hover:border-[var(--tc-line)] transition-colors"
                       >
                         <div className={`w-10 h-10 rounded-xl ${rule.bg} flex items-center justify-center shrink-0`}>
                           <Icon size={18} className={rule.color} />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-medium text-gray-800 text-sm">
+                          <p className="font-medium text-[var(--tc-ink)] text-sm">
                             {rule.title}
                           </p>
-                          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-[var(--tc-subtle)] mt-0.5 leading-relaxed">
                             {rule.description}
                           </p>
                         </div>
@@ -425,23 +425,23 @@ const PreClassModal = ({
                 className={`flex items-center gap-3 p-4 rounded-md border-2 cursor-pointer transition-all ${
                   understood
                     ? "border-emerald-400 bg-emerald-50"
-                    : "border-gray-200 bg-gray-50 hover:border-gray-300"
+                    : "border-[var(--tc-line)] bg-[var(--tc-sunken)] hover:border-[var(--tc-line-strong)]"
                 }`}
               >
                 <div
                   className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
                     understood
                       ? "border-emerald-500 bg-emerald-500"
-                      : "border-gray-300 bg-white"
+                      : "border-[var(--tc-line-strong)] bg-white"
                   }`}
                 >
                   {understood && <CheckCircle2 size={14} className="text-white" />}
                 </div>
                 <div className="flex-1">
-                  <p className={`font-medium text-sm ${understood ? "text-emerald-700" : "text-gray-700"}`}>
+                  <p className={`font-medium text-sm ${understood ? "text-emerald-700" : "text-[var(--tc-muted)]"}`}>
                     I understand and agree to follow these guidelines
                   </p>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-[var(--tc-subtle)] mt-0.5">
                     Check this box to enable the Start Class button
                   </p>
                 </div>
@@ -453,11 +453,11 @@ const PreClassModal = ({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-3 px-6 py-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
+        <div className="flex flex-col gap-3 px-6 py-4 border-t border-[var(--tc-line)] bg-[var(--tc-sunken)]/50 shrink-0">
           {caching && (
             <div className="w-full mb-3 -mt-1">
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-medium text-gray-600">Media is downloading for this class...</p>
+                <p className="text-xs font-medium text-[var(--tc-muted)]">Media is downloading for this class...</p>
                 <p className="text-xs font-semibold text-chestnut">{cacheProgress}%</p>
               </div>
               <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
@@ -471,7 +471,7 @@ const PreClassModal = ({
           <div className="flex items-center gap-3 w-full">
             <button
               onClick={handleClose}
-              className="flex-1 px-4 py-2 rounded-md text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-100 transition-colors"
+              className="flex-1 px-4 py-2 rounded-md text-sm font-semibold text-[var(--tc-muted)] border border-[var(--tc-line)] hover:bg-[var(--tc-brand-softer)] transition-colors"
             >
               Cancel
             </button>

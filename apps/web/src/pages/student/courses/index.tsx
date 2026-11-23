@@ -1,19 +1,9 @@
-import { Outlet } from "react-router-dom"
-import MyCourseAppBar from "./component/app-bar"
-import { useState } from "react";
+import { Outlet, useOutletContext } from "react-router-dom";
 
-
-
+/** Pass-through: the subject list and subject pages each render their own header. */
 const CourseIndex = () => {
-    const [,setMobileNavOpen] = useState(false);
-  return (
-    <div>
-      <MyCourseAppBar title="My Courses" />
-      <div>
-        <Outlet context={{ openMobileNav: () => setMobileNavOpen(true) }} />
-      </div>
-    </div>
-  )
-}
+  const context = useOutletContext();
+  return <Outlet context={context} />;
+};
 
-export default CourseIndex
+export default CourseIndex;

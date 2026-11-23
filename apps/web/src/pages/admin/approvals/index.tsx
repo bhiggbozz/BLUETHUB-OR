@@ -2,12 +2,12 @@ import { useState, useEffect, useCallback } from "react";
 import {
   CheckCircle2,
   RefreshCw,
-  Loader2,
-  Menu,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { approvalService, getApprovalDisplay, type Approval, type ApprovalPayload } from "@/services/approval";
-import { useLocation, useOutletContext } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { TcEmpty, TcSkeletonRows, TcStat, TeacherPageHeader, tcBtn } from "@/pages/teacher/component/ui/primitives";
+import { BadgeCheck, Clock3, Inbox, XCircle } from "lucide-react";
 import ApprovalReviewModal from "./approval-review-modal";
 import {
   Badge,
@@ -62,7 +62,6 @@ export const StatusBadge = ({ status }: { status: string }) => {
 
 
 const ApprovalsPage = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const location = useLocation();
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,56 +136,30 @@ const ApprovalsPage = () => {
   ];
 
   return (
-    <div className="font-poppins">
-      <div className="backdrop-blur-sm border border-border overflow-hidden">
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Approvals"
+          title="Lesson approvals"
+          description="Review teacher lesson submissions, then approve them or send them back with feedback."
+          icon={BadgeCheck}
+          actions={
+            <button type="button" onClick={fetchApprovals} disabled={loading} className={tcBtn.secondary}>
+              <RefreshCw className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+          }
+        />
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-4 bg-chestnut">
-          <div className="flex items-center gap-4">
-            <Menu
-              className="lg:hidden w-5 h-5 text-white cursor-pointer"
-              onClick={openMobileNav}
-            />
-            <div>
-              <p className="text-white font-semibold text-sm">Lesson approvals</p>
-              <p className="text-white/60 text-[10px]">
-                Review and approve or reject teacher lesson submissions
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={fetchApprovals}
-            disabled={loading}
-            className="text-white hover:bg-white/10 p-1.5 rounded-lg transition-colors"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="bg-background/70 backdrop-blur-sm p-3 lg:p-6 min-h-screen">
-          <div className="max-w-5xl mx-auto">
+        <div>
+          <div>
 
             {/* Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-              <div className="rounded-md p-4 bg-chestnut text-white">
-                <p className="text-2xl font-bold">{approvals.length}</p>
-                <p className="text-xs text-white/70 mt-0.5">Total submissions</p>
-              </div>
-              <div className="rounded-2xl p-4 bg-card border border-border">
-                <p className="text-2xl font-bold text-foreground">{pending.length}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Awaiting review</p>
-                <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">Pending</p>
-              </div>
-              <div className="rounded-2xl p-4 bg-card border border-border">
-                <p className="text-2xl font-bold text-foreground">{approved.length}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Approved</p>
-              </div>
-              <div className="rounded-2xl p-4 bg-card border border-border">
-                <p className="text-2xl font-bold text-foreground">{rejected.length}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Rejected</p>
-              </div>
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <TcStat label="Total submissions" value={approvals.length} tone="brand" icon={Inbox} />
+              <TcStat label="Awaiting review" value={pending.length} tone={pending.length > 0 ? "warn" : "neutral"} icon={Clock3} />
+              <TcStat label="Approved" value={approved.length} tone="good" icon={CheckCircle2} />
+              <TcStat label="Sent back" value={rejected.length} tone="bad" icon={XCircle} />
             </div>
 
             {/* Tabs */}
@@ -209,17 +182,29 @@ const ApprovalsPage = () => {
 
             {/* Table */}
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <Loader2 className="w-6 h-6 text-chestnut animate-spin" />
-                <p className="text-sm text-muted-foreground">Loading approvals...</p>
+              <div className="tc-card p-5" aria-busy>
+                <TcSkeletonRows rows={5} />
               </div>
             ) : shown.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-2">
-                <CheckCircle2 className="w-10 h-10 text-muted-foreground/40" />
-                <p className="text-sm font-medium text-muted-foreground">No submissions in this view</p>
+              <div className="tc-card">
+                <TcEmpty
+                  icon={activeTab === "pending" ? CheckCircle2 : Inbox}
+                  title={
+                    approvals.length === 0
+                      ? "No lesson submissions yet"
+                      : activeTab === "pending"
+                        ? "Nothing waiting for review"
+                        : "No submissions in this view"
+                  }
+                  hint={
+                    approvals.length === 0
+                      ? "When teachers submit a lesson for approval it appears here."
+                      : "Try another tab to see the rest of the submissions."
+                  }
+                />
               </div>
             ) : (
-              <div className="rounded-2xl border min-h-screen md:h-[70vh] lg:min-h-auto border-border overflow-x-auto">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-card md:h-[70vh]">
                 <Table>
                   <TableHeader>
                     <TableRow>

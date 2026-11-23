@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Menu, Users, BarChart3, ClipboardCheck, RefreshCw, Loader2, ChevronRight, CheckCircle2, School, Trophy, Eye, BookOpen, GraduationCap, Plus, Library } from "lucide-react";
+import { Users, BarChart3, ClipboardCheck, RefreshCw, ChevronRight, CheckCircle2, School, Trophy, Eye, BookOpen, GraduationCap } from "lucide-react";
+import TeacherAppBar from "./teacher-app-bar";
+import { TeacherMobileHeader } from "@/layouts/teacher/shell/top-bar";
 import { performanceService, type TeacherPerformanceDashboardDto, type PerformanceClassroomDto } from "@/services/performance";
 import { type ApprovalItemDto } from "@/services/lesson";
 import { approvalService, getApprovalDisplay } from "@/services/approval";
@@ -53,8 +55,8 @@ const buildClassroomAnalytics = (dashboard: TeacherPerformanceDashboardDto): Cla
 };
 
 const ClassroomSection = ({ analytics }: { analytics: ClassroomAnalytics }) => (
-  <div className="bg-white rounded-lg shadow-sm border border-gray-200/60 overflow-hidden">
-    <div className="bg-gradient-to-r from-[#292382] to-[#3D36A8] px-3 sm:px-4 py-3">
+  <div className="tc-card overflow-hidden">
+    <div className="tc-hero px-3 sm:px-4 py-3.5">
       <div className="flex items-center justify-between gap-2 px-3">
         <div className="min-w-0">
           <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5 sm:gap-2">
@@ -246,113 +248,63 @@ const HeadTeacherDashboard = () => {
   const pendingCount = navbar?.pendingApprovalsCount ?? dashboard?.pendingApprovalsCount ?? approvals.filter((a) => a.status === "Pending").length;
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        {/* Mobile header */}
-        <div className="flex lg:hidden items-center justify-between px-1 py-2">
-          <div className="flex gap-2 items-center">
-            <Menu className="text-[#292382]" onClick={openMobileNav} />
-            <span className="text-[#292382] font-semibold text-sm">Head Teacher Dashboard</span>
-          </div>
-        </div>
+    <div className="space-y-4 pb-6 sm:space-y-5">
+        <TeacherMobileHeader title="Dashboard" onOpenNav={openMobileNav} />
 
-        {/* Assigned classrooms indicator */}
-        {/* ── Classrooms bar ────────────────────────────────────── */}
-        {assignedClassrooms.length > 0 ? (
-          <div className="flex items-center gap-2 px-4 py-2.5 bg-white border-b border-gray-100">
-            <School className="w-3.5 h-3.5 text-[#292382] shrink-0" />
-            <span className="text-[11px] text-gray-400 font-medium shrink-0">Classrooms:</span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {assignedClassrooms.map((c) => (
-                <span
-                  key={c.classroomId}
-                  className="text-[11px] bg-[#292382]/8 text-[#292382] font-semibold px-2.5 py-0.5 rounded-full border border-[#292382]/10"
-                >
-                  {c.className}
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2.5 px-4 py-2.5 bg-amber-50 border-b border-amber-100">
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-            <p className="text-[11px] text-amber-700 font-medium">
-              No classrooms assigned —{" "}
-              <span className="underline cursor-pointer">contact your administrator</span>
+        <TeacherAppBar
+          summary={
+            loading
+              ? undefined
+              : pendingCount > 0
+                ? `${pendingCount} item${pendingCount !== 1 ? "s" : ""} waiting for your approval.`
+                : "Here's how your classrooms are performing."
+          }
+          extraActions={
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing || loading}
+              aria-label="Refresh performance data"
+              title="Refresh performance data"
+              className="inline-flex size-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+          }
+        />
+
+        {assignedClassrooms.length === 0 && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5">
+            <div className="size-1.5 shrink-0 rounded-full bg-amber-400" />
+            <p className="text-[12px] font-medium text-amber-800">
+              No classrooms are assigned to you yet — ask your school administrator to assign one.
             </p>
           </div>
         )}
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-32 gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#292382]" />
-            <span className="text-sm text-gray-400">Loading dashboard...</span>
+          <div className="space-y-4" aria-busy="true" aria-label="Loading dashboard">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="tc-card flex items-center gap-3 p-4">
+                  <div className="tc-skeleton size-10 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <div className="tc-skeleton h-2.5 w-20" />
+                    <div className="tc-skeleton h-5 w-12" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-4 lg:flex-row">
+              <div className="tc-skeleton h-72 flex-1 rounded-[var(--tc-radius)]" />
+              <div className="tc-skeleton h-72 rounded-[var(--tc-radius)] lg:w-[340px]" />
+            </div>
           </div>
         ) : (
           <>
-            {/* Header + Refresh */}
-            <div className="flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-gray-100">
-
-              {/* Left — identity */}
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#292382]/10 flex items-center justify-center shrink-0">
-                  <School className="w-4.5 h-4.5 text-[#292382]" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-sm font-bold text-[#292382] leading-tight truncate">
-                    {dashboard?.teacherName} Dashboard
-                  </h1>
-                  <p className="text-[11px] text-gray-400 mt-0.5 truncate hidden md:block">
-                    {dashboard?.teacherName
-                      ? `Welcome back, ${user?.firstName} ${user?.lastName}`
-                      : "Class performance at a glance"}
-                  </p>
-                  <p className="text-[11px] text-gray-400 mt-0.5 truncate md:hidden">
-                    {dashboard?.teacherName
-                      ? `${user?.firstName} ${user?.lastName}`
-                      : "Class performance at a glance"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Right — actions */}
-              <div className="flex items-center gap-2 shrink-0 ml-3">
-                {/* Question Bank */}
-                <button
-                  type="button"
-                  onClick={() => navigate("/teacher/assessment/view-questions")}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#292382] bg-white border border-gray-200 rounded-md px-3 py-2 hover:bg-gray-50 hover:border-[#292382]/30 transition-all"
-                >
-                  <Library className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Question Bank</span>
-                </button>
-
-                {/* Submit Lesson */}
-                <button
-                  type="button"
-                  onClick={() => navigate("/teacher/submit-lesson")}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-white bg-[#292382] rounded-md px-3 py-2 hover:bg-[#3D36A8] active:bg-[#1E1868] transition-all shadow-sm shadow-[#292382]/20"
-                >
-                  <Plus className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Submit Lesson</span>
-                </button>
-
-                {/* Refresh */}
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={refreshing}
-                  className="flex items-center justify-center w-8 h-8 rounded-md border border-gray-200 text-gray-400 hover:text-[#292382] hover:border-[#292382]/30 hover:bg-gray-50 transition-all disabled:opacity-40"
-                  title="Refresh"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#292382]" : ""}`} />
-                </button>
-              </div>
-            </div>
-
             {/* Pending approvals notification banner */}
             {pendingCount > 0 && (
-              <div className="bg-gradient-to-r from-amber-50 to-blue-50 border border-amber-200 rounded-lg p-3 sm:p-4 flex items-center justify-between gap-3">
+              <div className="rounded-[var(--tc-radius)] border border-amber-200 bg-amber-50/80 p-3 sm:p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
                     <ClipboardCheck className="w-4 h-4 text-amber-600" />
@@ -379,18 +331,18 @@ const HeadTeacherDashboard = () => {
             {dashboard && classroomAnalytics.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                 {[
-                  { label: "Assigned Classes", value: assignedClassrooms.length, icon: School, color: "from-blue-500 to-blue-600" },
-                  { label: "Total Students", value: classroomAnalytics.reduce((a, c) => a + c.totalStudents, 0), icon: Users, color: "from-purple-500 to-purple-600" },
-                  { label: "Overall Avg", value: fmtScore(classroomAnalytics.reduce((a, c) => a + c.avgScore, 0) / classroomAnalytics.length), icon: BarChart3, color: "from-green-500 to-green-600" },
-                  { label: "Pending Approvals", value: pendingCount, icon: ClipboardCheck, color: "from-amber-500 to-amber-600" },
+                  { label: "Assigned Classes", value: assignedClassrooms.length, icon: School, accent: false },
+                  { label: "Total Students", value: classroomAnalytics.reduce((a, c) => a + c.totalStudents, 0), icon: Users, accent: false },
+                  { label: "Overall Avg", value: fmtScore(classroomAnalytics.reduce((a, c) => a + c.avgScore, 0) / classroomAnalytics.length), icon: BarChart3, accent: false },
+                  { label: "Pending Approvals", value: pendingCount, icon: ClipboardCheck, accent: pendingCount > 0 },
                 ].map((card) => (
-                  <div key={card.label} className="bg-white rounded-lg shadow-sm border border-gray-200/60 p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3">
-                    <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br ${card.color} flex items-center justify-center shrink-0`}>
-                      <card.icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                  <div key={card.label} className="tc-card flex items-center gap-3 p-3.5 sm:p-4">
+                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${card.accent ? "bg-amber-50 text-amber-600" : "bg-[var(--tc-brand-soft)] text-[var(--tc-brand)]"}`}>
+                      <card.icon className="size-[18px]" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] text-gray-500 font-medium uppercase tracking-wide">{card.label}</p>
-                      <p className="text-base sm:text-lg font-bold text-[#292382]">{card.value}</p>
+                      <p className="tc-eyebrow truncate">{card.label}</p>
+                      <p className="tc-num text-xl font-semibold leading-tight text-[var(--tc-ink)]">{card.value}</p>
                     </div>
                   </div>
                 ))}
@@ -401,13 +353,13 @@ const HeadTeacherDashboard = () => {
             <div className="flex flex-col lg:flex-row gap-4 sm:gap-5">
               {/* Left: Per-classroom analytics */}
               <div className="flex-1 space-y-3 sm:space-y-4">
-                <h2 className="text-sm sm:text-base font-bold text-[#292382] flex items-center gap-2 px-1">
+                <h2 className="tc-display flex items-center gap-2 px-1 text-[15px] font-semibold text-[var(--tc-ink)]">
                   <BarChart3 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                   Classroom Analytics
                 </h2>
 
                 {classroomAnalytics.length === 0 && dashboard && (
-                  <div className="bg-white rounded-lg shadow-sm border border-gray-200/60 p-6 sm:p-8 text-center">
+                  <div className="tc-card p-6 sm:p-8 text-center">
                     <div className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-2 sm:mb-3 rounded-full bg-gray-100 flex items-center justify-center">
                       <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-gray-400" />
                     </div>
@@ -424,7 +376,7 @@ const HeadTeacherDashboard = () => {
 
               {/* Right: Pending Approvals */}
               <div id="pending-approvals" className="lg:w-[300px] xl:w-[340px] shrink-0 space-y-3 sm:space-y-4">
-                <h2 className="text-sm sm:text-base font-bold text-[#292382] flex items-center gap-2 px-1">
+                <h2 className="tc-display flex items-center gap-2 px-1 text-[15px] font-semibold text-[var(--tc-ink)]">
                   <ClipboardCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                   Pending Approvals
                   {pendingCount > 0 && (
@@ -432,7 +384,7 @@ const HeadTeacherDashboard = () => {
                   )}
                 </h2>
 
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200/60 overflow-hidden">
+                <div className="tc-card overflow-hidden">
                   {approvals.length === 0 && (
                     <div className="p-6 sm:p-8 text-center">
                       <div className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-2 sm:mb-3 rounded-full bg-gray-100 flex items-center justify-center">
@@ -512,7 +464,6 @@ const HeadTeacherDashboard = () => {
             </div>
           </>
         )}
-      </div>
     </div>
   );
 };

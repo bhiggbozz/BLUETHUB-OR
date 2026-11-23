@@ -1,317 +1,257 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  BookOpen,
-  CalendarDays,
-  FileQuestion,
-  Flame,
-  Loader2,
-  PlayCircle,
-  Target,
-  Trophy,
-  Users,
-  ChevronDown,
-} from "lucide-react";
-import { Button } from "@bluethub/ui-kit";
-import { useNavigate, useSearchParams } from "react-router-dom";
-// import StudentAppBar from "../component/app-bar";
-import {
-  quizService,
-  type SubjectQuizItemDto,
-} from "@/services/quiz";
+import { Link, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { CheckCircle2, Clock, FileQuestion, ListChecks, PlayCircle, RotateCcw, Target, Trophy } from "lucide-react";
+import { quizService, type SubjectQuizItemDto } from "@/services/quiz";
 import { studentService } from "@/services/student";
-import { isStudentRoleData, useAuthContext } from "@/contexts/auth-context";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
+import { EmptyState, PageHeader, PanelError, SkeletonCards, StatChip, scoreTone } from "../component/ui/primitives";
+import { subjectHue } from "../component/ui/subject-visual";
+import { useStudentIdentity } from "../component/shell/use-student-identity";
 
-interface SubjectInfo {
-  subjectId: string;
-  subjectName: string;
-}
+type Filter = "all" | "todo" | "done";
+
+const isDone = (q: SubjectQuizItemDto) => q.attemptStatus.completedAttempts > 0;
 
 const StudentQuizMenu = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { user } = useAuthContext();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { subjects } = useStudentIdentity();
 
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  // ?subject=<name> (from dashboard links) wins; otherwise the first subject.
+  const requested = searchParams.get("subject")?.toLowerCase();
+  const initial = subjects.find((s) => s.subjectName.toLowerCase() === requested)?.subjectId ?? subjects[0]?.subjectId ?? null;
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(initial);
+  useEffect(() => {
+    if (!selectedSubject && initial) setSelectedSubject(initial);
+  }, [initial, selectedSubject]);
+
   const [quizzes, setQuizzes] = useState<SubjectQuizItemDto[]>([]);
-  const [loadingQuizzes, setLoadingQuizzes] = useState(false);
-  const [quizSubtopicMap, setQuizSubtopicMap] = useState<Record<string, string>>({});
-
-  const studentRoleData = user?.roleData && isStudentRoleData(user.roleData)
-    ? user.roleData
-    : null;
-
-  const subjects: SubjectInfo[] = useMemo(() => {
-    const seen = new Set<string>();
-    const list: SubjectInfo[] = [];
-    const add = (s: { subjectId: string; subjectName: string }) => {
-      if (!seen.has(s.subjectId)) {
-        seen.add(s.subjectId);
-        list.push({ subjectId: s.subjectId, subjectName: s.subjectName });
-      }
-    };
-    (studentRoleData?.majorSubjects ?? []).forEach(add);
-    (studentRoleData?.minorSubjects ?? []).forEach(add);
-    (studentRoleData?.subjects ?? []).forEach(add);
-    return list;
-  }, [studentRoleData]);
+  const [subtopicByQuiz, setSubtopicByQuiz] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
 
   useEffect(() => {
-    const subjectName = searchParams.get("subject");
-    if (subjectName && subjects.length > 0 && !selectedSubject) {
-      const match = subjects.find((s) => s.subjectName.toLowerCase() === subjectName.toLowerCase());
-      if (match) setSelectedSubject(match.subjectId);
-    }
-  }, [searchParams, subjects, selectedSubject]);
-
-  useEffect(() => {
-    if (!selectedSubject) {
-      setQuizzes([]);
-      setQuizSubtopicMap({});
-      return;
-    }
+    if (!selectedSubject) return;
     let cancelled = false;
-    const load = async () => {
-      setLoadingQuizzes(true);
-      setQuizzes([]);
-      setQuizSubtopicMap({});
-      try {
-        const [quizRes, lessonRes] = await Promise.all([
-          quizService.getSubjectQuizzes(selectedSubject),
-          studentService.getLessonsBySubject(selectedSubject),
-        ]);
+    setLoading(true);
+    setFailed(false);
+    setQuizzes([]);
+    setSubtopicByQuiz({});
+    Promise.all([quizService.getSubjectQuizzes(selectedSubject), studentService.getLessonsBySubject(selectedSubject)])
+      .then(([quizRes, lessonRes]) => {
         if (cancelled) return;
-
-        const quizData = quizRes.data?.data ?? [];
-        setQuizzes(quizData);
-
-        const lessonData = (lessonRes.data as any)?.data?.lessons ?? (lessonRes.data as any)?.data ?? [];
+        setQuizzes(quizRes.data?.data ?? []);
         const map: Record<string, string> = {};
-        if (Array.isArray(lessonData)) {
-          for (const l of lessonData) {
-            if (l.quizCode) {
-              map[l.quizCode] = l.subTopic || "General";
-            }
-          }
+        for (const l of lessonRes.data?.data?.lessons ?? []) {
+          if (l.quizCode) map[l.quizCode] = l.subTopic || l.topicName || "General";
         }
-        setQuizSubtopicMap(map);
-      } catch {
-        // silently fail
-      } finally {
-        if (!cancelled) setLoadingQuizzes(false);
-      }
+        setSubtopicByQuiz(map);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    void load();
-    return () => { cancelled = true; };
-  }, [selectedSubject]);
+  }, [selectedSubject, nonce]);
 
-  const groupedQuizzes = useMemo(() => {
-    const groups: Record<string, SubjectQuizItemDto[]> = {};
-    for (const q of quizzes) {
-      const subtopic = quizSubtopicMap[q.quizCode] || "General";
-      if (!groups[subtopic]) groups[subtopic] = [];
-      groups[subtopic].push(q);
-    }
-    return groups;
-  }, [quizzes, quizSubtopicMap]);
+  const pickSubject = (id: string, name: string) => {
+    setSelectedSubject(id);
+    setFilter("all");
+    setSearchParams({ subject: name }, { replace: true });
+  };
 
-  const subtopicEntries = useMemo(() => {
-    return Object.entries(groupedQuizzes).sort(([a], [b]) => a.localeCompare(b));
-  }, [groupedQuizzes]);
+  const done = quizzes.filter(isDone).length;
+  const visible = quizzes.filter((q) => (filter === "all" ? true : filter === "done" ? isDone(q) : !isDone(q)));
+
+  const groups = useMemo(() => {
+    const g: Record<string, SubjectQuizItemDto[]> = {};
+    for (const q of visible) (g[subtopicByQuiz[q.quizCode] || "General"] ??= []).push(q);
+    return Object.entries(g).sort(([a], [b]) => a.localeCompare(b));
+  }, [visible, subtopicByQuiz]);
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col overflow-y-auto rounded-md border border-white/70 bg-white/55  backdrop-blur-xl transition-all duration-300 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300">
-      {/* <StudentAppBar /> */}
+    <div>
+      <PageHeader eyebrow="Quizzes" title="Lesson quizzes" description="Quick checks attached to your lessons. Take them after watching to lock in what you learned.">
+        {!loading && quizzes.length > 0 && (
+          <>
+            <StatChip label="to take" value={quizzes.length - done} tone="brand" />
+            <StatChip label="taken" value={done} tone="good" />
+          </>
+        )}
+      </PageHeader>
 
-      <section className=" border border-white/75 bg-[radial-gradient(circle_at_top_right,_rgba(79,97,232,0.12),_transparent_48%),linear-gradient(180deg,_#ffffff_0%,_#f5f8ff_100%)] px-5 py-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#4F61E8]">
-              Quiz Menu
-            </p>
-            <h2 className="mt-2 text-xl font-semibold text-slate-900">My Quizzes</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Select a subject to view and attempt your quizzes.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-2xl flex border border-slate-200 bg-white px-4 py-2 items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                Quizzes
-              </p>
-              <p className="text-lg font-semibold text-slate-900">{quizzes.length}</p>
-            </div>
-            <div className="rounded-2xl flex border border-slate-200 bg-white px-4 py-2 items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                Completed
-              </p>
-              <p className="text-lg font-semibold text-slate-900">
-                {quizzes.filter((q) => q.attemptStatus.completedAttempts > 0).length}
-              </p>
-            </div>
-          </div>
+      {subjects.length === 0 ? (
+        <div className="st-card">
+          <EmptyState icon={ListChecks} title="No subjects yet" hint="Quizzes appear here once your school assigns you subjects." />
         </div>
-      </section>
-
-      <section className="mt-5 px-3">
-        <p className="mb-3 text-sm font-semibold text-slate-700">Select Subject</p>
-        {subjects.length === 0 ? (
-          <p className="text-sm text-slate-400">No subjects available.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {subjects.map((sub) => (
-              <button
-                key={sub.subjectId}
-                type="button"
-                onClick={() => setSelectedSubject(sub.subjectId)}
-                className={`rounded-full border px-4 py-2 text-sm font-semibold transition-all ${selectedSubject === sub.subjectId
-                    ? "border-[#4255db] bg-[#eef2ff] text-[#4255db] shadow-sm"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                  }`}
-              >
-                {sub.subjectName}
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="mt-6 flex-1">
-        {!selectedSubject ? (
-          <div className="flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white px-6 py-16 text-center">
-            <div className="rounded-full bg-slate-100 p-4">
-              <BookOpen className="h-8 w-8 text-slate-400" />
+      ) : (
+        <>
+          <nav aria-label="Subjects" className="-mx-3 mb-4 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+            <div className="flex gap-2 sm:flex-wrap">
+              {subjects.map((s) => {
+                const active = s.subjectId === selectedSubject;
+                return (
+                  <button
+                    key={s.subjectId}
+                    type="button"
+                    onClick={() => pickSubject(s.subjectId, s.subjectName)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-all",
+                      active ? "bg-[#4F61E8] text-white shadow-[0_8px_18px_-10px_rgba(79,97,232,0.9)]" : "bg-white text-[var(--st-muted)] ring-1 ring-[var(--st-line)] hover:ring-[#4F61E8]/40"
+                    )}
+                  >
+                    <span className={cn("size-2 rounded-full bg-gradient-to-br", subjectHue(s.subjectId))} />
+                    {s.subjectName}
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-base font-semibold text-slate-700">Select a subject above</p>
-            <p className="max-w-sm text-sm text-slate-500">
-              Choose a subject to see all quizzes attached to your lessons.
-            </p>
-          </div>
-        ) : loadingQuizzes ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            <span className="text-sm">Loading quizzes…</span>
-          </div>
-        ) : quizzes.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white px-6 py-14 text-center">
-            <div className="rounded-full bg-slate-100 p-4">
-              <FileQuestion className="h-8 w-8 text-slate-400" />
+          </nav>
+
+          {quizzes.length > 0 && (
+            <div className="mb-5 flex gap-1.5">
+              {(
+                [
+                  ["all", "All", quizzes.length],
+                  ["todo", "To take", quizzes.length - done],
+                  ["done", "Taken", done],
+                ] as const
+              ).map(([key, label, n]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  aria-pressed={filter === key}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors",
+                    filter === key ? "bg-[var(--st-brand-soft)] text-[var(--st-brand-ink)]" : "text-[var(--st-muted)] hover:bg-white"
+                  )}
+                >
+                  {label}
+                  <span className="st-num opacity-70">{n}</span>
+                </button>
+              ))}
             </div>
-            <p className="text-base font-semibold text-slate-700">No quizzes available</p>
-            <p className="max-w-sm text-sm text-slate-500">
-              No quizzes have been attached to lessons in this subject yet.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-6 px-2">
-            {subtopicEntries.map(([subtopic, subtopicQuizzes]) => (
-              <div key={subtopic}>
-                <div className="flex items-center gap-2 mb-3">
-                  <ChevronDown className="w-4 h-4 text-[#4F61E8]" />
-                  <h3 className="text-sm font-bold text-slate-800 capitalize">{subtopic}</h3>
-                  <span className="text-[11px] font-medium text-slate-400 ml-auto">
-                    {subtopicQuizzes.length} quiz{subtopicQuizzes.length !== 1 ? "zes" : ""}
-                  </span>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {subtopicQuizzes.map((q) => {
-                    const hasCompleted = q.attemptStatus.completedAttempts > 0;
-                    return (
-                      <div
-                        key={q.quizCode}
-                        className="group rounded-[20px] border border-slate-200 bg-[linear-gradient(180deg,_#ffffff_0%,_#f9fbff_100%)] px-4 py-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-30px_rgba(79,97,232,0.5)]"
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                          {hasCompleted ? (
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                              Completed
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-                              Pending
-                            </span>
-                          )}
-                          {!q.attemptStatus.canStart && q.attemptStatus.maxAttemptsReached && (
-                            <span className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600">
-                              Max Attempts
-                            </span>
-                          )}
-                        </div>
+          )}
 
-                        <h3 className="text-sm font-semibold text-slate-900 truncate">
-                          {q.lessonTitle || q.quizCode}
-                        </h3>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
-                          <span className="flex items-center gap-1">
-                            <FileQuestion className="h-3.5 w-3.5 text-slate-400" />
-                            {q.totalQuestions} question{q.totalQuestions !== 1 ? "s" : ""}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Target className="h-3.5 w-3.5 text-slate-400" />
-                            {q.totalMarks} mark{q.totalMarks !== 1 ? "s" : ""}
-                          </span>
-                          {q.config.timeLimitMinutes && (
-                            <span className="flex items-center gap-1">
-                              <Flame className="h-3.5 w-3.5 text-slate-400" />
-                              {q.config.timeLimitMinutes} min
-                            </span>
-                          )}
-                        </div>
-
-                        {q.bestScorePercent !== null && (
-                          <div className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
-                            <div className="flex items-center gap-1">
-                              <Trophy className="h-3.5 w-3.5 text-amber-500" />
-                              <span className="text-xs font-semibold text-slate-700">
-                                Best: {q.bestScorePercent.toFixed(0)}%
-                              </span>
-                            </div>
-                            {q.attemptStatus.completedAttempts > 0 && (
-                              <div className="flex items-center gap-1 ml-auto">
-                                <Users className="h-3.5 w-3.5 text-slate-400" />
-                                <span className="text-xs text-slate-500">
-                                  {q.attemptStatus.completedAttempts} attempt
-                                  {q.attemptStatus.completedAttempts !== 1 ? "s" : ""}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="mt-4 flex items-center justify-between">
-                          <span className="text-xs text-slate-400">
-                            {q.attemptStatus.hasInProgressAttempt ? (
-                              <span className="flex items-center gap-1 text-amber-600">
-                                <PlayCircle className="h-3.5 w-3.5" />
-                                In progress
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1">
-                                <CalendarDays className="h-3.5 w-3.5" />
-                                {q.attemptStatus.canStart ? "Ready" : "Unavailable"}
-                              </span>
-                            )}
-                          </span>
-                          <Button
-                            onClick={() => navigate(`/student/quiz/${q.quizCode}`)}
-                            disabled={!q.attemptStatus.canStart && !q.attemptStatus.hasInProgressAttempt}
-                            className="rounded-full bg-[#4255db] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3447cc] disabled:opacity-50"
-                          >
-                            <PlayCircle className="mr-1 h-3.5 w-3.5" />
-                            {q.attemptStatus.hasInProgressAttempt ? "Resume" : hasCompleted ? "Retake" : "Take Quiz"}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+          {loading ? (
+            <SkeletonCards count={4} className="lg:grid-cols-2" />
+          ) : failed ? (
+            <div className="st-card p-5">
+              <PanelError message="We couldn't load quizzes for this subject." onRetry={() => setNonce((n) => n + 1)} />
+            </div>
+          ) : quizzes.length === 0 ? (
+            <div className="st-card">
+              <EmptyState icon={FileQuestion} title="No quizzes in this subject yet" hint="When a teacher attaches a quiz to a lesson, it will show up here." />
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="st-card px-5 py-10 text-center text-sm text-[var(--st-subtle)]">
+              {filter === "todo" ? "You've taken every quiz in this subject." : "You haven't taken any quizzes in this subject yet."}
+            </div>
+          ) : (
+            <div className="space-y-7">
+              {groups.map(([subtopic, items]) => (
+                <section key={subtopic}>
+                  <div className="mb-3 flex items-baseline justify-between px-1">
+                    <h2 className="text-sm font-semibold text-[var(--st-text)] first-letter:uppercase">{subtopic}</h2>
+                    <span className="text-xs text-[var(--st-subtle)]">
+                      {items.length} quiz{items.length !== 1 ? "zes" : ""}
+                    </span>
+                  </div>
+                  <motion.ul variants={stagger(0.04)} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2">
+                    {items.map((q) => (
+                      <QuizCard key={q.quizCode} q={q} />
+                    ))}
+                  </motion.ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };
+
+function QuizCard({ q }: { q: SubjectQuizItemDto }) {
+  const taken = isDone(q);
+  const { canStart, hasInProgressAttempt, maxAttemptsReached, completedAttempts } = q.attemptStatus;
+  const playable = canStart || hasInProgressAttempt;
+  const best = q.bestScorePercent;
+
+  return (
+    <motion.li variants={fadeUp} className="st-card flex flex-col p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        {hasInProgressAttempt ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+            <PlayCircle className="size-3" /> In progress
+          </span>
+        ) : taken ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+            <CheckCircle2 className="size-3" /> Taken
+          </span>
+        ) : (
+          <span className="rounded-full bg-[var(--st-brand-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--st-brand-ink)]">Not taken</span>
+        )}
+        {maxAttemptsReached && !hasInProgressAttempt && (
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">No attempts left</span>
+        )}
+      </div>
+
+      <h3 className="truncate text-sm font-semibold text-[var(--st-text)]">{q.lessonTitle || q.quizCode}</h3>
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--st-subtle)]">
+        <span className="inline-flex items-center gap-1">
+          <FileQuestion className="size-3.5" />
+          {q.totalQuestions} question{q.totalQuestions !== 1 ? "s" : ""}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Target className="size-3.5" />
+          {q.totalMarks} mark{q.totalMarks !== 1 ? "s" : ""}
+        </span>
+        {q.config.timeLimitMinutes ? (
+          <span className="inline-flex items-center gap-1">
+            <Clock className="size-3.5" />
+            {q.config.timeLimitMinutes} min
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+        {best != null ? (
+          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--st-subtle)]">
+            <Trophy className="size-3.5 text-amber-500" />
+            Best <span className={cn("st-num font-semibold", scoreTone(best).text)}>{best.toFixed(0)}%</span>
+            {completedAttempts > 1 && <span>· {completedAttempts} attempts</span>}
+          </span>
+        ) : (
+          <span />
+        )}
+        {playable ? (
+          <Link
+            to={`/student/quiz/${q.quizCode}`}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition-colors",
+              taken && !hasInProgressAttempt
+                ? "border border-[var(--st-line)] bg-white text-[var(--st-text)] hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)]"
+                : "bg-[#4F61E8] text-white hover:bg-[#3246C5]"
+            )}
+          >
+            {hasInProgressAttempt ? <PlayCircle className="size-4" /> : taken ? <RotateCcw className="size-4" /> : <PlayCircle className="size-4" />}
+            {hasInProgressAttempt ? "Resume" : taken ? "Retake" : "Start"}
+          </Link>
+        ) : null}
+      </div>
+    </motion.li>
+  );
+}
 
 export default StudentQuizMenu;

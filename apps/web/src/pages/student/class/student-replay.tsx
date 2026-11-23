@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { useParams, useLocation } from "react-router-dom";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Provider } from "react-redux";
-import { Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import Replay from "@/component/reply";
 import { markLessonWatched } from "@/utils/watched-lessons";
 import studentService from "@/services/student";
@@ -252,7 +252,7 @@ const setupReplayLocalStorage = (
 const StudentReplay = () => {
   const { classId } = useParams<{ classId: string }>();
   const location = useLocation();
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
   const state = (location.state as LocationState | null) ?? null;
 
   const sessionId = state?.sessionId ?? classId ?? "";
@@ -685,28 +685,40 @@ const StudentReplay = () => {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 px-4">
-        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-xl shadow-red-100/40">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
-            <AlertCircle className="h-7 w-7 text-red-500" />
-          </div>
-          <p className="mt-4 text-lg font-semibold text-slate-800">We couldn't load this class</p>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">{error}</p>
-          <div className="mt-6 flex flex-col gap-2 w-full">
-            <button
-              onClick={clearAllAndRetry}
-              disabled={isClearing}
-              className="w-full rounded-full bg-student-chestnut px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4052D6] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isClearing ? "Clearing cached data…" : "Clear cached data & retry"}
-            </button>
-            <button
-              onClick={() => { setError(null); setIsReady(false); setProgress(0); setRetryKey(k => k + 1); }}
-              disabled={isClearing}
-              className="w-full rounded-full border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
-            >
-              Try again
-            </button>
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div role="alert" className="st-card w-full max-w-md overflow-hidden text-center">
+          <div className="h-1.5 bg-gradient-to-r from-rose-400 to-pink-500" />
+          <div className="p-7">
+            <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+              <AlertCircle className="size-7" />
+            </div>
+            <p className="mt-4 text-lg font-semibold text-[var(--st-text)]">We couldn't load this class</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--st-muted)]">{error}</p>
+            <div className="mt-6 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => { setError(null); setIsReady(false); setProgress(0); setRetryKey(k => k + 1); }}
+                disabled={isClearing}
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#4F61E8] text-sm font-semibold text-white transition-colors hover:bg-[#3246C5] disabled:opacity-50"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={clearAllAndRetry}
+                disabled={isClearing}
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-[var(--st-line)] bg-white text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)] disabled:opacity-50"
+              >
+                {isClearing ? "Clearing cached data…" : "Clear cached data & retry"}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/student/recorded-class")}
+                className="mt-1 text-sm font-medium text-[var(--st-subtle)] hover:text-[var(--st-brand-fg)]"
+              >
+                Back to lessons
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -715,24 +727,31 @@ const StudentReplay = () => {
 
   if (!isReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 px-4">
-        <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-xl shadow-slate-200/50">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-student-chestnut/10">
-            <Loader2 className="h-7 w-7 animate-spin text-student-chestnut" />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="st-card flex w-full max-w-sm flex-col items-center gap-5 p-8 text-center">
+          <div className="relative size-20">
+            <svg viewBox="0 0 100 100" className="size-20 -rotate-90" aria-hidden>
+              <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" style={{ stroke: "var(--st-brand-soft)" }} />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="none"
+                stroke="#4F61E8"
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 44}
+                strokeDashoffset={2 * Math.PI * 44 * (1 - progress / 100)}
+                style={{ transition: "stroke-dashoffset 0.3s ease" }}
+              />
+            </svg>
+            <span className="st-num absolute inset-0 flex items-center justify-center text-lg font-semibold text-[var(--st-text)]">{progress}%</span>
           </div>
           <div>
-            <p className="text-base font-semibold text-slate-800">Preparing your class</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Getting everything ready — this usually takes just a moment.
-            </p>
+            <p className="text-base font-semibold text-[var(--st-text)]">Preparing your class</p>
+            <p className="mt-1 text-sm text-[var(--st-muted)]">Getting the board, audio and media ready.</p>
+            {statusText && <p className="mt-2 text-xs text-[var(--st-subtle)]">{statusText}</p>}
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
-            <div
-              className="h-full rounded-full bg-student-chestnut transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="text-xs font-medium text-slate-400">{progress}%</p>
           <p className="sr-only" role="status">{statusText}</p>
         </div>
       </div>

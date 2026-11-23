@@ -33,8 +33,8 @@ import {
   Skeleton,
   Textarea,
 } from "@bluethub/ui-kit";
-import { useNavigate, useOutletContext } from "react-router-dom";
-import PageHeader from "@/component/page-header";
+import { useNavigate } from "react-router-dom";
+import { TeacherPageHeader } from "./ui/primitives";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface ContentPart {
@@ -710,7 +710,6 @@ const MyUploads = () => {
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [jobs]);
 
-  const outlet = useOutletContext<{ openMobileNav?: () => void } | undefined>();
   const uploadPath = isAdmin ? "/admin/assessment/upload-scan" : "/teacher/assessment/upload-scan";
   const filing =
     [previewFiling?.classroomName, previewFiling?.subjectName, previewFiling?.topicName, previewFiling?.subTopicName]
@@ -728,16 +727,15 @@ const MyUploads = () => {
 
   return (
     <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <PageHeader
+      <div>
+        <TeacherPageHeader
           title="My uploads"
           description="Files sent for question extraction. Review and confirm the questions to add them to the bank."
           icon={FileStack}
-          onMenu={outlet?.openMobileNav}
-          onBack={() => navigate(-1)}
+          back={{ label: "Back", onClick: () => navigate(-1) }}
         />
 
-        <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+        <div className="mx-auto max-w-5xl space-y-4">
           {/* ── Counts ── */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {tiles.map((t) => (

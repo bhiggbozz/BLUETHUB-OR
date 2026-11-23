@@ -1,4 +1,4 @@
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuthContext } from "@/contexts/auth-context";
 import { authService } from "@/services/auth";
 import { schoolService } from "@/services/school";
@@ -28,7 +28,6 @@ import {
   TableRow,
 } from "@bluethub/ui-kit";
 import {
-  ArrowLeft,
   BookOpen,
   Check,
   ChevronLeft,
@@ -37,12 +36,12 @@ import {
   Library,
   Loader2,
   Lock,
-  Menu,
   Search,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { TeacherPageHeader } from "./ui/primitives";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Types
@@ -110,7 +109,6 @@ const formatDate = (value?: string) => {
 const ViewQuestions = () => {
   const navigate = useNavigate();
   const { user } = useAuthContext();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
 
   // ── Teacher context ───────────────────────────────────────────────────────
@@ -297,32 +295,16 @@ const ViewQuestions = () => {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        {/* ── Header ── */}
-        <header className="flex items-center justify-between gap-3 bg-chestnut px-4 py-4 sm:px-6 sm:py-5 dark:bg-chestnut/20">
-          <div className="flex min-w-0 items-center gap-3">
-            <button type="button" onClick={openMobileNav} className="shrink-0 text-white lg:hidden" aria-label="Open navigation">
-              <Menu className="h-5 w-5" />
-            </button>
-            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white lg:flex">
-              <Library className="h-4.5 w-4.5" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold text-white">Question bank</h1>
-              <p className="hidden truncate text-xs text-white/70 sm:block">Browse saved questions by class, subject and topic.</p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => (isAdmin ? navigate(-1) : navigate("/teacher/assessment"))}
-            className="shrink-0 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          >
-            <ArrowLeft /> Back
-          </Button>
-        </header>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Question bank"
+          title="Question bank"
+          description="Browse saved questions by class, subject and topic."
+          icon={Library}
+          back={{ label: "Back", onClick: () => (isAdmin ? navigate(-1) : navigate("/teacher/assessment")) }}
+        />
 
-        <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+        <div className="mx-auto max-w-6xl space-y-4">
           {/* ── Filters ── */}
           <Card className="gap-4 p-4 sm:p-5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -562,7 +544,7 @@ const ViewQuestions = () => {
                               <p className="flex items-center gap-2 text-sm font-medium text-foreground">
                                 <span className="line-clamp-1">{q.title || "Untitled question"}</span>
                                 {q.isAdminOnly && (
-                                  <Badge variant="outline" className="shrink-0 gap-1 text-[10px]">
+                                  <Badge variant="outline" className="shrink-0 gap-1 text-[11px]">
                                     <Lock className="h-2.5 w-2.5" /> Admin only
                                   </Badge>
                                 )}
@@ -725,7 +707,7 @@ function FilterField({ label, required, children }: { label: string; required?: 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border p-2.5">
-      <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{label}</dt>
+      <dt className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{label}</dt>
       <dd className="mt-1 text-xs text-foreground">{children}</dd>
     </div>
   );

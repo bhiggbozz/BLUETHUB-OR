@@ -111,14 +111,14 @@ const AssessmentSelectSubject = () => {
   return (
     <div className="w-full font-poppins">
       {/* ── Main Card ── */}
-      <div className="flex flex-col lg:flex-row bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden min-h-[40rem] lg:min-h-[37.5rem]">
+      <div className="flex flex-col lg:flex-row bg-white rounded-2xl border border-[var(--tc-line)] shadow-sm overflow-hidden min-h-[40rem] lg:min-h-[37.5rem]">
 
         {/* ── Left Panel ── */}
-        <div className="w-full lg:w-[40%] shrink-0 flex flex-col gap-4 sm:gap-6 p-4 sm:p-6 lg:p-7 bg-slate-50/70 border-b lg:border-b-0 lg:border-r border-slate-100">
+        <div className="w-full lg:w-[40%] shrink-0 flex flex-col gap-4 sm:gap-6 p-4 sm:p-6 lg:p-7 bg-[var(--tc-sunken)]/70 border-b lg:border-b-0 lg:border-r border-[var(--tc-line)]">
 
           {/* Subject Selector — uses your existing component structure */}
           <div className="pt-2 pb-6 border border-black/10 rounded-[10px] px-4">
-            <Label className="font-Poppins font-medium text-sm text-slate-700 mb-4 block">
+            <Label className="font-Poppins font-medium text-sm text-[var(--tc-muted)] mb-4 block">
               Select Subject
             </Label>
 
@@ -127,7 +127,7 @@ const AssessmentSelectSubject = () => {
                 <Button
                   variant="outline"
                   className={`relative w-full justify-between font-Poppins text-sm font-medium transition-all duration-300 py-5 px-4 rounded-[6px] border border-black/30 ${
-                    value ? "text-slate-800" : "text-[#9A9A9A]"
+                    value ? "text-[var(--tc-ink)]" : "text-[#9A9A9A]"
                   }`}
                 >
                   <span className="capitalize font-Poppins text-sm font-medium">
@@ -153,7 +153,7 @@ const AssessmentSelectSubject = () => {
                       className={`font-Poppins text-sm font-medium py-3 px-4 rounded-md cursor-pointer transition-all duration-200 ${
                         value === option.label
                           ? "bg-indigo-50 text-indigo-600"
-                          : "text-slate-700 hover:bg-slate-50 focus:bg-slate-50"
+                          : "text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] focus:bg-[var(--tc-sunken)]"
                       }`}
                       onClick={() => handleSubjectSelect(option.label)}
                     >
@@ -173,7 +173,7 @@ const AssessmentSelectSubject = () => {
           {/* Topic List */}
           {value && topics.length > 0 && (
             <div className="flex flex-col gap-2 flex-1 overflow-hidden">
-              <Label className="font-Poppins font-medium text-sm text-slate-700 block">
+              <Label className="font-Poppins font-medium text-sm text-[var(--tc-muted)] block">
                 Select Topic
               </Label>
               <div className="flex flex-col gap-0.5 overflow-y-auto max-h-72 lg:max-h-[26rem] [&::-webkit-scrollbar]:w-0.75 [&::-webkit-scrollbar-thumb]:bg-indigo-100 [&::-webkit-scrollbar-thumb]:rounded-full">
@@ -184,7 +184,7 @@ const AssessmentSelectSubject = () => {
                     className={`flex items-start gap-2 px-3 py-2.5 rounded-lg text-[13px] text-left leading-snug transition-all cursor-pointer border-none outline-none font-Poppins ${
                       selectedTopic === t.name
                         ? "bg-indigo-50 text-indigo-600 font-semibold"
-                        : "text-slate-500 font-medium hover:bg-indigo-50/50 hover:text-indigo-500"
+                        : "text-[var(--tc-subtle)] font-medium hover:bg-indigo-50/50 hover:text-indigo-500"
                     }`}
                   >
                     <span
@@ -216,11 +216,11 @@ const AssessmentSelectSubject = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ClipboardList size={15} className="text-indigo-400" />
-              <span className="text-[15px] font-semibold text-slate-900 tracking-tight font-Poppins">
+              <span className="text-[15px] font-semibold text-[var(--tc-ink)] tracking-tight font-Poppins">
                 Sub-Topic
               </span>
             </div>
-            <span className="text-[13px] text-slate-400 font-medium font-Poppins">
+            <span className="text-[13px] text-[var(--tc-subtle)] font-medium font-Poppins">
               Total Questions:{" "}
               <span className="text-indigo-500 font-semibold">0</span>
             </span>
@@ -255,7 +255,7 @@ const AssessmentSelectSubject = () => {
                       <span className="text-[11px] font-bold text-indigo-200 tabular-nums  tracking-wide group-hover:text-indigo-300 transition-colors font-Poppins">
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <span className="text-[13.5px] font-medium text-slate-700 font-Poppins">
+                    <span className="text-[13.5px] font-medium text-[var(--tc-muted)] font-Poppins">
                       {sub}
                     </span>
                   </div>

@@ -51,33 +51,37 @@ const CreateGroupDialog = ({ open, onOpenChange, onCreated }: CreateGroupDialogP
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-sm rounded-2xl p-0 overflow-hidden">
-        <DialogHeader className="px-5 pt-5 pb-3 bg-gradient-to-r from-student-chestnut to-student-chestnut/90">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-              <UsersRound className="w-4 h-4 text-white" />
+        <DialogHeader className="px-5 pt-5 pb-1">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]">
+              <UsersRound className="size-5" />
             </div>
-            <DialogTitle className="text-sm font-semibold text-white">
-              Create a Study Group
-            </DialogTitle>
+            <div>
+              <DialogTitle className="text-base font-semibold text-[var(--st-text)]">New study group</DialogTitle>
+              <p className="text-xs text-[var(--st-subtle)]">Your classroom is set automatically.</p>
+            </div>
           </div>
         </DialogHeader>
 
         <div className="p-5 space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-gray-700">
-              Group name <span className="text-red-500">*</span>
+            <Label htmlFor="new-group-name" className="text-sm font-medium text-[var(--st-text)]">
+              Group name
             </Label>
             <Input
               value={name}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+              id="new-group-name"
+              autoFocus
+              maxLength={80}
               placeholder="e.g. Chemistry Study Squad"
-              className="text-sm"
+              className="h-11 rounded-xl text-sm"
               onKeyDown={(e: React.KeyboardEvent) => {
                 if (e.key === "Enter") void handleSubmit();
               }}
             />
-            <p className="text-[10px] text-gray-400">
-              Your classroom is set automatically. You'll be able to invite classmates once it's approved.
+            <p className="text-xs text-[var(--st-subtle)]">
+              Your class teacher approves new groups. You can invite classmates once it's approved.
             </p>
           </div>
 
@@ -92,10 +96,10 @@ const CreateGroupDialog = ({ open, onOpenChange, onCreated }: CreateGroupDialogP
             type="button"
             disabled={submitting}
             onClick={handleSubmit}
-            className="w-full h-10 rounded-lg bg-student-chestnut hover:bg-student-chestnut/90 text-white font-semibold text-sm"
+            className="h-11 w-full rounded-xl bg-[#4F61E8] text-sm font-semibold text-white hover:bg-[#3246C5]"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            {submitting ? "Creating..." : "Create Group"}
+            {submitting ? "Creating…" : "Create group"}
           </Button>
         </div>
       </DialogContent>

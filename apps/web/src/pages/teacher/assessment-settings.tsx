@@ -1,4 +1,4 @@
-import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import MathText from "@/component/math-text";
 import {
   Button,
@@ -8,12 +8,10 @@ import {
   Label,
 } from "@bluethub/ui-kit";
 import {
-  ArrowLeft,
   Check,
   CheckSquare,
   ClipboardCopy,
   Loader2,
-  Menu,
   Settings2,
   Square,
   UserPlus,
@@ -33,6 +31,8 @@ import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import { FormSelect } from "@/component/shared/form-select";
+import { TcBadge, TeacherPageHeader, tcBtn } from "./component/ui/primitives";
 
 interface ApiItem {
   id: string;
@@ -74,22 +74,17 @@ const SelectField = ({
   loading?: boolean;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+    <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
       {label}
     </Label>
-    <select
-      value={value ?? ""}
+    <FormSelect
+      value={value}
+      onValueChange={onChange}
       disabled={disabled || loading}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50 w-full"
-    >
-      <option value="">{loading ? "Loading..." : placeholder}</option>
-      {items.map((item) => (
-        <option key={item.id} value={item.id}>
-          {item.name}
-        </option>
-      ))}
-    </select>
+      placeholder={loading ? "Loading..." : placeholder}
+      options={items.map((item) => ({ value: String(item.id), label: item.name }))}
+      className="focus:border-chestnut focus:ring-2 focus:ring-chestnut/15"
+    />
   </div>
 );
 
@@ -104,11 +99,11 @@ const Toggle = ({
   onChange: (v: boolean) => void;
   description?: string;
 }) => (
-  <div className="flex items-start justify-between gap-3 p-3 sm:p-4 rounded-xl bg-slate-50 border border-slate-100">
+  <div className="flex items-start justify-between gap-3 p-3 sm:p-4 rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)]">
     <div className="min-w-0">
-      <p className="text-sm font-semibold text-slate-700">{label}</p>
+      <p className="text-sm font-semibold text-[var(--tc-muted)]">{label}</p>
       {description && (
-        <p className="text-[11px] text-slate-400 mt-0.5">{description}</p>
+        <p className="text-[11px] text-[var(--tc-subtle)] mt-0.5">{description}</p>
       )}
     </div>
     <button
@@ -146,7 +141,7 @@ const NumberField = ({
   disabled?: boolean;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+    <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
       {label}
     </Label>
     <div className="relative">
@@ -160,10 +155,10 @@ const NumberField = ({
           const n = parseInt(e.target.value, 10);
           if (!isNaN(n)) onChange(Math.max(min ?? 0, Math.min(max ?? 999, n)));
         }}
-        className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
+        className="h-11 w-full rounded-xl border border-[var(--tc-line)] bg-white px-3 pr-8 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
       />
       {suffix && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--tc-subtle)] pointer-events-none">
           {suffix}
         </span>
       )}
@@ -173,7 +168,6 @@ const NumberField = ({
 
 const AssessmentConfigPage = () => {
   const navigate = useNavigate();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const [searchParams] = useSearchParams();
   const { user, isLoading: authLoading, refreshUser } = useAuthContext();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
@@ -561,43 +555,34 @@ const AssessmentConfigPage = () => {
   };
 
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="backdrop-blur-sm  border border-white/20 overflow-hidden bg-white/70">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-chestnut to-chestnut/90 px-4 sm:px-6 py-4 sm:py-5  flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Menu className="lg:hidden w-5 h-5 text-white" onClick={openMobileNav} />
-            <button onClick={() => navigate(-1)} className="p-1.5">
-              <ArrowLeft size={16} className="text-white" />
-            </button>
-            <h2 className="font-semibold text-base text-white leading-none">Config</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            {selectedIds.size > 0 && (
-              <span className="text-xs font-semibold text-white bg-white/20 px-3 py-1.5 rounded-full">
-                {selectedIds.size} selected
-              </span>
-            )}
-            <button
-              onClick={handleCreate}
-              disabled={creating || selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all"
-            >
-              {creating ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Check size={14} />
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Assessments"
+          title="Create an assessment"
+          description="Name it, choose the questions, then set the pass mark, timing and retakes."
+          icon={Settings2}
+          back={{ label: "Back", onClick: () => navigate(-1) }}
+          actions={
+            <>
+              {selectedIds.size > 0 && (
+                <TcBadge tone="brand" className="px-3 py-1.5 text-xs">
+                  {selectedIds.size} question{selectedIds.size === 1 ? "" : "s"} selected
+                </TcBadge>
               )}
-              <span className="hidden sm:inline">Create Assessment</span>
-            </button>
-          </div>
-        </div>
+              <button type="button" onClick={handleCreate} disabled={creating || selectedIds.size === 0} className={tcBtn.accent}>
+                {creating ? <Loader2 className="animate-spin" /> : <Check />}
+                Create assessment
+              </button>
+            </>
+          }
+        />
 
-        <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
+        <div className="tc-card mx-auto max-w-5xl space-y-6 p-5 sm:p-6">
           {/* ── Title & Description ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+              <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
                 Assessment Title *
               </Label>
               <input
@@ -605,11 +590,11 @@ const AssessmentConfigPage = () => {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Mid-Term Mathematics Assessment"
-                className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut w-full"
+                className="h-11 rounded-xl border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut w-full"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+              <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
                 Description
               </Label>
               <input
@@ -617,7 +602,7 @@ const AssessmentConfigPage = () => {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Optional description"
-                className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut w-full"
+                className="h-11 rounded-xl border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut w-full"
               />
             </div>
           </div>
@@ -644,10 +629,10 @@ const AssessmentConfigPage = () => {
           </div>
 
           {/* ── Assessment Config ── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="flex items-center gap-2 px-4 sm:px-5 py-3 bg-slate-50/80 border-b border-slate-100">
+          <div className="overflow-hidden rounded-2xl border border-[var(--tc-line)] bg-white">
+            <div className="flex items-center gap-2 px-4 sm:px-5 py-3 bg-[var(--tc-sunken)]/80 border-b border-[var(--tc-line)]">
               <Settings2 className="w-4 h-4 text-chestnut" />
-              <span className="text-sm font-bold text-slate-800">Assessment Settings</span>
+              <span className="text-sm font-bold text-[var(--tc-ink)]">Assessment Settings</span>
             </div>
             <div className="p-4 sm:p-5 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -698,9 +683,9 @@ const AssessmentConfigPage = () => {
               </div>
 
               {/* ── Expiry Date/Time ── */}
-              <div className="rounded-md border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+              <div className="rounded-md border border-[var(--tc-line)] bg-white p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+                  <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
                     Expiry Date & Time
                   </Label>
                   {expiresAt && (
@@ -718,7 +703,7 @@ const AssessmentConfigPage = () => {
                     type="datetime-local"
                     value={expiresAt ?? ""}
                     onChange={(e) => setExpiresAt(e.target.value || null)}
-                    className="h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
+                    className="h-11 flex-1 rounded-xl border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
                   />
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                     {[
@@ -736,14 +721,14 @@ const AssessmentConfigPage = () => {
                           const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
                           setExpiresAt(iso);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-chestnut/40 hover:text-chestnut transition-all"
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-[var(--tc-line)] bg-white text-[var(--tc-muted)] hover:border-chestnut/40 hover:text-chestnut transition-all"
                       >
                         {preset.label}
                       </button>
                     ))}
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[var(--tc-subtle)]">
                   {expiresAt
                     ? `Students must start before ${new Date(expiresAt).toLocaleString()}`
                     : "No expiry — assessment stays open indefinitely."}
@@ -769,11 +754,11 @@ const AssessmentConfigPage = () => {
 
           {/* ── Topic chips ── */}
           {topics.length > 0 && (
-            <div className="rounded-md border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+            <div className="rounded-md border border-[var(--tc-line)] bg-white p-4 sm:p-5 space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-sm font-semibold text-slate-700">Topics</h2>
-                  {summaryLoading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+                  <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Topics</h2>
+                  {summaryLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />}
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
                   <button
@@ -782,7 +767,7 @@ const AssessmentConfigPage = () => {
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                       !selectedTopicId
                         ? "bg-chestnut text-white border-chestnut"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                        : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                     }`}
                   >
                     All topics
@@ -795,7 +780,7 @@ const AssessmentConfigPage = () => {
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                         selectedTopicId === t.topicId
                           ? "bg-chestnut text-white border-chestnut"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                          : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                       }`}
                     >
                       {t.topicName} ({t.questionCount})
@@ -807,7 +792,7 @@ const AssessmentConfigPage = () => {
               {subtopics.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-sm font-semibold text-slate-700">Subtopics</h2>
+                    <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Subtopics</h2>
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
                     <button
@@ -816,7 +801,7 @@ const AssessmentConfigPage = () => {
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                         !selectedSubTopicId
                           ? "bg-chestnut text-white border-chestnut"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                          : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                       }`}
                     >
                       All
@@ -829,7 +814,7 @@ const AssessmentConfigPage = () => {
                         className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                           selectedSubTopicId === s.id
                             ? "bg-chestnut text-white border-chestnut"
-                            : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                            : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                         }`}
                       >
                         {s.name} ({s.questionCount})
@@ -842,14 +827,14 @@ const AssessmentConfigPage = () => {
           )}
 
           {/* ── Questions list ── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div className="overflow-hidden rounded-2xl border border-[var(--tc-line)] bg-white">
+            <div className="px-4 py-3 border-b border-[var(--tc-line)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={toggleSelectAll}
                   disabled={questions.length === 0}
-                  className="text-slate-500 hover:text-chestnut disabled:opacity-30 transition-colors shrink-0"
+                  className="text-[var(--tc-subtle)] hover:text-chestnut disabled:opacity-30 transition-colors shrink-0"
                   title={allSelected ? "Deselect all" : "Select all"}
                 >
                   {allSelected ? (
@@ -860,10 +845,10 @@ const AssessmentConfigPage = () => {
                     <Square className="w-5 h-5" />
                   )}
                 </button>
-                <h3 className="text-sm font-semibold text-slate-700 truncate">
+                <h3 className="text-sm font-semibold text-[var(--tc-muted)] truncate">
                   Questions
                   {questions.length > 0 && (
-                    <span className="ml-1.5 text-slate-400 font-normal">({questions.length})</span>
+                    <span className="ml-1.5 text-[var(--tc-subtle)] font-normal">({questions.length})</span>
                   )}
                 </h3>
               </div>
@@ -877,29 +862,29 @@ const AssessmentConfigPage = () => {
                     View Selected ({selectedIds.size})
                   </button>
                 )}
-                {questionsLoading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+                {questionsLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />}
               </div>
             </div>
 
             {!questionsLoading && !selectedClassId && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 Select a class and subject to load questions.
               </div>
             )}
 
             {!questionsLoading && selectedClassId && selectedSubjectId && !selectedTopicId && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 Select a topic above to load questions.
               </div>
             )}
 
             {!questionsLoading && selectedTopicId && questions.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 No saved questions found for this selection.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {questions.map((question, idx) => {
                 const isSelected = selectedIds.has(question.id);
                 return (
@@ -908,7 +893,7 @@ const AssessmentConfigPage = () => {
                     type="button"
                     onClick={() => toggleQuestion(question.id)}
                     className={`w-full text-left px-4 py-3 transition-colors flex items-start gap-3 ${
-                      isSelected ? "bg-chestnut/5" : "hover:bg-slate-50"
+                      isSelected ? "bg-chestnut/5" : "hover:bg-[var(--tc-sunken)]"
                     }`}
                   >
                     <span className="mt-0.5 shrink-0 text-chestnut">
@@ -921,8 +906,8 @@ const AssessmentConfigPage = () => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="text-xs text-slate-400 font-medium">#{idx + 1}</p>
-                              <div className="text-sm font-semibold text-slate-700 leading-5 mt-0.5">
+                              <p className="text-xs text-[var(--tc-subtle)] font-medium">#{idx + 1}</p>
+                              <div className="text-sm font-semibold text-[var(--tc-muted)] leading-5 mt-0.5">
                                                       <ReactMarkdown
                                                         remarkPlugins={[remarkMath]}
                                                         rehypePlugins={[rehypeKatex]}
@@ -936,7 +921,7 @@ const AssessmentConfigPage = () => {
                                 <img
                                   src={question.imageUrl}
                                   alt=""
-                                  className="mt-2 max-h-24 rounded-lg border border-slate-200 object-contain"
+                                  className="mt-2 max-h-24 rounded-lg border border-[var(--tc-line)] object-contain"
                                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                                 />
                               )}
@@ -944,16 +929,16 @@ const AssessmentConfigPage = () => {
                                 <img
                                   src={question.boardSnapshotUrl}
                                   alt=""
-                                  className="mt-2 max-h-24 rounded-lg border border-slate-200 object-contain"
+                                  className="mt-2 max-h-24 rounded-lg border border-[var(--tc-line)] object-contain"
                                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                                 />
                               )}
-                              <p className="text-xs text-slate-400 mt-1 truncate">
+                              <p className="text-xs text-[var(--tc-subtle)] mt-1 truncate">
                                 {question.topicName || question.topic || "No topic"}
                               </p>
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0">
-                              <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">
+                              <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-[var(--tc-brand-softer)] text-[var(--tc-muted)] whitespace-nowrap">
                                 {question.questionTypeName || `Type ${question.questionType}`}
                               </span>
                               <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap">
@@ -989,15 +974,15 @@ const AssessmentConfigPage = () => {
       {/* ── Selected questions dialog ── */}
       <Dialog open={selectedQuestionsOpen} onOpenChange={setSelectedQuestionsOpen}>
         <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden mx-4">
-          <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-            <DialogTitle className="text-base font-semibold text-slate-800">
+          <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+            <DialogTitle className="text-base font-semibold text-[var(--tc-ink)]">
               Selected Questions ({selectedIds.size})
             </DialogTitle>
           </div>
 
           <div className="p-4 max-h-80 overflow-y-auto">
             {selectedQuestions.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-6">No questions selected</p>
+              <p className="text-sm text-[var(--tc-subtle)] text-center py-6">No questions selected</p>
             ) : (
               <div className="space-y-2">
                 {selectedQuestions.map((q) => {
@@ -1025,7 +1010,7 @@ const AssessmentConfigPage = () => {
                       className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border transition-colors ${
                         isSelected
                           ? "border-chestnut/30 bg-chestnut/5"
-                          : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
+                          : "border-[var(--tc-line)] bg-[var(--tc-sunken)]/50 hover:bg-[var(--tc-brand-softer)]"
                       }`}
                     >
                       <span className="mt-0.5 shrink-0 text-chestnut">
@@ -1038,13 +1023,13 @@ const AssessmentConfigPage = () => {
                       <div className="flex-1 min-w-0">
                         <MathText
                           text={q.title || "Untitled question"}
-                          className="block text-sm font-medium text-slate-700 leading-5 line-clamp-2"
+                          className="block text-sm font-medium text-[var(--tc-muted)] leading-5 line-clamp-2"
                         />
                         {q.imageUrl && (
                           <img
                             src={q.imageUrl}
                             alt=""
-                            className="mt-2 max-h-20 rounded-lg border border-slate-200 object-contain"
+                            className="mt-2 max-h-20 rounded-lg border border-[var(--tc-line)] object-contain"
                             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                           />
                         )}
@@ -1052,11 +1037,11 @@ const AssessmentConfigPage = () => {
                           <img
                             src={q.boardSnapshotUrl}
                             alt=""
-                            className="mt-2 max-h-20 rounded-lg border border-slate-200 object-contain"
+                            className="mt-2 max-h-20 rounded-lg border border-[var(--tc-line)] object-contain"
                             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                           />
                         )}
-                        <p className="text-[11px] text-slate-400 mt-1 truncate">
+                        <p className="text-[11px] text-[var(--tc-subtle)] mt-1 truncate">
                           {q.topicName || q.topic || "No topic"}
                           {q.difficultyLevelName && (
                             <span className="ml-2 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600">
@@ -1072,7 +1057,7 @@ const AssessmentConfigPage = () => {
             )}
           </div>
 
-          <div className="px-5 py-3 border-t border-slate-100 flex justify-between items-center">
+          <div className="px-5 py-3 border-t border-[var(--tc-line)] flex justify-between items-center">
             <button
               type="button"
               onClick={() => {
@@ -1098,8 +1083,8 @@ const AssessmentConfigPage = () => {
       {/* ── Success dialog ── */}
       <Dialog open={!!createdCode} onOpenChange={(open) => { if (!open) { setCreatedCode(null); setAssignStep(false); setAssignTargetIds(new Set()); } }}>
         <DialogContent className="max-w-sm rounded-2xl p-0 overflow-hidden mx-4">
-          <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-            <DialogTitle className="text-base font-semibold text-slate-800">
+          <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+            <DialogTitle className="text-base font-semibold text-[var(--tc-ink)]">
               {assignStep ? "Assign Assessment" : "Assessment Created!"}
             </DialogTitle>
           </div>
@@ -1107,7 +1092,7 @@ const AssessmentConfigPage = () => {
           {createdCode && !assignStep && (
             <div className="p-5 space-y-5">
               <div className="text-center">
-                <p className="text-xs text-slate-400 uppercase tracking-widest font-semibold mb-2">
+                <p className="text-xs text-[var(--tc-subtle)] uppercase tracking-widest font-semibold mb-2">
                   Assessment Code
                 </p>
                 <div className="flex items-center justify-center gap-3">
@@ -1117,7 +1102,7 @@ const AssessmentConfigPage = () => {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="text-slate-400 hover:text-chestnut transition-colors shrink-0"
+                    className="text-[var(--tc-subtle)] hover:text-chestnut transition-colors shrink-0"
                     title="Copy code"
                   >
                     {copied ? (
@@ -1153,14 +1138,14 @@ const AssessmentConfigPage = () => {
                 <Button
                   type="button"
                   onClick={handleCopy}
-                  className="w-full h-10 rounded-xl border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 font-semibold text-sm"
+                  className="w-full h-10 rounded-xl border border-[var(--tc-line)] text-[var(--tc-muted)] bg-white hover:bg-[var(--tc-sunken)] font-semibold text-sm"
                 >
                   {copied ? "Copied!" : "Copy Code"}
                 </Button>
                 <Button
                   type="button"
                   onClick={() => setCreatedCode(null)}
-                  className="w-full h-10 rounded-xl border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 font-semibold text-sm"
+                  className="w-full h-10 rounded-xl border border-[var(--tc-line)] text-[var(--tc-muted)] bg-white hover:bg-[var(--tc-sunken)] font-semibold text-sm"
                 >
                   Done
                 </Button>
@@ -1170,13 +1155,13 @@ const AssessmentConfigPage = () => {
 
           {assignStep && (
             <div className="p-5 space-y-4">
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-[var(--tc-subtle)]">
                 Select classrooms to assign this assessment to:
               </p>
 
-              <div className="max-h-52 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2">
+              <div className="max-h-52 overflow-y-auto space-y-2 border border-[var(--tc-line)] rounded-xl p-2">
                 {classrooms.length === 0 && (
-                  <p className="text-sm text-slate-400 text-center py-4">No classrooms available</p>
+                  <p className="text-sm text-[var(--tc-subtle)] text-center py-4">No classrooms available</p>
                 )}
                 {classrooms.map((c) => {
                   const selected = assignTargetIds.has(c.id);
@@ -1186,15 +1171,15 @@ const AssessmentConfigPage = () => {
                       type="button"
                       onClick={() => toggleAssignTarget(c.id)}
                       className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors ${
-                        selected ? "bg-chestnut/10 border border-chestnut/30" : "hover:bg-slate-50 border border-transparent"
+                        selected ? "bg-chestnut/10 border border-chestnut/30" : "hover:bg-[var(--tc-sunken)] border border-transparent"
                       }`}
                     >
                       <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${
-                        selected ? "bg-chestnut border-chestnut" : "border-slate-300"
+                        selected ? "bg-chestnut border-chestnut" : "border-[var(--tc-line-strong)]"
                       }`}>
                         {selected && <Check className="w-3 h-3 text-white" />}
                       </div>
-                      <span className="text-sm font-medium text-slate-700">{c.name}</span>
+                      <span className="text-sm font-medium text-[var(--tc-muted)]">{c.name}</span>
                     </button>
                   );
                 })}
@@ -1217,7 +1202,7 @@ const AssessmentConfigPage = () => {
                 <button
                   type="button"
                   onClick={() => { setAssignStep(false); setAssignTargetIds(new Set()); }}
-                  className="w-full text-center text-sm text-slate-500 hover:text-slate-700 py-2"
+                  className="w-full text-center text-sm text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] py-2"
                 >
                   Back
                 </button>

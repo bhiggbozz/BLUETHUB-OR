@@ -220,7 +220,7 @@ function GroupDetailPanel() {
                                     <ProblemBadge status={p.status} />
                                 </div>
                             ))}
-                            <button className="flex items-center gap-2 px-4 py-3 text-sm text-[#4F61E8] font-semibold hover:bg-gray-50 w-full transition-colors">
+                            <button className="flex items-center gap-2 px-4 py-3 text-sm text-[var(--st-brand-fg)] font-semibold hover:bg-gray-50 w-full transition-colors">
                                 <Plus size={14} /> Post a new problem
                             </button>
                         </div>
@@ -241,7 +241,7 @@ function GroupDetailPanel() {
                                     <span className="text-[10px] text-gray-400 flex-shrink-0">{r.size}</span>
                                 </div>
                             ))}
-                            <button className="flex items-center gap-2 px-4 py-3 text-sm text-[#4F61E8] font-semibold hover:bg-gray-50 w-full transition-colors">
+                            <button className="flex items-center gap-2 px-4 py-3 text-sm text-[var(--st-brand-fg)] font-semibold hover:bg-gray-50 w-full transition-colors">
                                 <Plus size={14} /> Share a file or image
                             </button>
                         </div>

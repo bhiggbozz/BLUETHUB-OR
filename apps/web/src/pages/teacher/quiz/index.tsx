@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { TcEmpty, TcSkeletonRows, TcStat, TeacherPageHeader, tcBtn } from "../component/ui/primitives";
 import {
-  ArrowLeft,
   Check,
   CircleHelp,
-  EllipsisVertical,
-  Loader2,
-  Menu,
+  ListChecks,
   PlusIcon,
   SquareChartGantt,
   UserRound,
 } from "lucide-react";
-import { Button } from "@bluethub/ui-kit";
 import Card from "./card";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
 import { quizService, type SubjectQuizItemDto } from "@/services/quiz";
@@ -30,7 +27,6 @@ const QuizIndex = () => {
   const { user } = useAuthContext();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
   const basePath = isAdmin ? "/admin" : "/teacher";
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
 
   const [quizzes, setQuizzes] = useState<SubjectQuizItemDto[]>([]);
   const [lessons, setLessons] = useState<StudentPublishedLesson[]>([]);
@@ -161,45 +157,23 @@ const QuizIndex = () => {
   const totalAttempts = filteredQuizzes.reduce((s, q) => s + q.attemptStatus.completedAttempts, 0);
 
   return (
-    <div className="font-poppins">
-      <div className="backdrop-blur-sm  border border-white/20 overflow-hidden">
-        {/* ── Top Nav ──────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between px-4 py-5 sticky top-0 z-30 bg-chestnut">
-          
-          <div className="flex items-center gap-2.5">
-            {/* <LayoutGrid className="w-6 h-6 text-white hidden lg:block" /> */}
-            <Menu
-            className="lg:hidden w-5 h-5 text-white cursor-pointer"
-            onClick={openMobileNav}  // ✅ not onClick={() => openMobileNav()}
-          />
-          <ArrowLeft className="lg:hidden text-white" onClick={() => navigate(-1)} />
-            <span className="text-white font-semibold text-sm md:text-xl">Quiz</span>
-          </div>
-          <button className="text-white">
-            <EllipsisVertical size={18} />
-          </button>
-        </div>
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Quiz"
+          title="My quizzes"
+          description="Every quiz you've generated, by subject and subtopic, with how students did."
+          icon={ListChecks}
+          actions={
+            <button type="button" onClick={() => navigate(`${basePath}/assessment/generate-quiz`)} className={tcBtn.primary}>
+              <PlusIcon />
+              Create quiz
+            </button>
+          }
+        />
 
-        {/* ── White card ───────────────────────────────────────────────── */}
-        <div className="flex-1 p-4 bg-white/70 backdrop-blur-sm">
-          <div className="space-y-20">
-            {/* Page header row */}
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h1 className="text-base font-bold text-blck-b2 leading-tight">My Quizzes</h1>
-                <p className="text-sm text-[#A0A8C0] mt-0.5">
-                  View quizzes by subject and subtopic
-                </p>
-              </div>
-              <Button
-                onClick={() => navigate(`${basePath}/assessment/generate-quiz`)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold bg-chestnut shrink-0 transition-opacity hover:opacity-90"
-              >
-                <PlusIcon />
-                Create Quiz
-              </Button>
-            </div>
-
+        <div>
+          <div className="space-y-5">
             {/* Subject pills */}
             {allSubjects.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-3">
@@ -210,7 +184,7 @@ const QuizIndex = () => {
                     onClick={() => { setSelectedSubject(sub.subjectId); setSelectedSubtopic(null); }}
                     className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${selectedSubject === sub.subjectId
                         ? "border-chestnut bg-chestnut/10 text-chestnut"
-                        : "border-[#E8E8E3] bg-white text-[#5A5A5A] hover:border-chestnut/40"
+                        : "border-[var(--tc-line)] bg-white text-[var(--tc-muted)] hover:border-chestnut/40"
                       }`}
                   >
                     {sub.subjectName}
@@ -227,7 +201,7 @@ const QuizIndex = () => {
                   onClick={() => setSelectedSubtopic(null)}
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${!selectedSubtopic
                       ? "border-chestnut bg-chestnut/10 text-chestnut"
-                      : "border-[#E8E8E3] bg-white text-[#5A5A5A] hover:border-chestnut/40"
+                      : "border-[var(--tc-line)] bg-white text-[var(--tc-muted)] hover:border-chestnut/40"
                     }`}
                 >
                   All ({quizzes.length})
@@ -239,7 +213,7 @@ const QuizIndex = () => {
                     onClick={() => setSelectedSubtopic(st.key)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${selectedSubtopic === st.key
                         ? "border-chestnut bg-chestnut/10 text-chestnut"
-                        : "border-[#E8E8E3] bg-white text-[#5A5A5A] hover:border-chestnut/40"
+                        : "border-[var(--tc-line)] bg-white text-[var(--tc-muted)] hover:border-chestnut/40"
                       }`}
                   >
                     {st.name} ({st.count})
@@ -249,58 +223,34 @@ const QuizIndex = () => {
             )}
 
             {/* Stats grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-[14px] my-[28px]">
-              <div className="border border-[#E8E8E3] bg-white rounded-md py-[18px] px-5 space-y-1">
-                <div className="bg-[#EEF1FB] rounded-[9px] w-9 h-9 flex items-center justify-center">
-                  <CircleHelp className="text-chestnut" />
-                </div>
-                <h4 className="pt-2 text-chestnut text-[28px] leading-[28px] font-semibold">
-                  {totalQuizzes}
-                </h4>
-                <p className="text-[#5A5A5A] font-normal text-xs">Quizzes</p>
-              </div>
-              <div className="border border-[#E8E8E3] bg-white rounded-md py-[18px] px-5 space-y-1">
-                <div className="bg-[#E6F7F2] rounded-[9px] w-9 h-9 flex items-center justify-center">
-                  <Check className="text-[#16A37A]" />
-                </div>
-                <h4 className="pt-2 text-[#16A37A] text-[28px] leading-[28px] font-semibold">
-                  {totalAttached}
-                </h4>
-                <p className="text-[#5A5A5A] font-normal text-xs">Attached</p>
-              </div>
-              <div className="border border-[#E8E8E3] bg-white rounded-md py-[18px] px-5 space-y-1">
-                <div className="bg-[#EEF1FB] rounded-[9px] w-9 h-9 flex items-center justify-center">
-                  <SquareChartGantt className="text-chestnut" />
-                </div>
-                <h4 className="pt-2 text-chestnut text-[28px] leading-[28px] font-semibold">
-                  {totalQuestionsUsed}
-                </h4>
-                <p className="text-[#5A5A5A] font-normal text-xs">Questions</p>
-              </div>
-              <div className="border border-[#E8E8E3] bg-white rounded-md py-[18px] px-5 space-y-1">
-                <div className="bg-[#FFF4DF] rounded-[9px] w-9 h-9 flex items-center justify-center">
-                  <UserRound className="text-[#C0392B]" />
-                </div>
-                <h4 className="pt-2 text-[#C0392B] text-[28px] leading-[28px] font-semibold">
-                  {totalAttempts}
-                </h4>
-                <p className="text-[#5A5A5A] font-normal text-xs">Attempts</p>
-              </div>
+            <div className="my-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <TcStat label="Quizzes" value={totalQuizzes} icon={CircleHelp} tone="brand" />
+              <TcStat label="Attached to lessons" value={totalAttached} icon={Check} tone="good" />
+              <TcStat label="Questions used" value={totalQuestionsUsed} icon={SquareChartGantt} tone="brand" />
+              <TcStat label="Student attempts" value={totalAttempts} icon={UserRound} tone="accent" />
             </div>
 
             {/* Quiz cards */}
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span className="text-sm">Loading quizzes…</span>
+              <div className="tc-card p-5" aria-busy>
+                <TcSkeletonRows rows={3} />
               </div>
             ) : !selectedSubject ? (
-              <div className="py-16 text-center text-sm text-[#A0A8C0]">
-                Select a subject above to view quizzes.
+              <div className="tc-card">
+                <TcEmpty icon={CircleHelp} title="Pick a subject" hint="Choose a subject above to see the quizzes you've generated for it." />
               </div>
             ) : filteredQuizzes.length === 0 ? (
-              <div className="py-16 text-center text-sm text-[#A0A8C0]">
-                No quizzes found for this selection.
+              <div className="tc-card">
+                <TcEmpty
+                  icon={CircleHelp}
+                  title="No quizzes here yet"
+                  hint="Build a quiz from your question bank, then attach it to a lesson so students can take it."
+                  action={
+                    <button type="button" onClick={() => navigate("/teacher/assessment/generate-quiz")} className={tcBtn.primary}>
+                      Create a quiz
+                    </button>
+                  }
+                />
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

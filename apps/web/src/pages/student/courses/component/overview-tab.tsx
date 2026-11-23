@@ -1,208 +1,144 @@
-import { Badge, Button, Card, CardContent } from "@bluethub/ui-kit";
-import { AlertCircle, Play } from "lucide-react";
-import StatBlock from "./stat-block";
-import type { ContinueLearning } from "../interfaces";
-import { isStudentRoleData, useAuthContext } from "@/contexts/auth-context";
-import { useParams } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
-import { studentService, type StudentSubjectLessonsResponse } from "@/services/student";
-import { quizService, type SubjectQuizItemDto } from "@/services/quiz";
-import { getErrorMessage } from "./course-header";
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, CalendarDays, ListChecks, MonitorPlay, Play, Sparkles } from "lucide-react";
+import { EmptyState, Panel, SkeletonRows } from "../../component/ui/primitives";
+import { getQuizStatus } from "../interfaces";
+import type { SubjectData } from "../use-subject-data";
 
-// continueLearning is derived from `lessons[0]` as a stand-in for "last
-// opened lesson" — there's no last-accessed/progress field on the current
-// DTO to compute a real one from.
+type TabKey = "overview" | "topics" | "quizzes" | "materials";
 
-// ---------------------------------------------------------------------------
-// Loading / error states
-// ---------------------------------------------------------------------------
+/** Latest lessons + the next quiz to take, all from this subject's real data. */
+function OverviewTab({ subjectId, data, onOpenTab }: { subjectId: string; data: SubjectData; onOpenTab: (t: TabKey) => void }) {
+  const { lessons, quizzes, loading } = data;
 
-function OverviewSkeleton() {
-  return (
-    <div className="space-y-4">
-      <Card className="overflow-hidden border-none shadow-sm">
-        <CardContent className="flex items-center gap-4 px-4 py-4">
-          <span className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-slate-200" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
-            <div className="h-3.5 w-2/3 animate-pulse rounded bg-slate-200" />
-            <div className="h-3 w-1/4 animate-pulse rounded bg-slate-100" />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-none shadow-sm">
-        <CardContent>
-          <div className="flex gap-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-16 flex-1 animate-pulse rounded-xl bg-slate-100" />
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-6 w-20 animate-pulse rounded-full bg-slate-100" />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function OverviewError({ message }: { message: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl bg-rose-50 p-4">
-      <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
-      <div>
-        <p className="text-sm font-semibold text-rose-700">Couldn&apos;t load this subject</p>
-        <p className="text-xs text-rose-500 sm:text-sm">{message}</p>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Tab
-// ---------------------------------------------------------------------------
-
-function OverviewTab() {
-  const { user } = useAuthContext();
-  const roleData = user?.roleData;
-  const studentRoleData = roleData && isStudentRoleData(roleData) ? roleData : null;
-  const userClass = studentRoleData?.classroom.className;
-
-  const { subjectId } = useParams();
-  const [subjectSummary, setSubjectSummary] = useState<StudentSubjectLessonsResponse | null>(null);
-  const [quizzes, setQuizzes] = useState<SubjectQuizItemDto[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!subjectId) {
-      setErrorMessage("Subject ID is required");
-      setLoading(false);
-      return;
-    }
-
-    let isMounted = true;
-
-    const loadSummary = async () => {
-      setLoading(true);
-      setErrorMessage(null);
-
-      try {
-        const [lessonsResponse, quizResponse] = await Promise.all([
-          studentService.getLessonsBySubject(subjectId),
-          quizService.getSubjectQuizzes(subjectId),
-        ]);
-
-        if (!isMounted) return;
-
-        if (!lessonsResponse.data.status) {
-          setErrorMessage(lessonsResponse.data.responseMessage ?? "Failed to load subject details");
-          return;
-        }
-
-        setSubjectSummary(lessonsResponse.data.data as unknown as StudentSubjectLessonsResponse);
-        setQuizzes((quizResponse.data.data as unknown as SubjectQuizItemDto[]) ?? []);
-      } catch (error) {
-        if (!isMounted) return;
-        setErrorMessage(getErrorMessage(error, "Something went wrong while loading this subject"));
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    loadSummary();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [subjectId]);
-
-  const tags = [userClass].filter((tag): tag is string => Boolean(tag));
-
-  const lessons = subjectSummary?.lessons ?? [];
-
-  const uniqueTopicCount = useMemo(
-    () => new Set(lessons.map((lesson) => lesson.topicId)).size,
+  const latest = useMemo(
+    () =>
+      [...lessons]
+        .sort((a, b) => new Date(b.approvedAt || b.createdAt || 0).getTime() - new Date(a.approvedAt || a.createdAt || 0).getTime())
+        .slice(0, 4),
     [lessons]
   );
 
-  // Stand-in until there's a real "last opened lesson" source — see note above.
-  const continueLearning: ContinueLearning | null = lessons[0]
-    ? {
-        topicLabel: "Pick up where you left off",
-        title: lessons[0].subjectName,
-        subtitleMeta: "",
-        durationMinutes: 0,
-      }
-    : null;
+  const nextQuiz = useMemo(() => quizzes.find((q) => getQuizStatus(q) === "available"), [quizzes]);
+  const retryQuiz = useMemo(
+    () => quizzes.find((q) => getQuizStatus(q) === "fail" && q.attemptStatus.canStart),
+    [quizzes]
+  );
+  const suggested = nextQuiz ?? retryQuiz;
 
   if (loading) {
-    return <OverviewSkeleton />;
-  }
-
-  if (errorMessage) {
-    return <OverviewError message={errorMessage} />;
+    return (
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="st-card p-5 lg:col-span-3">
+          <SkeletonRows rows={4} />
+        </div>
+        <div className="st-card p-5 lg:col-span-2">
+          <SkeletonRows rows={2} />
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      {continueLearning && (
-        <Card className="overflow-hidden border-none bg-gradient-to-r from-[#4F61E8]  to-[#7C4DFF] text-white shadow-sm">
-          <CardContent className="flex items-center justify-between gap-4 px-4">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <Button
-                size="icon"
-                className="h-11 w-11 shrink-0 rounded-full bg-white/20 text-white hover:bg-white/30"
-                aria-label="Continue lesson"
-              >
-                <Play className="h-5 w-5 fill-current" />
-              </Button>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70 sm:text-xs">
-                  {continueLearning.topicLabel}
-                </p>
-                <p className="truncate text-sm font-semibold sm:text-base">{continueLearning.title}</p>
-                {continueLearning.durationMinutes > 0 && (
-                  <p className="text-xs text-white/70 sm:text-sm">
-                    {continueLearning.subtitleMeta} · {continueLearning.durationMinutes} min
+    <div className="grid items-start gap-5 lg:grid-cols-5">
+      <Panel
+        title="Latest lessons"
+        description="Newest recordings first."
+        className="lg:col-span-3"
+        action={lessons.length > 0 ? { label: "All lessons", to: "/student/recorded-class", state: { subjectId } } : undefined}
+      >
+        {latest.length === 0 ? (
+          <EmptyState icon={MonitorPlay} title="No lessons yet" hint="Lessons your teacher publishes for this subject will appear here." />
+        ) : (
+          <ul className="divide-y divide-[var(--st-line)]">
+            {latest.map((lesson) => {
+              const when = lesson.approvedAt || lesson.createdAt;
+              return (
+                <li key={lesson.id}>
+                  <Link
+                    to={`/student/recorded-class/${lesson.id}/watch`}
+                    state={{ lesson }}
+                    className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-[var(--st-brand-softer)]"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)] transition-colors group-hover:bg-[#4F61E8] group-hover:text-white">
+                      <Play className="ml-0.5 size-4 fill-current" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-semibold text-[var(--st-text)] first-letter:uppercase">{lesson.subTopic || lesson.topicName}</span>
+                      <span className="flex items-center gap-2 truncate text-xs text-[var(--st-subtle)]">
+                        {lesson.subTopic && <span className="truncate">{lesson.topicName}</span>}
+                        {when && (
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <CalendarDays className="size-3" />
+                            {new Date(when).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-[var(--st-faint)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--st-brand-fg)]" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+
+      <div className="space-y-5 lg:col-span-2">
+        <Panel title="Up next">
+          {suggested ? (
+            <div className="space-y-3">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                  <ListChecks className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-600">
+                    <Sparkles className="size-3" />
+                    {nextQuiz ? "Quiz you haven't taken" : "Worth another try"}
                   </p>
-                )}
+                  <p className="truncate text-sm font-semibold text-[var(--st-text)]">{suggested.lessonTitle}</p>
+                  <p className="text-xs text-[var(--st-subtle)]">
+                    {suggested.totalQuestions} questions
+                    {suggested.config.timeLimitMinutes ? ` · ${suggested.config.timeLimitMinutes} min` : ""}
+                    {!nextQuiz && suggested.bestScorePercent != null ? ` · best ${suggested.bestScorePercent}%` : ""}
+                  </p>
+                </div>
               </div>
+              <Link
+                to={`/student/quiz/${suggested.quizCode}`}
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#4F61E8] text-sm font-semibold text-white transition-colors hover:bg-[#3246C5]"
+              >
+                {nextQuiz ? "Start quiz" : "Retry quiz"}
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-9 w-9 shrink-0 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white"
-              aria-label="Play"
-            >
-              <Play className="h-4 w-4 fill-current" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card className="border-none shadow-sm">
-        <CardContent className="">
-          <div className="flex  gap-3 ">
-            <StatBlock value={uniqueTopicCount} label="Topics" />
-            <StatBlock value={lessons.length} label="Lessons" />
-            <StatBlock value={quizzes.length} label="Quizzes" />
-          </div>
-
-          {tags.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {tags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="rounded-full bg-[#292382]/10 text-[#292382] hover:bg-[#292382]/10">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
+          ) : (
+            <p className="text-sm text-[var(--st-subtle)]">
+              {quizzes.length > 0 ? "You've taken every quiz available in this subject." : "No quizzes in this subject yet."}
+            </p>
           )}
-        </CardContent>
-      </Card>
+        </Panel>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onOpenTab("topics")}
+            className="st-card st-card-interactive p-4 text-left"
+          >
+            <p className="text-sm font-semibold text-[var(--st-text)]">Topics</p>
+            <p className="text-xs text-[var(--st-subtle)]">See the curriculum</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenTab("materials")}
+            className="st-card st-card-interactive p-4 text-left"
+          >
+            <p className="text-sm font-semibold text-[var(--st-text)]">Materials</p>
+            <p className="text-xs text-[var(--st-subtle)]">PDFs, images, videos</p>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { quizService, type GradingDetailDto } from "@/services/quiz";
-import { Loader2, Star, ChevronDown, ChevronRight, CheckCircle2, MessageSquare, Menu } from "lucide-react";
+import { Loader2, Star, ChevronDown, ChevronRight, CheckCircle2, MessageSquare, PenLine } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { TcEmpty, TcError, TcSkeletonRows, TcStat, TeacherPageHeader } from "../component/ui/primitives";
 
 const DIFFICULTY_LABELS = ["", "Easy", "Medium", "Hard", "Expert"];
 
@@ -42,7 +42,7 @@ function StarSelector({
           />
         </button>
       ))}
-      <span className="text-xs text-gray-500 ml-1">
+      <span className="text-xs text-[var(--tc-subtle)] ml-1">
         {value > 0 ? `${value} × ${starValue} = ${value * starValue} marks` : "Select stars"}
       </span>
     </div>
@@ -50,7 +50,6 @@ function StarSelector({
 }
 
 const QuizGrading = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const [items, setItems] = useState<GradingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -131,57 +130,40 @@ const QuizGrading = () => {
   const gradedCount = items.filter((i) => i.submitted).length;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-5 md:justify-between">
-           <Menu
-            className="lg:hidden size-6 text-chestnut cursor-pointer"
-            onClick={openMobileNav}  // ✅ not onClick={() => openMobileNav()}
-          />
-          <div>
-            <h1 className="text-2xl font-bold text-[#292382]">Quiz Grading</h1>
-            <p className="text-sm text-gray-500 mt-1">Grade student answers that need manual evaluation</p>
-          </div>
-        </div>
-
-        {/* Summary */}
-        {!loading && (
-          <div className="flex flex-wrap gap-4 text-xs text-gray-500 bg-white border border-gray-200 rounded-md px-4 py-2">
-            <span>Pending: <strong className={pendingCount > 0 ? "text-amber-600" : "text-green-600"}>{pendingCount}</strong></span>
-            {gradedCount > 0 && <span>Graded: <strong className="text-green-600">{gradedCount}</strong></span>}
-            <span>Total: <strong>{items.length}</strong></span>
+    <div>
+      <TeacherPageHeader
+        eyebrow="Quiz"
+        title="Quiz grading"
+        description="Mark the quiz answers that need a teacher's judgement, grouped by quiz."
+        icon={PenLine}
+      />
+      <div className="mx-auto max-w-4xl space-y-5">
+        {!loading && !error && items.length > 0 && (
+          <div className="grid grid-cols-3 gap-3">
+            <TcStat label="Waiting for you" value={pendingCount} tone={pendingCount > 0 ? "warn" : "good"} />
+            <TcStat label="Graded this session" value={gradedCount} tone="good" />
+            <TcStat label="Total answers" value={items.length} tone="brand" />
           </div>
         )}
 
         {/* Loading */}
         {loading && (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-6 h-6 animate-spin text-[#292382]" />
-            <span className="ml-2 text-sm text-gray-500">Loading grading items...</span>
+          <div className="tc-card p-5">
+            <TcSkeletonRows rows={4} />
           </div>
         )}
 
         {/* Error */}
         {error && !loading && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-            <p className="text-sm text-red-600">{error}</p>
-            <button
-              type="button"
-              onClick={() => setRetryKey((k) => k + 1)}
-              className="mt-3 text-sm font-medium text-red-700 hover:text-red-800 underline"
-            >
-              Retry
-            </button>
+          <div className="tc-card p-5">
+            <TcError message={error} onRetry={() => setRetryKey((k) => k + 1)} />
           </div>
         )}
 
         {/* No items */}
         {!loading && !error && items.length === 0 && (
-          <div className="bg-white rounded-md border border-gray-200 p-12 text-center">
-            <CheckCircle2 className="w-10 h-10 text-green-500 mx-auto mb-3" />
-            <p className="text-gray-700 font-medium">All caught up!</p>
-            <p className="text-sm text-gray-400 mt-1">No answers pending manual grading.</p>
+          <div className="tc-card">
+            <TcEmpty icon={CheckCircle2} title="All caught up" hint="No quiz answers are waiting for manual grading." />
           </div>
         )}
 
@@ -192,18 +174,18 @@ const QuizGrading = () => {
               const isQuizOpen = expandedQuiz === group.quizCode;
 
               return (
-                <div key={group.quizCode} className="bg-white rounded-md border border-gray-200 overflow-hidden">
+                <div key={group.quizCode} className="tc-card overflow-hidden">
                   {/* ── Quiz Group Header ──────────────────────────────────── */}
                   <button
                     type="button"
                     onClick={() => setExpandedQuiz(isQuizOpen ? null : group.quizCode)}
-                    className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+                    className="w-full flex items-center justify-between p-4 hover:bg-[var(--tc-sunken)] transition-colors"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      {isQuizOpen ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />}
+                      {isQuizOpen ? <ChevronDown className="w-4 h-4 text-[var(--tc-subtle)] shrink-0" /> : <ChevronRight className="w-4 h-4 text-[var(--tc-subtle)] shrink-0" />}
                       <div className="text-left min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-[#292382] truncate">{group.lessonTitle}</p>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-sm font-semibold text-[var(--tc-brand)] truncate">{group.lessonTitle}</p>
+                        <p className="text-xs text-[var(--tc-subtle)]">
                           Code: {group.quizCode} · {group.studentCount} student{group.studentCount !== 1 ? "s" : ""} · {group.answerCount} answer{group.answerCount !== 1 ? "s" : ""}
                         </p>
                       </div>
@@ -225,7 +207,7 @@ const QuizGrading = () => {
                   {/* ── Answers within Quiz ───────────────────────────────── */}
 
                   {isQuizOpen && (
-                    <div className="border-t border-gray-100 divide-y divide-gray-100">
+                    <div className="border-t border-[var(--tc-line)] divide-y divide-[var(--tc-line)]">
                       {group.answers.map((item) => {
                         const isAnswerOpen = expandedAnswer === item.answerId;
                         const marks = [0, item.starMarkEasy, item.starMarkMedium, item.starMarkHard, item.starMarkExpert, item.starMarkExpert];
@@ -251,13 +233,13 @@ const QuizGrading = () => {
                             <button
                               type="button"
                               onClick={() => setExpandedAnswer(isAnswerOpen ? null : item.answerId)}
-                              className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
+                              className="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--tc-sunken)] transition-colors"
                             >
                               <div className="flex items-center gap-3 flex-1 min-w-0">
-                                {isAnswerOpen ? <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />}
+                                {isAnswerOpen ? <ChevronDown className="w-3.5 h-3.5 text-[var(--tc-subtle)] shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 text-[var(--tc-subtle)] shrink-0" />}
                                 <div className="text-left min-w-0 flex-1">
-                                  <p className="text-sm font-medium text-[#292382] truncate">{item.studentName}</p>
-                                  <p className="text-xs text-gray-500 truncate">{item.questionTitle}</p>
+                                  <p className="text-sm font-medium text-[var(--tc-brand)] truncate">{item.studentName}</p>
+                                  <p className="text-xs text-[var(--tc-subtle)] truncate">{item.questionTitle}</p>
                                 </div>
                                 <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
                                   item.difficultyLevel <= 2 ? "bg-green-100 text-green-700" :
@@ -271,25 +253,25 @@ const QuizGrading = () => {
 
                             {/* Expanded answer detail + grading */}
                             {isAnswerOpen && (
-                              <div className="border-t border-gray-50 bg-gray-50/50">
+                              <div className="border-t border-[var(--tc-line)] bg-[var(--tc-sunken)]/50">
                                 <div className="p-4 space-y-4">
                                   {/* Question */}
                                   <div>
-                                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Question</p>
-                                    <div className="bg-white rounded-lg border border-gray-200 p-3">
-                                      <p className="text-sm font-medium text-[#292382]">{item.questionTitle}</p>
-                                      <p className="text-sm text-gray-700 mt-1">{item.questionTextContent}</p>
+                                    <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wider mb-1">Question</p>
+                                    <div className="bg-white rounded-lg border border-[var(--tc-line)] p-3">
+                                      <p className="text-sm font-medium text-[var(--tc-brand)]">{item.questionTitle}</p>
+                                      <p className="text-sm text-[var(--tc-muted)] mt-1">{item.questionTextContent}</p>
                                     </div>
                                   </div>
 
                                   {/* Student's answer */}
                                   <div>
-                                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Student's Answer</p>
+                                    <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wider mb-1">Student's Answer</p>
                                     <textarea
                                       readOnly
                                       value={item.typedAnswer || "(no typed answer)"}
                                       rows={Math.max(3, (item.typedAnswer?.match(/\n/g)?.length ?? 0) + 2)}
-                                      className="w-full text-sm text-gray-800 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5 resize-none focus:outline-none"
+                                      className="w-full text-sm text-[var(--tc-ink)] bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5 resize-none focus:outline-none"
                                     />
                                     {item.audioUrl && (
                                       <div className="mt-2">
@@ -300,7 +282,7 @@ const QuizGrading = () => {
 
                                   {/* Grading controls */}
                                   <div>
-                                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                                    <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wider mb-2">
                                       Grade · Max {item.maxMarks} marks · {DIFFICULTY_LABELS[item.difficultyLevel]} difficulty
                                     </p>
                                     <StarSelector
@@ -313,7 +295,7 @@ const QuizGrading = () => {
 
                                   {/* Feedback */}
                                   <div>
-                                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                                    <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wider mb-1">
                                       <MessageSquare className="w-3 h-3 inline-block mr-1" />
                                       Feedback (optional)
                                     </p>
@@ -323,7 +305,7 @@ const QuizGrading = () => {
                                       placeholder="Add feedback for the student..."
                                       rows={2}
                                       disabled={item.submitting}
-                                      className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#292382]/20 resize-none"
+                                      className="w-full text-sm border border-[var(--tc-line-strong)] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--tc-brand)]/20 resize-none"
                                     />
                                   </div>
 
@@ -337,7 +319,7 @@ const QuizGrading = () => {
                                     type="button"
                                     disabled={item.starCount < 1 || item.submitting}
                                     onClick={() => handleGrade(item)}
-                                    className="w-full text-sm font-semibold text-white bg-[#292382] rounded-lg py-2.5 hover:bg-[#1f1d6e] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="w-full text-sm font-semibold text-white bg-[var(--tc-brand)] rounded-lg py-2.5 hover:bg-[#1f1d6e] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                   >
                                     {item.submitting ? (
                                       <span className="flex items-center justify-center gap-2">

@@ -6,6 +6,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap');
 
 @import "tailwindcss";
+@import "tw-animate-css";
 
 
 @source '../../../packages/ui/src';
@@ -1016,3 +1017,215 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+
+/*
+ * Teacher-theme token fallbacks. Several teacher pages (question bank, quiz,
+ * assessment) are also rendered inside the admin portal, where the teacher
+ * shell's `:root[data-teacher-ui]` tokens aren't set. These map every --tc-*
+ * token onto the shared shadcn tokens so those pages follow the admin theme
+ * (light and dark). The teacher shell's scoped rule is more specific and wins.
+ */
+:root {
+  --tc-ink: var(--foreground);
+  --tc-muted: var(--muted-foreground);
+  --tc-subtle: var(--muted-foreground);
+  --tc-canvas: var(--background);
+  --tc-surface: var(--card);
+  --tc-sunken: var(--muted);
+  --tc-line: var(--border);
+  --tc-line-strong: var(--input);
+  --tc-brand: var(--primary);
+  --tc-brand-hover: var(--primary);
+  --tc-brand-deep: var(--primary);
+  --tc-brand-soft: var(--accent);
+  --tc-brand-softer: var(--muted);
+  --tc-glow: var(--primary);
+  --tc-accent: #f5a524;
+  --tc-accent-ink: #8a5300;
+  --tc-accent-soft: #fff4de;
+  --tc-radius: 18px;
+  --tc-radius-sm: 12px;
+  --tc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --tc-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -20px rgba(0, 0, 0, 0.25);
+  --tc-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06), 0 28px 56px -28px rgba(0, 0, 0, 0.35);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Portal dark mode (student + teacher). Each portal defines its own --st-* /
+ * --tc-* dark tokens; these rules re-tune the generic Tailwind palette and
+ * plain white surfaces so older components work on dark without `dark:`
+ * variants on every element. Scoped to the two portals, so admin's own dark
+ * theme is untouched.
+ * ═════════════════════════════════════════════════════════════════════════ */
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] {
+  /*
+   * Tailwind palette, re-tuned for dark: pale tints (50–200) become
+   * translucent washes of the hue, dark text shades (600–900) become the
+   * light ones. Lets status chips like `bg-emerald-50 text-emerald-700`
+   * work on dark surfaces without a `dark:` variant on every element.
+   */
+  --color-emerald-50: rgba(16, 185, 129, 0.12);
+  --color-emerald-100: rgba(16, 185, 129, 0.18);
+  --color-emerald-200: rgba(16, 185, 129, 0.3);
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #6ee7b7;
+
+  --color-green-50: rgba(34, 197, 94, 0.12);
+  --color-green-100: rgba(34, 197, 94, 0.18);
+  --color-green-200: rgba(34, 197, 94, 0.3);
+  --color-green-600: #4ade80;
+  --color-green-700: #86efac;
+
+  --color-teal-50: rgba(20, 184, 166, 0.12);
+  --color-teal-100: rgba(20, 184, 166, 0.18);
+  --color-teal-600: #2dd4bf;
+  --color-teal-700: #5eead4;
+
+  --color-amber-50: rgba(245, 158, 11, 0.12);
+  --color-amber-100: rgba(245, 158, 11, 0.2);
+  --color-amber-200: rgba(245, 158, 11, 0.32);
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fcd34d;
+
+  --color-yellow-50: rgba(234, 179, 8, 0.12);
+  --color-yellow-100: rgba(234, 179, 8, 0.2);
+  --color-yellow-600: #facc15;
+  --color-yellow-700: #fde047;
+
+  --color-orange-50: rgba(249, 115, 22, 0.12);
+  --color-orange-100: rgba(249, 115, 22, 0.2);
+  --color-orange-200: rgba(249, 115, 22, 0.32);
+  --color-orange-600: #fb923c;
+  --color-orange-700: #fdba74;
+
+  --color-rose-50: rgba(244, 63, 94, 0.12);
+  --color-rose-100: rgba(244, 63, 94, 0.2);
+  --color-rose-200: rgba(244, 63, 94, 0.32);
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+
+  --color-red-50: rgba(239, 68, 68, 0.12);
+  --color-red-100: rgba(239, 68, 68, 0.2);
+  --color-red-200: rgba(239, 68, 68, 0.32);
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+
+  --color-pink-50: rgba(236, 72, 153, 0.12);
+  --color-pink-100: rgba(236, 72, 153, 0.2);
+  --color-pink-200: rgba(236, 72, 153, 0.32);
+  --color-pink-600: #f472b6;
+  --color-pink-700: #f9a8d4;
+
+  --color-sky-50: rgba(14, 165, 233, 0.12);
+  --color-sky-100: rgba(14, 165, 233, 0.2);
+  --color-sky-200: rgba(14, 165, 233, 0.32);
+  --color-sky-600: #38bdf8;
+  --color-sky-700: #7dd3fc;
+
+  --color-blue-50: rgba(59, 130, 246, 0.12);
+  --color-blue-100: rgba(59, 130, 246, 0.2);
+  --color-blue-200: rgba(59, 130, 246, 0.32);
+  --color-blue-600: #60a5fa;
+  --color-blue-700: #93c5fd;
+
+  --color-violet-50: rgba(139, 92, 246, 0.12);
+  --color-violet-100: rgba(139, 92, 246, 0.2);
+  --color-violet-600: #a78bfa;
+  --color-violet-700: #c4b5fd;
+
+  --color-purple-50: rgba(168, 85, 247, 0.12);
+  --color-purple-100: rgba(168, 85, 247, 0.2);
+  --color-purple-600: #c084fc;
+  --color-purple-700: #d8b4fe;
+
+  --color-indigo-50: rgba(99, 102, 241, 0.12);
+  --color-indigo-100: rgba(99, 102, 241, 0.2);
+  --color-indigo-600: #818cf8;
+  --color-indigo-700: #a5b4fc;
+
+  /* Neutrals (older components use slate/gray/zinc for surfaces and text) */
+  --color-slate-50: #0e1230;
+  --color-slate-100: #1b2050;
+  --color-slate-200: #262c5a;
+  --color-slate-300: #353c6e;
+  --color-slate-400: #6d739a;
+  --color-slate-500: #8c92b6;
+  --color-slate-600: #b0b5d3;
+  --color-slate-700: #c8cce4;
+  --color-slate-800: #dee1f3;
+  --color-slate-900: #eceefb;
+
+  --color-gray-50: #0e1230;
+  --color-gray-100: #1b2050;
+  --color-gray-200: #262c5a;
+  --color-gray-300: #353c6e;
+  --color-gray-400: #6d739a;
+  --color-gray-500: #8c92b6;
+  --color-gray-600: #b0b5d3;
+  --color-gray-700: #c8cce4;
+  --color-gray-800: #dee1f3;
+  --color-gray-900: #eceefb;
+
+  --color-zinc-200: #262c5a;
+  --color-zinc-950: #eceefb;
+}
+
+/* Only the exact utilities: translucent whites on gradients (`bg-white/20`)
+   and `text-white` are deliberately left alone. */
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] :is(.bg-white, .hover\:bg-white:hover, .focus\:bg-white:focus) {
+  background-color: var(--card);
+}
+
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .border-white {
+  border-color: var(--border);
+}
+
+/* Frosted white panels (`bg-white/60`–`/95`) keep their opacity but use the
+   dark card colour. Lower opacities sit on gradients and stay white. */
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/50 {
+  background-color: color-mix(in srgb, var(--card) 50%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/60 {
+  background-color: color-mix(in srgb, var(--card) 60%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/70 {
+  background-color: color-mix(in srgb, var(--card) 70%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/80 {
+  background-color: color-mix(in srgb, var(--card) 80%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/90 {
+  background-color: color-mix(in srgb, var(--card) 90%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/95 {
+  background-color: color-mix(in srgb, var(--card) 95%, transparent);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .from-white {
+  --tw-gradient-from: var(--card);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .via-white {
+  --tw-gradient-via: var(--card);
+}
+:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .to-white {
+  --tw-gradient-to: var(--card);
+}
+
+/* Theme switch: cross-fade colours instead of snapping (class added briefly
+   by component/shared/theme-toggle). */
+:root.app-theme-switching,
+:root.app-theme-switching * {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.app-theme-switching,
+  :root.app-theme-switching * {
+    transition: none !important;
+  }
+}

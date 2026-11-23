@@ -39,23 +39,25 @@ const StudentParentQuizResult = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center gap-2 text-slate-500">
-        <Loader2 className="h-6 w-6 animate-spin text-[#4255db]" />
-        <span className="text-sm">Loading your result…</span>
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[var(--st-subtle)]">
+        <Loader2 className="size-5 animate-spin text-[var(--st-brand-fg)]" />
+        Loading your result…
       </div>
     );
   }
 
   if (error || !result) {
     return (
-      <div className="mx-auto max-w-lg p-4 md:p-6">
-        <div className="flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <AlertCircle className="h-10 w-10 text-rose-400" />
-          <p className="text-sm text-slate-600">{error ?? "Something went wrong."}</p>
+      <div className="mx-auto max-w-lg">
+        <div className="st-card flex flex-col items-center gap-3 p-8 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+            <AlertCircle className="size-6" />
+          </span>
+          <p className="text-sm text-[var(--st-muted)]">{error ?? "Something went wrong."}</p>
           <button
             type="button"
             onClick={() => navigate("/student/parent-quiz")}
-            className="rounded-full bg-[#4255db] px-5 py-2 text-sm font-semibold text-white hover:bg-[#3447cc]"
+            className="inline-flex h-10 items-center rounded-xl bg-[#4F61E8] px-5 text-sm font-semibold text-white hover:bg-[#3246C5]"
           >
             Back to list
           </button>

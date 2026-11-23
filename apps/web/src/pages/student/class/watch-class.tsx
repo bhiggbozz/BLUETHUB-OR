@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { Button } from "@bluethub/ui-kit";
-import { ArrowLeft, Loader2, Menu, PlayCircle } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { AlertTriangle, ArrowLeft, Download, Loader2, PlayCircle, Wifi, Zap } from "lucide-react";
+import type { StudentPublishedLesson } from "@/services/student";
+import { cn } from "@/lib/utils";
+import { subjectHue } from "../component/ui/subject-visual";
 import toast from "react-hot-toast";
 import { markLessonWatched } from "@/utils/watched-lessons";
 import boardSessionService from "@/services/board-session";
@@ -27,6 +29,8 @@ interface ReplayCheckpoint {
 interface WatchLocationState {
   sessionId?: string;
   lessonId?: string;
+  /** Passed by the lesson card so this page can show what's being prepared. */
+  lesson?: StudentPublishedLesson;
 }
 
 const replayCheckpointKey = (sessionId: string) => `replay.download.checkpoint.${sessionId}`;
@@ -216,7 +220,6 @@ const buildReplayBatches = (
 
 const WatchClass = () => {
   const navigate = useNavigate();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const { classId } = useParams();
   const location = useLocation();
   const locationState = (location.state as WatchLocationState | null) ?? null;
@@ -554,65 +557,114 @@ const WatchClass = () => {
     }
   }, [ensureReplayData, lessonId, navigate, sessionId]);
 
+  const lesson = locationState?.lesson;
+  const title = lesson ? lesson.subTopic || lesson.topicName : "Recorded class";
+
   return (
-    <div className="min-h-screen overflow-y-auto bg-slate-50">
-      <div className="mx-auto w-full min-h-screen bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Menu
-            className="lg:hidden w-5 h-5 text-black cursor-pointer"
-            onClick={openMobileNav}
-          />
-          <ArrowLeft className="lg:hidden text-black" onClick={() => navigate(-1)} />
-          <div>
-            <h1 className="text-base font-semibold text-slate-900">Recorded Class</h1>
-            <p className="mt-1 text-sm text-slate-500">Watch and replay your class anytime.</p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-3xl">
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        className="mb-4 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-sm font-medium text-[var(--st-muted)] transition-colors hover:text-[var(--st-brand-fg)]"
+      >
+        <ArrowLeft className="size-4" />
+        Back to lessons
+      </button>
 
-        <div className="mt-14 flex flex-col items-center px-2 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-chestnut/10">
-            <PlayCircle className="h-9 w-9 text-chestnut" />
-          </div>
-          <h2 className="mt-5 text-lg font-semibold text-slate-900">Your class playback awaits</h2>
-          <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
-            We'll get your content ready. It only takes a moment the first time you watch —
-            after that it opens instantly.
-          </p>
-
+      <section className="st-card overflow-hidden">
+        {/* Stage */}
+        <div className={cn("relative flex aspect-[16/8] items-center justify-center overflow-hidden bg-gradient-to-br text-white", lesson ? subjectHue(lesson.subjectId) : "from-[#2a36a8] to-[#4F61E8]")}>
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.25),transparent_55%)]" />
           {isRunning ? (
-            <div className="mt-8 w-full max-w-sm space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <Loader2 className="h-4 w-4 animate-spin text-chestnut" />
-                  Preparing your class...
-                </span>
-                <span className="font-semibold text-slate-900">{progress}%</span>
+            <div className="relative flex flex-col items-center gap-3">
+              <div className="relative size-24">
+                <svg viewBox="0 0 100 100" className="size-24 -rotate-90">
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="8" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="44"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 44}
+                    strokeDashoffset={2 * Math.PI * 44 * (1 - progress / 100)}
+                    style={{ transition: "stroke-dashoffset 0.3s ease" }}
+                  />
+                </svg>
+                <span className="st-num absolute inset-0 flex items-center justify-center text-xl font-semibold">{progress}%</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-[#4F61E8] transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
+              <p className="text-sm font-medium text-white/90">Preparing your class…</p>
             </div>
           ) : (
-            <Button
+            <button
+              type="button"
               onClick={handlePrepareAndWatch}
               disabled={!sessionId || !lessonId}
-              className="mt-8 rounded-full bg-student-chestnut px-8 py-2.5 text-sm font-semibold text-white hover:bg-[#4052D6] disabled:opacity-60"
+              aria-label="Download and watch"
+              className="group relative flex size-20 items-center justify-center rounded-full bg-white/25 ring-1 ring-white/50 backdrop-blur-sm transition-transform hover:scale-105 disabled:opacity-60"
             >
-              <PlayCircle className="h-4 w-4" />
-              <span>Download &amp; Watch</span>
-            </Button>
+              <PlayCircle className="size-10" />
+            </button>
+          )}
+        </div>
+
+        {/* Details + action */}
+        <div className="p-5 sm:p-6">
+          {lesson && <p className="text-xs font-semibold text-[var(--st-brand-fg)]">{[lesson.subjectName, lesson.topicName].filter(Boolean).join(" · ")}</p>}
+          <h1 className="st-display mt-0.5 text-xl font-semibold text-[var(--st-text)] first-letter:uppercase sm:text-2xl">{title}</h1>
+          {lesson?.teacherName && <p className="mt-0.5 text-sm text-[var(--st-subtle)]">with {lesson.teacherName}</p>}
+
+          {isRunning ? (
+            <div className="mt-5 space-y-2" role="status" aria-live="polite">
+              <div className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 text-[var(--st-muted)]">
+                  <Loader2 className="size-4 animate-spin text-[var(--st-brand-fg)]" />
+                  Downloading board, audio and media
+                </span>
+                <span className="st-num font-semibold text-[var(--st-text)]">{progress}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--st-brand-soft)]">
+                <div className="h-full rounded-full bg-[#4F61E8] transition-all duration-300" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="text-xs text-[var(--st-subtle)]">Keep this page open. The replay starts automatically when it's ready.</p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handlePrepareAndWatch}
+              disabled={!sessionId || !lessonId}
+              className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#4F61E8] text-sm font-semibold text-white shadow-[0_12px_28px_-12px_rgba(79,97,232,0.9)] transition-all hover:-translate-y-0.5 hover:bg-[#3246C5] disabled:translate-y-0 disabled:opacity-60 sm:w-auto sm:px-8"
+            >
+              <Download className="size-4" />
+              Download &amp; watch
+            </button>
           )}
 
           {errorMessage && (
-            <div className="mt-6 max-w-sm rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {errorMessage}
+            <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>{errorMessage}</span>
             </div>
           )}
+
+          <ul className="mt-6 grid gap-3 border-t border-[var(--st-line)] pt-5 text-sm sm:grid-cols-2">
+            <li className="flex items-start gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]">
+                <Wifi className="size-4" />
+              </span>
+              <span className="text-[var(--st-muted)]">The first time you watch, the class downloads to this device. A stable connection helps.</span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]">
+                <Zap className="size-4" />
+              </span>
+              <span className="text-[var(--st-muted)]">After that it opens instantly, even when you're offline.</span>
+            </li>
+          </ul>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

@@ -1,4 +1,3 @@
-import PageHeader from "@/component/page-header";
 import QuizBoard, { type BoardQuestionResult } from "./quiz-board";
 import SelectQuestionsModal from "./select-questions-modal";
 import {
@@ -27,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   questionService,
@@ -39,6 +38,7 @@ import { schoolService } from "@/services/school";
 import { lessonService, LessonMediaType } from "@/services/lesson";
 import { useAuthContext } from "@/contexts/auth-context";
 import { authService } from "@/services/auth";
+import { TeacherPageHeader, tcBtn } from "./ui/primitives";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type QuestionType = "Multiple Choice" | "Single Choice" | "True/False" | "Short Answer" | "Essay";
@@ -572,7 +572,6 @@ const CreateQuizQuestion = () => {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
-  const outlet = useOutletContext<{ openMobileNav?: () => void } | undefined>();
 
   // ── Multi-draft state ───────────────────────────────────────────────────
   const [drafts, setDrafts] = useState<QuestionDraft[]>([createDraft()]);
@@ -1147,23 +1146,20 @@ const CreateQuizQuestion = () => {
   return (
     <>
       <div className="font-poppins">
-        <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-          <PageHeader
+        <div>
+          <TeacherPageHeader
             title="Create questions"
             description={contextLabel === "Create Quiz Question" ? "Write questions and save them to the question bank." : contextLabel}
             icon={Plus}
-            onMenu={outlet?.openMobileNav}
-            onBack={() => navigate(-1)}
+            back={{ label: "Back", onClick: () => navigate(-1) }}
             actions={
-              <Button asChild variant="outline" size="sm" className="hidden border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:inline-flex">
-                <Link to={bankPath}>
-                  <Library /> Question bank
-                </Link>
-              </Button>
+              <Link to={bankPath} className={tcBtn.secondary}>
+                <Library /> Question bank
+              </Link>
             }
           />
 
-          <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+          <div className="mx-auto max-w-4xl space-y-5">
             {/* ── Where the questions go ── */}
             <Card className="gap-4 p-4 sm:p-5">
               <div>

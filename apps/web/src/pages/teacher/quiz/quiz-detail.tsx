@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
-  ArrowLeft,
   FileQuestion,
   Clock,
   Target,
@@ -12,6 +11,7 @@ import {
 import { Button } from "@bluethub/ui-kit";
 import { quizService, type StudentQuizDisplayDto, type SubjectQuizItemDto } from "@/services/quiz";
 import { useAuthContext } from "@/contexts/auth-context";
+import { TcBadge, TeacherPageHeader } from "../component/ui/primitives";
 
 const ADMIN_ROLES = ["SuperAdministrator", "Administrator"];
 
@@ -55,7 +55,7 @@ const QuizDetail = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-20 text-slate-500">
+      <div className="flex items-center justify-center gap-2 py-20 text-[var(--tc-subtle)]">
         <Loader2 className="h-5 w-5 animate-spin" />
         <span className="text-sm">Loading quiz details…</span>
       </div>
@@ -71,7 +71,7 @@ const QuizDetail = () => {
             {error}
           </div>
         )}
-        <p className="text-slate-500">Quiz not found.</p>
+        <p className="text-[var(--tc-subtle)]">Quiz not found.</p>
         <Button variant="outline" onClick={() => navigate(quizListPath)} className="mt-4">
           Back to Quizzes
         </Button>
@@ -90,15 +90,21 @@ const QuizDetail = () => {
       : null;
 
   return (
-    <div className="md:p-4 font-poppins">
+    <div>
       <div className="max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate(quizListPath)}
-          className="flex mt-5 md:mt-0 items-center gap-1.5 text-sm text-chestnut font-semibold mb-4 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Quizzes
-        </button>
+        <TeacherPageHeader
+          back={{ to: quizListPath, label: "My quizzes" }}
+          eyebrow="Quiz"
+          title={`Quiz ${quizCode}`}
+          description={`${totalQuestions} question${totalQuestions !== 1 ? "s" : ""}${totalMarks > 0 ? ` · ${totalMarks} mark${totalMarks !== 1 ? "s" : ""}` : ""}`}
+          icon={FileQuestion}
+          actions={
+            <TcBadge tone="brand" className="px-3 py-1.5 text-xs">
+              <Clock />
+              {timeLimit ? `${timeLimit} min` : "No time limit"}
+            </TcBadge>
+          }
+        />
 
         {error && (
           <div className="mb-4 flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-4 py-2.5 text-sm">
@@ -107,20 +113,7 @@ const QuizDetail = () => {
           </div>
         )}
 
-        <div className="rounded-[20px] border border-[#E8E8E3] bg-white p-6">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h1 className="text-sm font-bold text-[#0F0F0E]">Quiz {quizCode}</h1>
-              <p className="text-sm text-[#A0A09C] mt-0.5">
-                {totalQuestions} question{totalQuestions !== 1 ? "s" : ""}
-                {totalMarks > 0 && ` · ${totalMarks} mark${totalMarks !== 1 ? "s" : ""}`}
-              </p>
-            </div>
-            <div className="rounded-full bg-chestnut/10 px-4 py-2 text-xs font-semibold text-chestnut">
-              {timeLimit ? `${timeLimit} min` : "No time limit"}
-            </div>
-          </div>
-
+        <div className="tc-card p-5 sm:p-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
             {[
               { label: "Questions", value: totalQuestions, icon: FileQuestion },
@@ -128,10 +121,10 @@ const QuizDetail = () => {
               { label: "Pass Mark", value: `${passMark}%`, icon: BookOpen },
               { label: "Attempts", value: completedAttempts, icon: Clock },
             ].map((stat) => (
-              <div key={stat.label} className="border border-[#E8E8E3] rounded-[12px] p-4">
+              <div key={stat.label} className="rounded-2xl bg-[var(--tc-sunken)] p-4">
                 <stat.icon className="h-5 w-5 mb-2 text-chestnut" />
-                <p className="text-base font-bold text-[#0F0F0E]">{stat.value}</p>
-                <p className="text-xs text-[#A0A09C]">{stat.label}</p>
+                <p className="text-base font-bold text-[var(--tc-ink)]">{stat.value}</p>
+                <p className="text-xs text-[var(--tc-subtle)]">{stat.label}</p>
               </div>
             ))}
           </div>
@@ -146,34 +139,34 @@ const QuizDetail = () => {
 
           {quiz?.questions && quiz.questions.length > 0 && (
             <>
-              <h2 className="text-sm font-semibold text-[#0F0F0E] mb-3">
+              <h2 className="text-sm font-semibold text-[var(--tc-ink)] mb-3">
                 Questions ({quiz.questions.length})
               </h2>
               <div className="space-y-3">
                 {quiz.questions.map((q, i) => (
-                  <div key={q.questionId} className="rounded-[12px] border border-[#E8E8E3] bg-[#FAFAFA] p-4">
+                  <div key={q.questionId} className="rounded-[12px] border border-[var(--tc-line)] bg-[var(--tc-sunken)] p-4">
                     <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-[#0F0F0E]">
+                        <p className="text-sm font-semibold text-[var(--tc-ink)]">
                           <span className="text-chestnut mr-1.5">Q{i + 1}.</span>
                           {q.title}
                         </p>
                         {q.textContent && (
-                          <p className="text-xs text-[#5A5A5A] mt-1">{q.textContent}</p>
+                          <p className="text-xs text-[var(--tc-muted)] mt-1">{q.textContent}</p>
                         )}
                         {q.imageUrl && (
                           <img
                             src={q.imageUrl}
                             alt=""
-                            className="mt-2 max-h-40 rounded-lg border border-[#E8E8E3] object-contain"
+                            className="mt-2 max-h-40 rounded-lg border border-[var(--tc-line)] object-contain"
                           />
                         )}
                       </div>
                       <div className="flex shrink-0 gap-1.5">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF1FB] text-chestnut uppercase">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--tc-brand-soft)] text-chestnut uppercase">
                           {q.questionTypeName ?? `Type ${q.questionType}`}
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 uppercase">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--tc-brand-softer)] text-[var(--tc-subtle)] uppercase">
                           {q.difficultyName ?? `Level ${q.difficultyLevel}`}
                         </span>
                       </div>
@@ -184,7 +177,7 @@ const QuizDetail = () => {
                         {q.options.map((opt) => (
                           <div
                             key={opt.optionId}
-                            className="flex items-center gap-2 rounded-lg border border-[#E8E8E3] bg-white px-3 py-2 text-xs text-[#5A5A5A]"
+                            className="flex items-center gap-2 rounded-lg border border-[var(--tc-line)] bg-white px-3 py-2 text-xs text-[var(--tc-muted)]"
                           >
                             <span className="font-bold text-chestnut">{opt.optionLabel}</span>
                             <span>{opt.optionText}</span>
@@ -199,7 +192,7 @@ const QuizDetail = () => {
           )}
 
           {(!quiz?.questions || quiz.questions.length === 0) && fallback && (
-            <p className="text-sm text-[#A0A09C] text-center py-8">
+            <p className="text-sm text-[var(--tc-subtle)] text-center py-8">
               Full question details unavailable. Select this quiz from the subject view for more info.
             </p>
           )}

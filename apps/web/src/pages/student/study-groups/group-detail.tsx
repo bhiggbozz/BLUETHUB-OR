@@ -4,7 +4,6 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import {
   AlertCircle,
-  ArrowLeft,
   FileText,
   Loader2,
   Mic,
@@ -20,22 +19,23 @@ import { useAuthContext } from "@/contexts/auth-context";
 import { launchStudentBoardWithStatusCheck } from "@/utils/launch-student-board";
 import InviteMembersDialog from "./invite-members-dialog";
 import ContentDetailDialog from "./content-detail-dialog";
+import { BackLink, EmptyState, PanelError, SkeletonRows } from "../component/ui/primitives";
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    Approved: "bg-emerald-50 text-emerald-600 border-emerald-200",
-    Published: "bg-emerald-50 text-emerald-600 border-emerald-200",
-    PendingApproval: "bg-amber-50 text-amber-600 border-amber-200",
-    Rejected: "bg-red-50 text-red-500 border-red-200",
+    Approved: "bg-emerald-50 text-emerald-700",
+    Published: "bg-emerald-50 text-emerald-700",
+    PendingApproval: "bg-amber-50 text-amber-700",
+    Rejected: "bg-rose-50 text-rose-600",
   };
   const labels: Record<string, string> = {
     Approved: "Approved",
     Published: "Published",
-    PendingApproval: "Pending Approval",
-    Rejected: "Rejected",
+    PendingApproval: "Awaiting approval",
+    Rejected: "Not approved",
   };
   return (
-    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${styles[status] ?? "bg-gray-50 text-gray-500 border-gray-200"}`}>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${styles[status] ?? "bg-slate-100 text-slate-500"}`}>
       {labels[status] ?? status}
     </span>
   );
@@ -137,250 +137,241 @@ const GroupDetailPage = () => {
     }
   };
 
+  const canAddContent = detail?.status !== "PendingApproval";
+  const goNewContent = () => detail && navigate(`/student/study-groups/${detail.groupId}/content/new`);
+
   return (
-    <div className="pt-[13px] px-2 lg:px-0 font-Poppins pb-6">
-      <button
-        type="button"
-        onClick={() => navigate("/student/study-groups")}
-        className="flex items-center gap-1 text-xs text-[#6B6B85] hover:text-student-chestnut transition-colors mb-3"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" /> My Groups
-      </button>
+    <div className="mx-auto max-w-5xl">
+      <BackLink to="/student/study-groups" label="My study groups" />
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-[#6B6B85]">
-          <Loader2 className="w-5 h-5 animate-spin" />
-          <p className="text-xs">Loading group...</p>
+        <div className="space-y-5">
+          <div className="st-card st-skeleton h-28" />
+          <div className="grid gap-5 lg:grid-cols-3">
+            <div className="st-card p-5 lg:col-span-2">
+              <SkeletonRows rows={4} />
+            </div>
+            <div className="st-card p-5">
+              <SkeletonRows rows={4} />
+            </div>
+          </div>
         </div>
       ) : errorMsg || !detail ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-          <AlertCircle className="w-8 h-8 text-red-300" />
-          <p className="text-sm font-medium text-[#3A3A3A]">{errorMsg || "Couldn't load this group."}</p>
+        <div className="st-card p-5">
+          <PanelError message={errorMsg || "Couldn't load this group."} onRetry={loadDetail} />
         </div>
       ) : (
         <>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="rounded-[10px] h-10 w-10 flex items-center justify-center bg-student-chestnut/10 shrink-0">
-                <Users className="w-5 h-5 text-student-chestnut" />
-              </div>
-              <div className="min-w-0">
-                {isCreator && detail.status === "Approved" ? (
-                  <button
-                    type="button"
-                    onClick={() => setInviteOpen(true)}
-                    title="Click to add classmates"
-                    className="flex items-center gap-1.5 group"
-                  >
-                    <h2 className="text-[#3A3A3A] font-semibold text-sm truncate group-hover:text-student-chestnut transition-colors">
-                      {detail.name}
-                    </h2>
-                    <UserPlus className="w-3.5 h-3.5 text-student-chestnut shrink-0" />
-                  </button>
-                ) : (
-                  <h2 className="text-[#3A3A3A] font-semibold text-sm truncate">{detail.name}</h2>
-                )}
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <StatusBadge status={detail.status} />
-                  <span className="text-[11px] text-[#6B6B85]">
-                    {detail.members.length} member{detail.members.length === 1 ? "" : "s"}
-                  </span>
-                </div>
+          <section className="st-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+            <span className="st-display flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4F61E8] to-[#8a97ff] text-lg font-semibold text-white">
+              {detail.name
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")
+                .toUpperCase() || <Users className="size-6" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="st-display truncate text-xl font-semibold text-[var(--st-text)]">{detail.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--st-subtle)]">
+                <StatusBadge status={detail.status} />
+                <span>
+                  {detail.members.length} member{detail.members.length === 1 ? "" : "s"} · {detail.content.length} post{detail.content.length === 1 ? "" : "s"}
+                </span>
               </div>
             </div>
-          </div>
-
-          {detail.status === "PendingApproval" && (
-            <div className="mt-3 flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-lg px-3 py-2.5 text-xs">
-              <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              <span>Waiting on your class teacher's approval. You'll be able to invite classmates once this group is approved.</span>
-            </div>
-          )}
-          {detail.status === "Rejected" && (
-            <div className="mt-3 flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-lg px-3 py-2.5 text-xs">
-              <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              <span>This group was rejected by your class teacher, so classmates can't be added.</span>
-            </div>
-          )}
-
-          {/* Members */}
-          <section className="mt-5">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold text-[#3A3A3A] uppercase tracking-wide">Members</h3>
-              {isCreator && (
-                detail.status === "Approved" ? (
-                  <button
-                    type="button"
-                    onClick={() => setInviteOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-student-chestnut hover:opacity-70 transition-opacity"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" /> Invite
-                  </button>
-                ) : (
-                  <span
-                    title="You can invite classmates once your class teacher approves this group"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-300 cursor-not-allowed"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" /> Invite
-                  </span>
-                )
-              )}
-            </div>
-            {detail.members.length > 6 && (
-              <div className="relative mb-2">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-                <input
-                  value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
-                  placeholder="Search members..."
-                  className="w-full border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-student-chestnut/20"
-                />
-              </div>
-            )}
-
-            <div className="border border-[#E4E4EC] rounded-xl max-h-72 overflow-y-auto divide-y divide-gray-50">
-              {filteredMembers.length === 0 ? (
-                <p className="text-center text-xs text-[#6B6B85] py-6">
-                  {detail.members.length === 0 ? "No members yet." : "No matches."}
-                </p>
-              ) : (
-                filteredMembers.map((m) => {
-                  const canRemove = isCreator && !m.isCreator;
-                  const isConfirming = confirmRemoveId === m.studentId;
-                  const isRemoving = removingId === m.studentId;
-                  return (
-                    <div key={m.studentId} className="flex items-center gap-2.5 px-3 py-2">
-                      <div className="w-8 h-8 rounded-full bg-student-chestnut/10 flex items-center justify-center text-[10px] font-bold text-student-chestnut shrink-0">
-                        {initials(m.firstName, m.lastName)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-[#3A3A3A] truncate">
-                          {m.firstName} {m.lastName}
-                        </p>
-                        {m.isCreator && (
-                          <span className="text-[9px] font-semibold text-student-chestnut">Creator</span>
-                        )}
-                      </div>
-
-                      {canRemove && (
-                        isConfirming ? (
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={isRemoving}
-                              onClick={() => handleRemoveMember(m.studentId)}
-                              className="text-[10px] font-semibold text-white bg-red-500 hover:bg-red-600 rounded-md px-2 py-1 disabled:opacity-50"
-                            >
-                              {isRemoving ? <Loader2 className="w-3 h-3 animate-spin" /> : "Remove"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isRemoving}
-                              onClick={() => setConfirmRemoveId(null)}
-                              className="text-[10px] font-semibold text-gray-500 hover:bg-gray-100 rounded-md px-2 py-1"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmRemoveId(m.studentId)}
-                            title={`Remove ${m.firstName}`}
-                            className="shrink-0 w-6 h-6 rounded-full bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-600 flex items-center justify-center transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" strokeWidth={2.5} />
-                          </button>
-                        )
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-
-          {/* Content feed */}
-          <section className="mt-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold text-[#3A3A3A] uppercase tracking-wide">Content</h3>
-              {detail.status !== "PendingApproval" && (
+            <div className="flex gap-2">
+              {isCreator && detail.status === "Approved" && (
                 <button
                   type="button"
-                  onClick={() => navigate(`/student/study-groups/${detail.groupId}/content/new`)}
-                  className="inline-flex items-center gap-1.5 bg-student-chestnut text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:opacity-90 transition-opacity"
+                  onClick={() => setInviteOpen(true)}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--st-line)] bg-white px-3.5 text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)]"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Content
+                  <UserPlus className="size-4" />
+                  Invite
+                </button>
+              )}
+              {canAddContent && (
+                <button
+                  type="button"
+                  onClick={goNewContent}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3246C5]"
+                >
+                  <Plus className="size-4" />
+                  Share content
                 </button>
               )}
             </div>
-
-            {detail.content.length === 0 && detail.status !== "PendingApproval" ? (
-              <button
-                type="button"
-                onClick={() => navigate(`/student/study-groups/${detail.groupId}/content/new`)}
-                className="w-full text-xs text-[#6B6B85] py-6 text-center border border-dashed border-[#E4E4EC] rounded-xl hover:border-student-chestnut/40 hover:bg-student-chestnut/5 transition-colors"
-              >
-                No content shared yet. Tap to add the first one for your group.
-              </button>
-            ) : (
-              <div className="space-y-2">
-                {detail.content.map((item) => {
-                  const canRecord =
-                    !item.hasRecording &&
-                    user?.id &&
-                    item.createdBy?.toLowerCase() === user.id.toLowerCase();
-                  return (
-                    <div
-                      key={item.contentId}
-                      onClick={() => setSelectedContentId(item.contentId)}
-                      className="bg-white border border-[#E4E4EC] rounded-xl px-3.5 py-3 flex items-start gap-3 cursor-pointer hover:border-student-chestnut/40 hover:bg-student-chestnut/5 transition-colors"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-student-chestnut/10 flex items-center justify-center shrink-0">
-                        <FileText className="w-4 h-4 text-student-chestnut" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-[#3A3A3A] truncate">{item.aim}</p>
-                        <p className="text-[11px] text-[#6B6B85] mt-0.5">
-                          {item.subjectName} · {item.mediaCount} file{item.mediaCount === 1 ? "" : "s"}
-                          {item.hasRecording && (
-                            <span className="inline-flex items-center gap-0.5 ml-1.5">
-                              <Mic className="w-3 h-3 inline" /> recording
-                            </span>
-                          )}
-                        </p>
-                        {canRecord && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              launchStudentBoardWithStatusCheck(
-                                navigate,
-                                {
-                                  contentId: item.contentId,
-                                  groupId: detail.groupId,
-                                  aim: item.aim,
-                                  subjectName: item.subjectName,
-                                  classroomId: detail.classroomId,
-                                  groupName: detail.name,
-                                },
-                                `/student/study-groups/${detail.groupId}`,
-                                toast
-                              );
-                            }}
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-student-chestnut hover:opacity-70 transition-opacity mt-1"
-                          >
-                            <PenLine className="w-3 h-3" /> Add board recording
-                          </button>
-                        )}
-                      </div>
-                      <StatusBadge status={item.status} />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </section>
+
+          {detail.status === "PendingApproval" && (
+            <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              Waiting for your class teacher to approve this group. You can invite classmates and share content once it's approved.
+            </p>
+          )}
+          {detail.status === "Rejected" && (
+            <p className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              Your class teacher didn't approve this group, so classmates can't be added.
+            </p>
+          )}
+
+          <div className="mt-5 grid items-start gap-5 lg:grid-cols-3">
+            {/* Content feed */}
+            <section className="lg:col-span-2">
+              <h2 className="mb-3 px-1 text-[15px] font-semibold text-[var(--st-text)]">Shared content</h2>
+              {detail.content.length === 0 ? (
+                <div className="st-card">
+                  <EmptyState
+                    icon={FileText}
+                    title="Nothing shared yet"
+                    hint={canAddContent ? "Post notes, files or a board explanation for your group." : "Content can be shared once the group is approved."}
+                    action={
+                      canAddContent ? (
+                        <button type="button" onClick={goNewContent} className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-3.5 text-sm font-semibold text-white hover:bg-[#3246C5]">
+                          <Plus className="size-4" />
+                          Share the first one
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                </div>
+              ) : (
+                <ul className="space-y-2.5">
+                  {detail.content.map((item) => {
+                    const canRecord = !item.hasRecording && user?.id && item.createdBy?.toLowerCase() === user.id.toLowerCase();
+                    return (
+                      <li key={item.contentId} className="st-card overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedContentId(item.contentId)}
+                          className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-[var(--st-brand-softer)]"
+                        >
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]">
+                            {item.hasRecording ? <Mic className="size-[18px]" /> : <FileText className="size-[18px]" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-[var(--st-text)]">{item.aim}</span>
+                            <span className="mt-0.5 block text-xs text-[var(--st-subtle)]">
+                              {item.subjectName} · {item.mediaCount} file{item.mediaCount === 1 ? "" : "s"}
+                              {item.hasRecording && " · board recording"}
+                            </span>
+                          </span>
+                          <StatusBadge status={item.status} />
+                        </button>
+                        {canRecord && (
+                          <div className="border-t border-[var(--st-line)] bg-[var(--st-sunken)] px-4 py-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                launchStudentBoardWithStatusCheck(
+                                  navigate,
+                                  {
+                                    contentId: item.contentId,
+                                    groupId: detail.groupId,
+                                    aim: item.aim,
+                                    subjectName: item.subjectName,
+                                    classroomId: detail.classroomId,
+                                    groupName: detail.name,
+                                  },
+                                  `/student/study-groups/${detail.groupId}`,
+                                  toast
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--st-brand-fg)] hover:underline"
+                            >
+                              <PenLine className="size-3.5" />
+                              Add a board recording
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* Members */}
+            <section className="st-card p-4">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <h2 className="text-[15px] font-semibold text-[var(--st-text)]">Members</h2>
+                {isCreator && detail.status !== "Approved" && (
+                  <span title="You can invite classmates once your class teacher approves this group" className="text-xs text-[var(--st-faint)]">
+                    Invites open after approval
+                  </span>
+                )}
+              </div>
+              {detail.members.length > 6 && (
+                <label className="relative mb-2 block">
+                  <span className="sr-only">Search members</span>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--st-faint)]" />
+                  <input
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    placeholder="Search members"
+                    className="h-9 w-full rounded-lg border border-[var(--st-line)] bg-[var(--st-sunken)] pl-8 pr-3 text-xs outline-none focus:border-[#4F61E8]/50 focus:bg-white"
+                  />
+                </label>
+              )}
+              <ul className="st-scroll max-h-96 space-y-0.5 overflow-y-auto">
+                {filteredMembers.length === 0 ? (
+                  <li className="py-6 text-center text-xs text-[var(--st-subtle)]">{detail.members.length === 0 ? "No members yet." : "No matches."}</li>
+                ) : (
+                  filteredMembers.map((m) => {
+                    const canRemove = isCreator && !m.isCreator;
+                    const isConfirming = confirmRemoveId === m.studentId;
+                    const isRemoving = removingId === m.studentId;
+                    return (
+                      <li key={m.studentId} className="flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-[var(--st-sunken)]">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--st-brand-soft)] text-[10.5px] font-semibold text-[var(--st-brand-ink)]">
+                          {initials(m.firstName, m.lastName)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium capitalize text-[var(--st-text)]">
+                            {m.firstName} {m.lastName}
+                          </span>
+                          {m.isCreator && <span className="text-[10.5px] font-semibold text-[var(--st-brand-fg)]">Creator</span>}
+                        </span>
+                        {canRemove &&
+                          (isConfirming ? (
+                            <span className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isRemoving}
+                                onClick={() => handleRemoveMember(m.studentId)}
+                                className="inline-flex h-7 items-center rounded-md bg-rose-500 px-2 text-[11px] font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                              >
+                                {isRemoving ? <Loader2 className="size-3 animate-spin" /> : "Remove"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isRemoving}
+                                onClick={() => setConfirmRemoveId(null)}
+                                className="inline-flex h-7 items-center rounded-md px-2 text-[11px] font-semibold text-[var(--st-muted)] hover:bg-white"
+                              >
+                                Keep
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemoveId(m.studentId)}
+                              aria-label={`Remove ${m.firstName} from the group`}
+                              className="flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--st-faint)] transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <X className="size-3.5" strokeWidth={2.5} />
+                            </button>
+                          ))}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </section>
+          </div>
 
           <InviteMembersDialog
             open={inviteOpen}
@@ -394,11 +385,7 @@ const GroupDetailPage = () => {
             }}
           />
 
-          <ContentDetailDialog
-            groupId={detail.groupId}
-            contentId={selectedContentId}
-            onClose={() => setSelectedContentId(null)}
-          />
+          <ContentDetailDialog groupId={detail.groupId} contentId={selectedContentId} onClose={() => setSelectedContentId(null)} />
         </>
       )}
     </div>

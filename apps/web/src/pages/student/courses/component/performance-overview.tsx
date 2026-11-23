@@ -3,24 +3,13 @@ import PerformanceCard, { PerformanceCardSkeleton } from "./performance-card";
 import { type MyCourseDetailDto, performanceService } from "@/services/performance";
 import { useParams } from "react-router-dom";
 import { getErrorMessage } from "./course-header";
-import { AlertCircle } from "lucide-react";
-
-function PerformanceError({ message }: { message: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl bg-rose-50 p-4">
-      <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
-      <div>
-        <p className="text-sm font-semibold text-rose-700">Couldn&apos;t load your performance</p>
-        <p className="text-xs text-rose-500 sm:text-sm">{message}</p>
-      </div>
-    </div>
-  );
-}
+import { PanelError } from "../../component/ui/primitives";
 
 function PerformanceOverview() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [courseDetail, setCourseDetail] = useState<MyCourseDetailDto | null>(null);
+  const [nonce, setNonce] = useState(0);
   const { subjectId = "" } = useParams<{ subjectId: string }>();
 
   useEffect(() => {
@@ -59,16 +48,15 @@ function PerformanceOverview() {
     return () => {
       isMounted = false;
     };
-  }, [subjectId]);
+  }, [subjectId, nonce]);
 
   return (
-    <div className="mb-4">
-      <span className="mb-3 block px-1 text-sm font-semibold text-[#3A3A3A] sm:text-base">
-        Your performance
-      </span>
-
+    <section>
+      <h2 className="mb-3 px-1 text-[15px] font-semibold text-[var(--st-text)]">Your performance in this subject</h2>
       {errorMessage ? (
-        <PerformanceError message={errorMessage} />
+        <div className="st-card p-5">
+          <PanelError message={errorMessage} onRetry={() => setNonce((n) => n + 1)} />
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {loading || !courseDetail ? (
@@ -84,7 +72,7 @@ function PerformanceOverview() {
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

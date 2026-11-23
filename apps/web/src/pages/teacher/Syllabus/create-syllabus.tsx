@@ -3,7 +3,7 @@
     DropdownMenu, DropdownMenuContent, DropdownMenuGroup,
     DropdownMenuItem, DropdownMenuTrigger,
 } from "@bluethub/ui-kit"
-import { Check, ChevronDown, ChevronLeft, Layers, Lock, Loader2, Plus, Trash2, X, BookOpen, Tag } from "lucide-react"
+import { Check, ChevronDown, Layers, Lock, Loader2, Plus, Trash2, X, BookOpen, Tag } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react"
 import { schoolService } from "@/services/school"
@@ -11,6 +11,7 @@ import { AxiosError } from "axios"
 import { toast } from "@bluethub/ui-kit"
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context"
 import { cn } from "@/lib/utils"
+import { TcBadge, TeacherPageHeader, tcBtn } from "../component/ui/primitives"
 
 interface SubjectItem { id: string; name: string; }
 interface ClassItem { id: string; name: string; subjects: SubjectItem[]; }
@@ -54,7 +55,7 @@ function FieldDropdown({ label, placeholder, value, items, disabled, loading, ic
 
     return (
         <div className="space-y-2">
-            <Label className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
+            <Label className="text-sm font-medium text-[var(--tc-muted)] flex items-center gap-1.5">
                 {icon}
                 {label}
                 <span className="text-red-500">*</span>
@@ -66,28 +67,28 @@ function FieldDropdown({ label, placeholder, value, items, disabled, loading, ic
                         className={cn(
                             "w-full justify-between h-12 px-4 rounded-xl text-sm border-2 transition-all",
                             selected
-                                ? "border-chestnut/30 bg-chestnut/5 text-gray-900"
-                                : "border-gray-200 text-gray-400 bg-white",
+                                ? "border-chestnut/30 bg-chestnut/5 text-[var(--tc-ink)]"
+                                : "border-[var(--tc-line)] text-[var(--tc-subtle)] bg-white",
                             "hover:border-chestnut/40 hover:bg-chestnut/5",
-                            isDisabled && "opacity-50 cursor-not-allowed pointer-events-none bg-gray-50"
+                            isDisabled && "opacity-50 cursor-not-allowed pointer-events-none bg-[var(--tc-sunken)]"
                         )}
                     >
-                        <span className={cn("truncate text-left", selected ? "font-medium text-gray-900" : "text-gray-400")}>
+                        <span className={cn("truncate text-left", selected ? "font-medium text-[var(--tc-ink)]" : "text-[var(--tc-subtle)]")}>
                             {loading ? "Loading…" : selected?.name ?? placeholder}
                         </span>
                         {loading
-                            ? <Loader2 className="w-4 h-4 animate-spin text-gray-400 shrink-0" />
-                            : <ChevronDown className={cn("w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200", open && "rotate-180")} />}
+                            ? <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)] shrink-0" />
+                            : <ChevronDown className={cn("w-4 h-4 text-[var(--tc-subtle)] shrink-0 transition-transform duration-200", open && "rotate-180")} />}
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
-                    className="w-(--radix-dropdown-menu-trigger-width) max-h-60 overflow-y-auto rounded-xl border border-gray-200 shadow-xl bg-white p-1.5 z-50"
+                    className="w-(--radix-dropdown-menu-trigger-width) max-h-60 overflow-y-auto rounded-xl border border-[var(--tc-line)] shadow-xl bg-white p-1.5 z-50"
                     align="start"
                     sideOffset={4}
                 >
                     <DropdownMenuGroup>
                         {items.length === 0 ? (
-                            <div className="px-3 py-6 text-center text-sm text-gray-400">No options available</div>
+                            <div className="px-3 py-6 text-center text-sm text-[var(--tc-subtle)]">No options available</div>
                         ) : items.map(item => (
                             <DropdownMenuItem
                                 key={item.id}
@@ -96,7 +97,7 @@ function FieldDropdown({ label, placeholder, value, items, disabled, loading, ic
                                     "flex items-center justify-between rounded-lg py-3 px-3 text-sm cursor-pointer",
                                     value === item.id
                                         ? "bg-chestnut text-white font-medium"
-                                        : "text-gray-700 hover:bg-chestnut/5 hover:text-chestnut"
+                                        : "text-[var(--tc-muted)] hover:bg-chestnut/5 hover:text-chestnut"
                                 )}
                             >
                                 <span className="truncate">{item.name}</span>
@@ -133,10 +134,10 @@ const TopicCard = ({
             "border-2 rounded-2xl bg-white overflow-hidden shadow-sm transition-colors",
             topic.isExisting
                 ? "border-chestnut/20 hover:border-chestnut/35"
-                : "border-gray-100 hover:border-chestnut/20"
+                : "border-[var(--tc-line)] hover:border-chestnut/20"
         )}>
             <div className={cn(
-                "flex items-center gap-3 px-4 py-3.5 border-b border-gray-100",
+                "flex items-center gap-3 px-4 py-3.5 border-b border-[var(--tc-line)]",
                 topic.isExisting
                     ? "bg-gradient-to-r from-chestnut/10 to-chestnut/5"
                     : "bg-gradient-to-r from-chestnut/5 to-transparent"
@@ -150,7 +151,7 @@ const TopicCard = ({
                 </span>
                 {topic.isExisting ? (
                     <div className="flex-1 flex items-center gap-2 min-w-0">
-                        <span className="flex-1 text-sm font-semibold text-gray-800 truncate">{topic.name}</span>
+                        <span className="flex-1 text-sm font-semibold text-[var(--tc-ink)] truncate">{topic.name}</span>
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-chestnut bg-chestnut/10 px-2 py-0.5 rounded-full shrink-0">
                             <Lock className="w-2.5 h-2.5" />
                             Existing
@@ -161,7 +162,7 @@ const TopicCard = ({
                         value={topic.name}
                         onChange={e => onNameChange(e.target.value)}
                         placeholder="Topic name e.g. Photosynthesis"
-                        className="flex-1 text-sm font-semibold text-gray-800 bg-transparent outline-none placeholder:text-gray-300 placeholder:font-normal"
+                        className="flex-1 text-sm font-semibold text-[var(--tc-ink)] bg-transparent outline-none placeholder:text-gray-300 placeholder:font-normal"
                     />
                 )}
                 {!topic.isExisting && (
@@ -178,7 +179,7 @@ const TopicCard = ({
             <div className="px-4 py-3.5 space-y-3">
                 {topic.existingSubTopics.length > 0 && (
                     <div>
-                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5 inline-flex items-center gap-1.5">
+                        <p className="text-[10px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wide mb-1.5 inline-flex items-center gap-1.5">
                             <Tag className="w-3 h-3" />
                             Saved subtopics
                         </p>
@@ -186,7 +187,7 @@ const TopicCard = ({
                             {topic.existingSubTopics.map((st, i) => (
                                 <span
                                     key={`existing-${i}`}
-                                    className="inline-flex items-center gap-1.5 border border-gray-200 bg-gray-50 text-gray-600 text-xs font-medium px-3 py-1.5 rounded-lg"
+                                    className="inline-flex items-center gap-1.5 border border-[var(--tc-line)] bg-[var(--tc-sunken)] text-[var(--tc-muted)] text-xs font-medium px-3 py-1.5 rounded-lg"
                                 >
                                     <Lock className="w-2.5 h-2.5 opacity-60" />
                                     <span className="text-[10px] uppercase tracking-wide opacity-70">Sub</span>
@@ -223,14 +224,14 @@ const TopicCard = ({
                 )}
 
                 <div className="flex items-center gap-2">
-                    <div className="flex-1 flex items-center gap-2 border-2 border-gray-100 rounded-xl px-3 py-2.5 focus-within:border-chestnut/30 focus-within:bg-chestnut/5 transition-all">
+                    <div className="flex-1 flex items-center gap-2 border-2 border-[var(--tc-line)] rounded-xl px-3 py-2.5 focus-within:border-chestnut/30 focus-within:bg-chestnut/5 transition-all">
                         <Tag className="w-3.5 h-3.5 text-gray-300 shrink-0" />
                         <input
                             value={subInput}
                             onChange={e => setSubInput(e.target.value)}
                             onKeyDown={e => e.key === "Enter" && handleAdd()}
                             placeholder={topic.isExisting ? "Add new subtopic to this topic" : "Add subtopic, press Enter"}
-                            className="flex-1 text-xs bg-transparent outline-none text-gray-700 placeholder:text-gray-300"
+                            className="flex-1 text-xs bg-transparent outline-none text-[var(--tc-muted)] placeholder:text-gray-300"
                         />
                     </div>
                     <button
@@ -447,46 +448,27 @@ const CreateSyllabus = () => {
     );
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50/20 font-poppins">
-            <header className="sticky top-0 z-30 bg-chestnut shadow-sm">
-                <div className="max-w-3xl mx-auto px-4 sm:px-6">
-                    <div className="flex items-center justify-between h-14">
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => navigate(-1)}
-                                className="p-1.5 -ml-1.5 rounded-xl hover:bg-white/10 transition-colors text-white"
-                            >
-                                <ChevronLeft className="w-5 h-5" />
-                            </button>
-                            <div>
-                                <p className="text-white font-semibold text-sm leading-tight">Create / Update Topics</p>
-                                <p className="text-white/60 text-[10px]">Add or extend topics & subtopics</p>
-                            </div>
-                        </div>
-                        {(selectedClass || selectedSubject) && (
-                            <div className="flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full">
-                                {selectedClass && (
-                                    <span className="text-white text-[10px] font-semibold truncate max-w-[80px]">
-                                        {selectedClass.name}
-                                    </span>
-                                )}
-                                {selectedClass && selectedSubject && (
-                                    <span className="text-white/50 text-[10px]">·</span>
-                                )}
-                                {selectedSubject && (
-                                    <span className="text-white text-[10px] font-semibold truncate max-w-[80px]">
-                                        {selectedSubject.name}
-                                    </span>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </header>
+        <div>
+            <div className="mx-auto max-w-3xl">
+                <TeacherPageHeader
+                    back={{ to: "/teacher/syllabus", label: "My syllabus" }}
+                    eyebrow="Lessons"
+                    title="Create or update topics"
+                    description="Pick a class and subject, then add topics and the subtopics under each one."
+                    icon={Layers}
+                    actions={
+                        selectedClass || selectedSubject ? (
+                            <TcBadge tone="brand" className="px-3 py-1.5 text-xs">
+                                {[selectedClass?.name, selectedSubject?.name].filter(Boolean).join(" · ")}
+                            </TcBadge>
+                        ) : undefined
+                    }
+                />
+            </div>
 
-            <main className="md:max-w-3xl md:mx-auto sm:px-6 py-6 pb-32 sm:pb-8 space-y-5">
-                <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                    <div className="px-5 py-4 bg-gradient-to-r from-chestnut/8 to-transparent border-b border-gray-100">
+            <main className="mx-auto max-w-3xl space-y-5 pb-32 sm:pb-8">
+                <section className="tc-card overflow-hidden">
+                    <div className="px-5 py-4 bg-gradient-to-r from-chestnut/8 to-transparent border-b border-[var(--tc-line)]">
                         <div className="flex items-center gap-3">
                             <div className={cn(
                                 "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
@@ -497,8 +479,8 @@ const CreateSyllabus = () => {
                                     : <BookOpen className="w-4 h-4" />}
                             </div>
                             <div>
-                                <h2 className="text-sm font-semibold text-gray-900">Class & Subject</h2>
-                                <p className="text-xs text-gray-400">Choose where these topics belong</p>
+                                <h2 className="text-sm font-semibold text-[var(--tc-ink)]">Class & Subject</h2>
+                                <p className="text-xs text-[var(--tc-subtle)]">Choose where these topics belong</p>
                             </div>
                         </div>
                     </div>
@@ -524,8 +506,8 @@ const CreateSyllabus = () => {
                     </div>
                 </section>
 
-                <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                    <div className="px-5 py-4 bg-gradient-to-r from-indigo-50 to-transparent border-b border-gray-100">
+                <section className="tc-card overflow-hidden">
+                    <div className="px-5 py-4 bg-gradient-to-r from-indigo-50 to-transparent border-b border-[var(--tc-line)]">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className={cn(
@@ -537,10 +519,10 @@ const CreateSyllabus = () => {
                                         : canSubmit ? <Check className="w-4 h-4" /> : <Layers className="w-4 h-4" />}
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-semibold text-gray-900">
+                                    <h2 className="text-sm font-semibold text-[var(--tc-ink)]">
                                         Topics
                                         {topics.length > 0 && !loadingCurriculum && (
-                                            <span className="ml-2 text-xs font-normal text-gray-400">
+                                            <span className="ml-2 text-xs font-normal text-[var(--tc-subtle)]">
                                                 {existingTopicsCount > 0 && `${existingTopicsCount} existing`}
                                                 {existingTopicsCount > 0 && newTopicsCount > 0 && " · "}
                                                 {newTopicsCount > 0 && `${newTopicsCount} new`}
@@ -550,14 +532,14 @@ const CreateSyllabus = () => {
                                             </span>
                                         )}
                                     </h2>
-                                    <p className="text-[11px]  text-gray-400">
+                                    <p className="text-[11px]  text-[var(--tc-subtle)]">
                                         {loadingCurriculum
                                             ? "Loading existing topics…"
                                             : existingTopicsCount > 0
                                                 ? "Add new subtopics to existing topics, or create new topics"
                                                 : "Add topics with their subtopics"}
                                     </p>
-                                    <div className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                                    <div className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wide">
                                         <span className="inline-flex items-center gap-1 bg-slate-800 text-white px-2 py-0.5 rounded-full">
                                             <BookOpen className="w-2.5 h-2.5" />
                                             Topic
@@ -582,20 +564,20 @@ const CreateSyllabus = () => {
 
                     <div className="p-5 space-y-3">
                         {loadingCurriculum ? (
-                            <div className="flex items-center justify-center gap-3 py-12 text-gray-400">
+                            <div className="flex items-center justify-center gap-3 py-12 text-[var(--tc-subtle)]">
                                 <Loader2 className="w-5 h-5 animate-spin" />
                                 <span className="text-sm">Loading existing topics…</span>
                             </div>
                         ) : topics.length === 0 ? (
                             <div
                                 onClick={addTopic}
-                                className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-gray-200 rounded-2xl py-12 cursor-pointer hover:border-chestnut/30 hover:bg-chestnut/5 transition-all"
+                                className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--tc-line)] rounded-2xl py-12 cursor-pointer hover:border-chestnut/30 hover:bg-chestnut/5 transition-all"
                             >
-                                <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center">
+                                <div className="w-12 h-12 rounded-2xl bg-[var(--tc-brand-softer)] flex items-center justify-center">
                                     <Layers className="w-6 h-6 text-gray-300" />
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-sm font-medium text-gray-400">No topics yet</p>
+                                    <p className="text-sm font-medium text-[var(--tc-subtle)]">No topics yet</p>
                                     <p className="text-xs text-gray-300 mt-0.5">Click here or "New Topic" to add your first topic</p>
                                 </div>
                             </div>
@@ -603,11 +585,11 @@ const CreateSyllabus = () => {
                             <>
                                 {existingTopicsCount > 0 && (
                                     <div className="flex items-center gap-2 px-1 mb-1">
-                                        <div className="flex-1 h-px bg-gray-100" />
-                                        <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+                                        <div className="flex-1 h-px bg-[var(--tc-brand-softer)]" />
+                                        <span className="text-[10px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wide">
                                             Existing — add subtopics below
                                         </span>
-                                        <div className="flex-1 h-px bg-gray-100" />
+                                        <div className="flex-1 h-px bg-[var(--tc-brand-softer)]" />
                                     </div>
                                 )}
                                 {topics.filter(t => t.isExisting).map((topic, _) => {
@@ -627,11 +609,11 @@ const CreateSyllabus = () => {
 
                                 {newTopicsCount > 0 && (
                                     <div className="flex items-center gap-2 px-1 mt-4 mb-1">
-                                        <div className="flex-1 h-px bg-gray-100" />
+                                        <div className="flex-1 h-px bg-[var(--tc-brand-softer)]" />
                                         <span className="text-[10px] font-semibold text-chestnut/60 uppercase tracking-wide">
                                             New topics
                                         </span>
-                                        <div className="flex-1 h-px bg-gray-100" />
+                                        <div className="flex-1 h-px bg-[var(--tc-brand-softer)]" />
                                     </div>
                                 )}
                                 {topics.filter(t => !t.isExisting).map((topic) => {
@@ -656,14 +638,14 @@ const CreateSyllabus = () => {
                 <div className="hidden sm:flex items-center justify-between pt-1">
                     <button
                         onClick={() => navigate(-1)}
-                        className="px-5 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-100 transition-colors"
+                        className="px-5 py-2.5 rounded-xl text-sm font-medium text-[var(--tc-subtle)] hover:bg-[var(--tc-brand-softer)] transition-colors"
                     >
                         Cancel
                     </button>
                     <button
                         onClick={handleSubmit}
                         disabled={submitting || !canSubmit}
-                        className="flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-semibold text-white bg-chestnut hover:bg-chestnut/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className={cn(tcBtn.primary, "h-11 px-8")}
                     >
                         {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                         {submitting ? "Saving…" : "Save Topics"}
@@ -671,10 +653,10 @@ const CreateSyllabus = () => {
                 </div>
             </main>
 
-            <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-white border-t border-gray-100 px-4 py-3 flex gap-3 safe-area-pb shadow-lg">
+            <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-white border-t border-[var(--tc-line)] px-4 py-3 flex gap-3 safe-area-pb shadow-lg">
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex-1 py-3 rounded-xl text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                    className="flex-1 py-3 rounded-xl text-sm font-medium text-[var(--tc-muted)] bg-[var(--tc-brand-softer)] hover:bg-[var(--tc-brand-soft)] transition-colors"
                 >
                     Cancel
                 </button>

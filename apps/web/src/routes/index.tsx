@@ -62,13 +62,12 @@ import StudyGroupsIndex from '@/pages/student/study-groups';
 import StudyGroupDetailPage from '@/pages/student/study-groups/group-detail';
 import SubmitGroupContentPage from '@/pages/student/study-groups/submit-content';
 import StudentGroupRecordingViewer from '@/pages/admin/approvals/group-recording-viewer';
-import StudentSettings from '@/shared/setting';
+import StudentSettings from '@/pages/student/settings';
 import ProfileLayout from '@/pages/student/profile/layout';
 import Profile from '@/pages/student/profile/profile';
 import ClassIndex from '@/pages/student/class';
 import ClassLayout from '@/pages/student/class/layout';
 import ClassRoomlayout from '@/pages/student/class-room/layout';
-import StudentClassRoom from '@/pages/student/class-room/class-room';
 import CreateclassRoom from '@/pages/student/class-room/create-class-room';
 import ClassQuiz from '@/pages/student/class-room/quiz';
 import ClassAssessment from '@/pages/student/class-room/assessment';
@@ -99,7 +98,6 @@ import AdminProtectedRoute from '@/component/protected-routes/admin-routes';
 import { PublicRoute } from '@/component/protected-routes/public-route';
 import StudentProtectedRoute from '@/component/protected-routes/student-routes';
 import UploadScan from '@/pages/teacher/component/upload-scan';
-import ReviewQuestion from '@/pages/teacher/component/review-question';
 import MyUploads from '@/pages/teacher/component/my-uploads';
 import AdminPermissions from '@/pages/admin/admin-permissions';
 import AdminSettings from '@/pages/admin/settings';
@@ -258,6 +256,21 @@ const router = createBrowserRouter([
                 <StudentProtectedRoute><StudentLiveClassRoom /></StudentProtectedRoute>
             </Provider>
         </ErrorBoundary>
+    },
+
+    {
+        // Read-only school calendar for every signed-in role. Student, parent
+        // and teacher navs link here; `/admin/calendar` (with setup) stays
+        // under the admin shell.
+        path: "calendar",
+        element: <ErrorBoundary fallbackMessage="Calendar page error">
+            <Provider store={store}>
+                <CalendarProtectedRoute>
+                    <CalendarLayout />
+                </CalendarProtectedRoute>
+            </Provider>
+        </ErrorBoundary>,
+        children: [{ index: true, element: <CalendarPage /> }],
     },
 
     // ── Dev routes (no auth) ─────────────────────────────────────────────────
@@ -581,7 +594,8 @@ const router = createBrowserRouter([
             { path: "assessment/questionlist/subtopic", element: <SubtopicQuestionList /> },
             { path: "assessment/generate-quiz", element: <GenerateQuiz /> },
             { path: "assessment/upload-scan", element: <UploadScan /> },
-            { path: "assessment/review", element: <ReviewQuestion /> },
+            // The old review screen was sample data only; real review/confirm lives in My Uploads.
+            { path: "assessment/review", element: <Navigate to="/teacher/assessments/My-Uploads" replace /> },
             { path: "assessments/My-Uploads", element: <MyUploads /> },
             {
                 path: 'recorded-class',
@@ -662,7 +676,8 @@ const router = createBrowserRouter([
                 path: "class-room",
                 element: <ClassRoomlayout />,
                 children: [
-                    { index: true, element: <StudentClassRoom /> },
+                    // The old subject-card list is superseded by My Classroom (/student/module).
+                    { index: true, element: <Navigate to="/student/module" replace /> },
                     { path: "create", element: <CreateclassRoom /> },
                     { path: "quiz", element: <ClassQuiz /> },
                     { path: "assessment", element: <ClassAssessment /> },

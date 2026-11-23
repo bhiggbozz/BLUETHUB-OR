@@ -73,7 +73,7 @@ export function CalendarTermDashboardCard() {
   return (
     <button
       type="button"
-      onClick={() => navigate("/admin/calendar")}
+      onClick={() => navigate("/calendar")}
       className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition-colors hover:border-forestBlue-light/40"
     >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forestBlue-light/10">

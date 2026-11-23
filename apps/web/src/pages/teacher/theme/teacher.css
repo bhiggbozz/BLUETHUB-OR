@@ -1,0 +1,266 @@
+/*
+ * Teacher workspace design tokens + surfaces ("Chestnut Prism").
+ *
+ * Brand stays the Bluethub teacher indigo (#292382 — `chestnut`). The rail is
+ * a deep indigo slab so the workspace reads as a tool, not a brochure; amber
+ * (#F5A524, already the avatar colour) is the one sparing accent for "needs
+ * you" signals. Light and dark: dark mode follows the shared AppThemeProvider
+ * (`data-theme="dark"` on <html>); generic Tailwind greys and plain white
+ * surfaces are remapped for both portals in index.css.
+ *
+ * Tokens live on <html> (attribute set by the teacher shell) so portalled
+ * dialogs, sheets and menus inherit them. Rules are unlayered on purpose: the
+ * global stylesheet forces Poppins on bare elements with unlayered selectors,
+ * so the scoped display-font rules must out-rank them.
+ */
+:root[data-teacher-ui] {
+  /* ── Ink & neutrals ─────────────────────────────── */
+  --tc-ink: #16133f;
+  --tc-muted: #5b5880;
+  --tc-subtle: #8683a6;
+  --tc-canvas: #f4f4fa;
+  --tc-surface: #ffffff;
+  --tc-sunken: #f8f8fd;
+  --tc-line: #e7e6f3;
+  --tc-line-strong: #d6d4ea;
+
+  /* ── Brand ──────────────────────────────────────── */
+  --tc-brand: #292382;
+  --tc-brand-hover: #352ea3;
+  --tc-brand-deep: #19145a;
+  --tc-brand-soft: #eeedfa;
+  --tc-brand-softer: #f6f5fd;
+  --tc-glow: #7a71f0;
+  --tc-accent: #f5a524;
+  --tc-accent-ink: #8a5300;
+  --tc-accent-soft: #fff4de;
+
+  /* ── Radii & elevation ──────────────────────────── */
+  --tc-radius: 18px;
+  --tc-radius-sm: 12px;
+  --tc-shadow-sm: 0 1px 2px rgba(22, 19, 63, 0.05);
+  --tc-shadow: 0 1px 2px rgba(22, 19, 63, 0.04), 0 14px 34px -20px rgba(41, 35, 130, 0.3);
+  --tc-shadow-lg: 0 2px 6px rgba(22, 19, 63, 0.06), 0 30px 60px -28px rgba(41, 35, 130, 0.45);
+
+  /* shadcn tokens for @bluethub/ui-kit primitives (menus, dialogs, palette) */
+  --primary: #292382;
+  --primary-foreground: #ffffff;
+  --ring: rgba(41, 35, 130, 0.4);
+  --accent: #eeedfa;
+  --accent-foreground: #16133f;
+
+  /* Chrome that used to hard-code light values */
+  --tc-topbar-bg: rgba(244, 244, 250, 0.78);
+  --tc-skeleton: #ecebf6;
+  --tc-shimmer: rgba(255, 255, 255, 0.7);
+  --tc-scroll-thumb: #cfcde4;
+  --tc-dot: rgba(41, 35, 130, 0.09);
+  --tc-glow-1: rgba(122, 113, 240, 0.16);
+  --tc-glow-2: rgba(245, 165, 36, 0.07);
+}
+
+/*
+ * Dark: a deep violet night so the chestnut identity still reads. Brand is
+ * lifted to #7a72f0 (white text on it stays legible; as text on the dark
+ * surface it passes AA). The rail keeps its own dark gradient in both themes.
+ */
+:root[data-teacher-ui][data-theme="dark"] {
+  color-scheme: dark;
+
+  --tc-ink: #ecebfb;
+  --tc-muted: #b6b3d6;
+  --tc-subtle: #8f8bb4;
+  --tc-canvas: #0c0a22;
+  --tc-surface: #15123a;
+  --tc-sunken: #100d2e;
+  --tc-line: #29245a;
+  --tc-line-strong: #3a3470;
+
+  --tc-brand: #7a72f0;
+  --tc-brand-hover: #8c85f5;
+  --tc-brand-deep: #1b1656;
+  --tc-brand-soft: rgba(122, 113, 240, 0.18);
+  --tc-brand-softer: rgba(122, 113, 240, 0.09);
+  --tc-glow: #a39dff;
+  --tc-accent-ink: #ffd28a;
+  --tc-accent-soft: rgba(245, 165, 36, 0.15);
+
+  --tc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --tc-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 34px -20px rgba(0, 0, 0, 0.75);
+  --tc-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.45), 0 30px 60px -28px rgba(0, 0, 0, 0.85);
+
+  --tc-topbar-bg: rgba(12, 10, 34, 0.8);
+  --tc-skeleton: #1f1b4a;
+  --tc-shimmer: rgba(150, 140, 255, 0.12);
+  --tc-scroll-thumb: #332e66;
+  --tc-dot: rgba(170, 160, 255, 0.07);
+  --tc-glow-1: rgba(122, 113, 240, 0.22);
+  --tc-glow-2: rgba(245, 165, 36, 0.06);
+
+  /* shadcn tokens (menus, dialogs, selects, palette) */
+  --primary: #7a72f0;
+  --primary-foreground: #ffffff;
+  --ring: rgba(163, 157, 255, 0.5);
+  --background: #0c0a22;
+  --foreground: #ecebfb;
+  --card: #15123a;
+  --card-foreground: #ecebfb;
+  --popover: #18153f;
+  --popover-foreground: #ecebfb;
+  --accent: rgba(122, 113, 240, 0.18);
+  --accent-foreground: #ecebfb;
+  --muted: #1f1b4a;
+  --muted-foreground: #b6b3d6;
+  --secondary: #1f1b4a;
+  --secondary-foreground: #ecebfb;
+  --border: #29245a;
+  --input: #3a3470;
+}
+
+.teacher-ui {
+  color: var(--tc-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Display face for headlines and numbers — technical, still friendly. */
+.teacher-ui .tc-display,
+.teacher-ui .tc-display *,
+.tc-num {
+  font-family: "Space Grotesk", "Poppins", sans-serif;
+  letter-spacing: -0.02em;
+}
+.tc-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Canvas ─────────────────────────────────────────────────────────────── */
+.tc-canvas {
+  background:
+    radial-gradient(1100px 520px at 12% -12%, var(--tc-glow-1), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, var(--tc-glow-2), transparent 55%),
+    var(--tc-canvas);
+}
+
+/* Dot grid that fades out below the fold — texture, not decoration. */
+.tc-grid-fade {
+  background-image: radial-gradient(var(--tc-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+/* ── Rail ───────────────────────────────────────────────────────────────── */
+.tc-rail {
+  background:
+    radial-gradient(420px 260px at 0% 0%, rgba(122, 113, 240, 0.35), transparent 70%),
+    radial-gradient(300px 220px at 100% 100%, rgba(245, 165, 36, 0.1), transparent 70%),
+    linear-gradient(180deg, #221c78 0%, #1a155f 55%, #150f4e 100%);
+  color: #fff;
+}
+
+.tc-rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.tc-rail-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.tc-rail-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ── Top bar ────────────────────────────────────────────────────────────── */
+.tc-topbar {
+  background: var(--tc-topbar-bg);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+}
+
+/* ── Surfaces ───────────────────────────────────────────────────────────── */
+.tc-card {
+  background: var(--tc-surface);
+  border: 1px solid var(--tc-line);
+  border-radius: var(--tc-radius);
+  box-shadow: var(--tc-shadow);
+}
+
+.tc-hero {
+  background:
+    radial-gradient(520px 260px at 92% -20%, rgba(245, 165, 36, 0.28), transparent 65%),
+    radial-gradient(640px 320px at -10% 120%, rgba(122, 113, 240, 0.55), transparent 65%),
+    linear-gradient(125deg, #292382 0%, #221c78 48%, #19145a 100%);
+  box-shadow: var(--tc-shadow-lg);
+}
+
+/* Fine engineering-grid lines on the hero, faded to the right. */
+.tc-hero-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
+  -webkit-mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
+}
+
+.tc-eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tc-subtle);
+}
+
+.tc-kbd {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--tc-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--tc-muted);
+  background: var(--tc-surface);
+}
+
+/* ── Content scroll ─────────────────────────────────────────────────────── */
+.tc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--tc-scroll-thumb) transparent;
+}
+.tc-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.tc-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--tc-scroll-thumb);
+}
+
+/* ── Skeleton shimmer ───────────────────────────────────────────────────── */
+.tc-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--tc-skeleton);
+  border-radius: 8px;
+}
+.tc-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--tc-shimmer), transparent);
+  animation: tc-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes tc-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-skeleton::after {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   Video,
@@ -7,8 +7,6 @@ import {
   Users,
   Loader2,
   RefreshCw,
-  AlertCircle,
-  Menu,
   Radio,
   Clock,
   X,
@@ -23,6 +21,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogCancel,
+  AlertDialogAction,
   Button,
   Input,
   Label,
@@ -31,14 +30,15 @@ import { liveClassService, type LiveClassDto } from "@/services/live-class";
 import { schoolFeaturesService, LIVE_CLASS_FEATURE_KEY } from "@/services/school-features";
 import { getErrorMessage } from "@/utils/errors";
 import { formatWAT, serverOffsetMs, secondsUntil, formatCountdown } from "@/utils/live-class-time";
+import { cn } from "@/lib/utils";
+import { TcEmpty, TcError, TcSkeletonRows, TeacherPageHeader, tcBtn } from "../component/ui/primitives";
 
 const MIN_DURATION = 5;
 const MAX_DURATION = 40;
 
 const TeacherLiveClassIndex = () => {
   const navigate = useNavigate();
-  const outletContext = useOutletContext<{ openMobileNav?: () => void } | null>();
-  const openMobileNav = outletContext?.openMobileNav ?? (() => {});
+  const [cancelTarget, setCancelTarget] = useState<LiveClassDto | null>(null);
 
   const [featureEnabled, setFeatureEnabled] = useState<boolean | null>(null);
   const [myClasses, setMyClasses] = useState<LiveClassDto[]>([]);
@@ -135,75 +135,54 @@ const TeacherLiveClassIndex = () => {
 
   if (!loading && featureEnabled === false) {
     return (
-      <div className="min-h-screen bg-gray-50/50 p-3 font-poppins">
-        <Menu className="w-5 h-5 text-black lg:hidden" onClick={openMobileNav} />
-        <div className="mt-16 flex flex-col items-center justify-center text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-            <Video size={28} className="text-gray-400" />
-          </div>
-          <p className="mb-1 text-lg font-semibold text-gray-700">Live classes aren't switched on yet</p>
-          <p className="max-w-sm text-sm text-gray-400">
-            Ask your school admin to turn on Live Classes in school settings.
-          </p>
+      <div>
+        <TeacherPageHeader eyebrow="Live class" title="Live classes" icon={Radio} />
+        <div className="tc-card">
+          <TcEmpty icon={Video} title="Live classes aren't switched on yet" hint="Ask your school admin to turn on Live Classes in school settings." />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50/50 p-3 font-poppins">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <Menu className="w-5 h-5 text-black lg:hidden inline" onClick={openMobileNav} />
-          <h1 className="ml-3 inline text-sm sm:text-xl font-bold text-gray-900">Live Classes</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Start a scheduled class, rejoin one that's live, or manage what's coming up.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate("/teacher/live-class/new")}
-            className="flex items-center gap-2 rounded-xl bg-chestnut px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-chestnut/90"
-          >
-            <CalendarClock size={14} />
-            Schedule a live class
-          </button>
-          <button
-            onClick={load}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            Refresh
-          </button>
-        </div>
-      </div>
+    <div>
+      <TeacherPageHeader
+        eyebrow="Live class"
+        title="Live classes"
+        description="Start a scheduled class, rejoin one that's live, or manage what's coming up."
+        icon={Radio}
+        actions={
+          <>
+            <button type="button" onClick={load} disabled={loading} className={tcBtn.secondary}>
+              <RefreshCw className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+            <button type="button" onClick={() => navigate("/teacher/live-class/new")} className={tcBtn.primary}>
+              <CalendarClock />
+              Schedule a live class
+            </button>
+          </>
+        }
+      />
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 size={32} className="animate-spin text-chestnut mb-3" />
-          <p className="text-sm text-gray-500">Loading...</p>
+        <div className="tc-card p-5">
+          <TcSkeletonRows rows={3} />
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50">
-            <AlertCircle size={28} className="text-red-400" />
-          </div>
-          <p className="mb-4 text-sm text-gray-600">{error}</p>
-          <button onClick={load} className="rounded-xl bg-chestnut px-4 py-2 text-sm font-medium text-white hover:bg-chestnut/90">
-            Try Again
-          </button>
+        <div className="tc-card p-5">
+          <TcError message={error} onRetry={load} />
         </div>
       ) : (
         <>
           {live.length > 0 && (
             <div className="mb-8">
-              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-[var(--tc-muted)]">
                 <Radio size={14} className="text-red-500" /> Live now
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {live.map((liveClass) => (
-                  <div key={liveClass.id} className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
+                  <div key={liveClass.id} className="tc-card overflow-hidden">
                     <div className="h-1.5 bg-red-500" />
                     <div className="p-5">
                       <div className="mb-3 flex items-center justify-between">
@@ -211,16 +190,16 @@ const TeacherLiveClassIndex = () => {
                           <Radio size={10} /> Live
                         </span>
                       </div>
-                      <h3 className="mb-1 line-clamp-2 text-base font-medium text-gray-900">
+                      <h3 className="mb-1 line-clamp-2 text-base font-medium text-[var(--tc-ink)]">
                         {liveClass.title || `${liveClass.subjectName} class`}
                       </h3>
-                      <p className="mb-4 flex items-center gap-1 text-xs text-gray-400">
+                      <p className="mb-4 flex items-center gap-1 text-xs text-[var(--tc-subtle)]">
                         <Users size={12} /> {liveClass.students.length} student{liveClass.students.length === 1 ? "" : "s"} ·{" "}
                         {liveClass.classroomName}
                       </p>
                       <button
                         onClick={() => handleRejoin(liveClass)}
-                        className="flex w-full items-center justify-center gap-2 rounded-md bg-gradient-to-r from-chestnut to-chestnut/90 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-chestnut/20 transition-all hover:from-chestnut/90 hover:to-chestnut/80"
+                        className={cn(tcBtn.primary, "w-full")}
                       >
                         <Play size={16} /> Rejoin
                       </button>
@@ -233,7 +212,7 @@ const TeacherLiveClassIndex = () => {
 
           {upcoming.length > 0 && (
             <div className="mb-8">
-              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-[var(--tc-muted)]">
                 <CalendarClock size={14} /> Upcoming
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -248,7 +227,7 @@ const TeacherLiveClassIndex = () => {
                   // handleStartScheduled surfaces that error via toast.
                   const canStart = liveClass.canStartNow || (secondsLeft <= 0 && !waitingApproval);
                   return (
-                    <div key={liveClass.id} className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
+                    <div key={liveClass.id} className="tc-card overflow-hidden">
                       <div className="h-1.5 bg-amber-400" />
                       <div className="p-5">
                         <div className="mb-3 flex items-center justify-between">
@@ -256,18 +235,20 @@ const TeacherLiveClassIndex = () => {
                             <Clock size={10} /> Scheduled
                           </span>
                           <button
-                            onClick={() => handleCancel(liveClass)}
+                            type="button"
+                            onClick={() => setCancelTarget(liveClass)}
                             disabled={busyId === liveClass.id}
-                            title="Cancel"
-                            className="text-gray-300 hover:text-red-500 disabled:opacity-30"
+                            aria-label={`Cancel ${liveClass.title || `${liveClass.subjectName} class`}`}
+                            title="Cancel this class"
+                            className="flex size-7 items-center justify-center rounded-lg text-[var(--tc-subtle)] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
                           >
                             <X size={16} />
                           </button>
                         </div>
-                        <h3 className="mb-1 line-clamp-2 text-base font-medium text-gray-900">
+                        <h3 className="mb-1 line-clamp-2 text-base font-medium text-[var(--tc-ink)]">
                           {liveClass.title || `${liveClass.subjectName} class`}
                         </h3>
-                        <p className="mb-2 flex items-center gap-1 text-xs text-gray-400">
+                        <p className="mb-2 flex items-center gap-1 text-xs text-[var(--tc-subtle)]">
                           <Users size={12} /> {liveClass.students.length} student{liveClass.students.length === 1 ? "" : "s"} ·{" "}
                           {liveClass.classroomName}
                         </p>
@@ -275,10 +256,10 @@ const TeacherLiveClassIndex = () => {
                         {waitingApproval ? (
                           <p className="mb-4 text-xs font-medium text-amber-700">Waiting for lesson approval</p>
                         ) : (
-                          <p className="mb-4 text-xs text-gray-500">
+                          <p className="mb-4 text-xs text-[var(--tc-subtle)]">
                             {liveClass.scheduledStart && `Starts ${formatWAT(liveClass.scheduledStart)}`}
                             {!liveClass.canStartNow && secondsLeft > 0 && (
-                              <span className="ml-1 font-semibold text-gray-700">· in {formatCountdown(secondsLeft)}</span>
+                              <span className="ml-1 font-semibold text-[var(--tc-muted)]">· in {formatCountdown(secondsLeft)}</span>
                             )}
                           </p>
                         )}
@@ -296,7 +277,7 @@ const TeacherLiveClassIndex = () => {
                           <button
                             onClick={() => handleStartScheduled(liveClass)}
                             disabled={!canStart || busyId === liveClass.id}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-gradient-to-r from-chestnut to-chestnut/90 px-3 py-2 text-sm font-medium text-white shadow-lg shadow-chestnut/20 transition-all hover:from-chestnut/90 hover:to-chestnut/80 disabled:cursor-not-allowed disabled:opacity-50"
+                            className={cn(tcBtn.primary, "h-9 flex-1")}
                           >
                             {busyId === liveClass.id ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
                             Start
@@ -311,24 +292,24 @@ const TeacherLiveClassIndex = () => {
           )}
 
           {live.length === 0 && upcoming.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-                <Video size={28} className="text-gray-400" />
-              </div>
-              <p className="mb-1 text-lg font-semibold text-gray-700">Nothing live or scheduled right now</p>
-              <p className="mb-4 max-w-sm text-sm text-gray-400">
-                Schedule a class, pick your students and a time, and it'll show up here.
-              </p>
-              <Button onClick={() => navigate("/teacher/live-class/new")} className="gap-2 bg-chestnut text-white hover:bg-chestnut/90">
-                <CalendarClock size={14} />
-                Schedule a live class
-              </Button>
+            <div className="tc-card mb-8">
+              <TcEmpty
+                icon={Video}
+                title="Nothing live or scheduled right now"
+                hint="Schedule a class, pick your students and a time, and it'll show up here."
+                action={
+                  <button type="button" onClick={() => navigate("/teacher/live-class/new")} className={tcBtn.primary}>
+                    <CalendarClock />
+                    Schedule a live class
+                  </button>
+                }
+              />
             </div>
           )}
 
           {past.length > 0 && (
             <div>
-              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+              <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-[var(--tc-muted)]">
                 <History size={14} /> Past
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -336,12 +317,12 @@ const TeacherLiveClassIndex = () => {
                   const missed = liveClass.status === "Cancelled" && liveClass.endReason === "Expired";
                   const cancelled = liveClass.status === "Cancelled" && !missed;
                   return (
-                    <div key={liveClass.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-white px-4 py-3">
+                    <div key={liveClass.id} className="flex items-center justify-between rounded-2xl border border-[var(--tc-line)] bg-white px-4 py-3 shadow-[var(--tc-shadow-sm)]">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-gray-800">
+                        <p className="truncate text-sm font-medium text-[var(--tc-ink)]">
                           {liveClass.title || `${liveClass.subjectName} class`}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-[var(--tc-subtle)]">
                           {missed ? "Missed: not started in time" : cancelled ? "Cancelled" : "Ended"}
                         </p>
                       </div>
@@ -359,6 +340,28 @@ const TeacherLiveClassIndex = () => {
         </>
       )}
 
+      <AlertDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
+        <AlertDialogContent className="max-w-sm rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this live class?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {cancelTarget?.title || `${cancelTarget?.subjectName ?? ""} class`} will be removed from your schedule and your students' dashboards. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (cancelTarget) void handleCancel(cancelTarget);
+                setCancelTarget(null);
+              }}
+            >
+              Cancel class
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <RescheduleDialog
         liveClass={rescheduleTarget}
         onClose={() => setRescheduleTarget(null)}
@@ -421,7 +424,7 @@ function RescheduleDialog({
 
         <div className="grid grid-cols-2 gap-3 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="reschedule-start" className="text-xs font-bold text-gray-700">
+            <Label htmlFor="reschedule-start" className="text-xs font-bold text-[var(--tc-muted)]">
               New start time
             </Label>
             <Input
@@ -432,7 +435,7 @@ function RescheduleDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="reschedule-duration" className="text-xs font-bold text-gray-700">
+            <Label htmlFor="reschedule-duration" className="text-xs font-bold text-[var(--tc-muted)]">
               Length (minutes)
             </Label>
             <Input

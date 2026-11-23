@@ -1,120 +1,58 @@
+import { ClipboardCheck, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@bluethub/ui-kit";
-import { Target, Trophy, Users } from "lucide-react";
 import type { PerformanceStats } from "../interfaces";
+import { RankBadge, ScoreBar, scoreTone } from "../../component/ui/primitives";
 
-function toOrdinal(n: number) {
-  const rem100 = n % 100;
-  if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1:
-      return `${n}st`;
-    case 2:
-      return `${n}nd`;
-    case 3:
-      return `${n}rd`;
-    default:
-      return `${n}th`;
-  }
-}
-
-// Matches PerformanceCard's exact layout (icon + label, then either the
-// score block or the empty-state block) so the loading → loaded swap
-// doesn't shift height or reflow the two-column grid.
-function PerformanceCardSkeleton() {
+export function PerformanceCardSkeleton() {
   return (
-    <Card className="border-none shadow-sm p-0 font-poppins">
-      <CardContent className="p-4">
-        <div className="flex items-center gap-2.5">
-          <span className="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-slate-200" />
-          <span className="h-3.5 w-20 animate-pulse rounded bg-slate-200" />
-        </div>
-
-        <div className="mt-4 h-8 w-24 animate-pulse rounded bg-slate-200" />
-
-        <div className="mt-4 flex items-center justify-between border-t border-[#F1F1F5] pt-3">
-          <div className="h-3 w-16 animate-pulse rounded bg-slate-100" />
-          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-100" />
-        </div>
-      </CardContent>
-    </Card>
+    <div className="st-card space-y-4 p-5" aria-busy="true">
+      <div className="flex items-center gap-2.5">
+        <span className="st-skeleton size-9 rounded-lg" />
+        <span className="st-skeleton h-3.5 w-20" />
+      </div>
+      <div className="st-skeleton h-8 w-24" />
+      <div className="st-skeleton h-2 w-full" />
+    </div>
   );
 }
 
-function PerformanceCard({
-  label,
-  accent,
-  stats,
-}: {
-  label: string;
-  accent: "quiz" | "assessment";
-  stats: PerformanceStats;
-}) {
+/** Average score, attempt count and class rank for quizzes or assessments in one subject. */
+function PerformanceCard({ label, accent, stats }: { label: string; accent: "quiz" | "assessment"; stats: PerformanceStats }) {
   const hasAttempts = stats.attemptCount > 0 && stats.averageScore !== null;
-
-  const accentStyles =
-    accent === "quiz"
-      ? {
-          iconWrap: "bg-[#4F61E8]/10 text-[#4F61E8]",
-          ring: "text-[#4F61E8]",
-          badge: "bg-[#4F61E8]/10 text-[#4F61E8]",
-        }
-      : {
-          iconWrap: "bg-[#7C4DFF]/10 text-[#7C4DFF]",
-          ring: "text-[#7C4DFF]",
-          badge: "bg-[#7C4DFF]/10 text-[#7C4DFF]",
-        };
+  const Icon = accent === "quiz" ? ListChecks : ClipboardCheck;
+  const avg = stats.averageScore ?? 0;
 
   return (
-    <Card className="border-none shadow-sm p-0 font-poppins">
-      <CardContent className="p-4">
-        <div className="flex items-center gap-2.5">
-          <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", accentStyles.iconWrap)}>
-            <Target className="h-4.5 w-4.5" />
+    <div className="st-card p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2.5">
+          <span className={cn("flex size-9 items-center justify-center rounded-lg", accent === "quiz" ? "bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]" : "bg-violet-50 text-violet-600")}>
+            <Icon className="size-[18px]" />
           </span>
-          <span className="text-sm font-semibold text-[#3A3A3A]">{label}</span>
-        </div>
+          <span className="text-sm font-semibold text-[var(--st-text)]">{label}</span>
+        </span>
+        {hasAttempts && stats.position !== null && stats.totalStudents > 0 && <RankBadge position={stats.position} of={stats.totalStudents} />}
+      </div>
 
-        {hasAttempts ? (
-          <>
-            <div className="mt-4 flex items-end gap-1.5">
-              <span className={cn("text-3xl font-bold", accentStyles.ring)}>
-                {Number.isInteger(stats.averageScore) ? stats.averageScore : stats.averageScore!.toFixed(1)}
-              </span>
-              <span className="pb-0.5 text-sm font-medium text-[#94A3B8]">% avg. score</span>
-            </div>
-
-            <div className="mt-4 flex items-center justify-between border-t border-[#F1F1F5] pt-3">
-              <div className="flex items-center gap-1.5 text-xs text-[#94A3B8] sm:text-sm">
-                <Users className="h-3.5 w-3.5" />
-                {stats.attemptCount} attempt{stats.attemptCount === 1 ? "" : "s"}
-              </div>
-
-              {stats.position !== null && stats.totalStudents > 0 && (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
-                    accentStyles.badge
-                  )}
-                >
-                  <Trophy className="h-3.5 w-3.5" />
-                  {toOrdinal(stats.position)} of {stats.totalStudents}
-                </span>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="mt-4 flex flex-col items-start gap-1">
-            <span className="text-lg font-semibold text-[#B8B8C7]">No attempts yet</span>
-            <span className="text-xs text-[#B8B8C7] sm:text-sm">
-              Your score and class rank will appear here once you take one.
-            </span>
+      {hasAttempts ? (
+        <>
+          <div className="mt-4 flex items-baseline gap-1.5">
+            <span className={cn("st-num text-3xl font-semibold", scoreTone(avg).text)}>{Number.isInteger(avg) ? avg : avg.toFixed(1)}%</span>
+            <span className="text-xs text-[var(--st-subtle)]">average</span>
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <ScoreBar value={avg} className="mt-2.5" />
+          <p className="mt-3 text-xs text-[var(--st-subtle)]">
+            From {stats.attemptCount} attempt{stats.attemptCount === 1 ? "" : "s"}
+          </p>
+        </>
+      ) : (
+        <div className="mt-4">
+          <p className="text-base font-semibold text-[var(--st-faint)]">No attempts yet</p>
+          <p className="mt-0.5 text-xs text-[var(--st-subtle)]">Your average and class rank will appear once you've taken one.</p>
+        </div>
+      )}
+    </div>
   );
 }
 
-export { PerformanceCardSkeleton };
 export default PerformanceCard;

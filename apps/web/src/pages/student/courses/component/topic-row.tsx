@@ -1,80 +1,56 @@
-import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@bluethub/ui-kit";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
-// import TopicStatusBadgeClasses from "./topic-status-badge-classes";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { quick } from "@/utils/motion";
 import type { Topic } from "../interfaces";
 
-// Falls back to "?" for an empty/whitespace-only name rather than rendering
-// nothing, and caps at 2 characters so long topic names don't overflow the tile.
-function getInitials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
-function TopicRow({ topic }: { topic: Topic }) {
+/** One curriculum topic; expands to list its subtopics. */
+function TopicRow({ topic, index }: { topic: Topic; index: number }) {
   const [open, setOpen] = useState(false);
+  const count = topic.subTopics.length;
 
   return (
-    <Card className="border-none shadow-sm p-0 font-poppins">
+    <li className="st-card overflow-hidden">
       <button
         type="button"
-        className="flex w-full items-center gap-3 p-4 text-left"
+        className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-[var(--st-brand-softer)]"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#292382]/10 text-sm font-semibold text-[#292382]">
-          {getInitials(topic.name)}
+        <span className="st-num flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-brand-soft)] text-sm font-semibold text-[var(--st-brand-ink)]">
+          {String(index).padStart(2, "0")}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[#3A3A3A] sm:text-base">
-            {topic.name}
+          <p className="truncate text-sm font-semibold text-[var(--st-text)] sm:text-[15px]">{topic.name}</p>
+          <p className="text-xs text-[var(--st-subtle)]">
+            {count} subtopic{count === 1 ? "" : "s"}
           </p>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="text-xs text-muted-foreground sm:text-sm">
-              {topic.subTopics.length} Lessons
-            </span>
-            {/* <Badge className={cn("rounded-full text-[11px] font-medium", TopicStatusBadgeClasses(topic.status))}>
-              {topic.status}
-            </Badge> */}
-          </div>
         </div>
-        {open ? (
-          <ChevronUp className="h-5 w-5 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />
-        )}
+        <ChevronDown className={cn("size-5 shrink-0 text-[var(--st-faint)] transition-transform", open && "rotate-180")} />
       </button>
 
-      {open && (
-        <CardContent className="pt-0 pl-7 pr-4 pb-4">
-          {/* <Progress value={topic.progressPercent} className="mb-3 h-1.5" /> */}
-          {topic.subTopics.length === 0 ? (
-            <p className="text-sm text-[#A0A0B5]">No lessons in this topic yet.</p>
-          ) : (
-            <ul className="space-y-2.5">
-              {topic.subTopics.map((sub) => (
-                <li key={sub.id} className="flex items-center gap-3">
-                  <div className="p-1 rounded-full  bg-[#34C759]"></div>
-                  <span
-                    className={cn(
-                      "truncate text-sm sm:text-base text-[#A0A0B5]"
-                    )}
-                  >
-                    {sub.name}
-                  </span>
-                  {/* <Badge className={cn("shrink-0 rounded-full text-[11px] font-medium", resourceBadgeClasses(sub.resourceType))}>
-                    {sub.resourceType}
-                  </Badge> */}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      )}
-    </Card>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={quick} className="overflow-hidden">
+            <div className="border-t border-[var(--st-line)] px-4 py-3 pl-[4.25rem]">
+              {count === 0 ? (
+                <p className="text-sm text-[var(--st-subtle)]">No subtopics in this topic yet.</p>
+              ) : (
+                <ul className="relative space-y-2 before:absolute before:left-[3px] before:top-1.5 before:bottom-1.5 before:w-px before:bg-[var(--st-line)]">
+                  {topic.subTopics.map((sub) => (
+                    <li key={sub.id} className="relative flex items-center gap-3 text-sm text-[var(--st-muted)]">
+                      <span className="relative z-10 size-[7px] shrink-0 rounded-full bg-[#4F61E8] ring-2 ring-[var(--st-surface)]" />
+                      <span className="truncate">{sub.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </li>
   );
 }
 

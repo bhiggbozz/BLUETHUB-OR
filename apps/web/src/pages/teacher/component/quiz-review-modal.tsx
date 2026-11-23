@@ -34,16 +34,16 @@ export const QuizReviewModal = ({ open, onOpenChange, quiz }: QuizReviewModalPro
             <DialogContent className="max-w-xl p-0 overflow-hidden rounded-md">
 
                 {/* Header */}
-                <div className="flex items-start gap-3 p-5 border-b border-[#E8E8E3]">
-                    <div className="w-10 h-10 rounded-xl bg-[#F4E9D8] flex items-center justify-center">
+                <div className="flex items-start gap-3 p-5 border-b border-[var(--tc-line)]">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--tc-accent-soft)] flex items-center justify-center">
                         🕒
                     </div>
 
                     <div className="flex-1">
-                        <h2 className="text-sm font-semibold text-[#0F0F0E]">
+                        <h2 className="text-sm font-semibold text-[var(--tc-ink)]">
                             {quiz.title}
                         </h2>
-                        <p className="text-[11px] text-[#A8A8A4] mt-0.5">
+                        <p className="text-[11px] text-[var(--tc-subtle)] mt-0.5">
                             {quiz.teacher} · {quiz.subject} · {quiz.class} · {quiz.term}
                         </p>
                     </div>
@@ -65,7 +65,7 @@ export const QuizReviewModal = ({ open, onOpenChange, quiz }: QuizReviewModalPro
                     </div>
 
                     {/* Question count */}
-                    <p className="text-xs text-[#6B7280]">
+                    <p className="text-xs text-[var(--tc-muted)]">
                         {quiz.questions.length} questions in this quiz
                     </p>
 
@@ -74,9 +74,9 @@ export const QuizReviewModal = ({ open, onOpenChange, quiz }: QuizReviewModalPro
                         {quiz.questions.map((q: any, i: number) => (
                             <div
                                 key={i}
-                                className="bg-[#F9FAFB] rounded-xl p-4"
+                                className="bg-[var(--tc-sunken)] rounded-xl p-4"
                             >
-                                <p className="text-xs text-[#0F0F0E] mb-2">
+                                <p className="text-xs text-[var(--tc-ink)] mb-2">
                                     {i + 1}. {q.question}
                                 </p>
 
@@ -103,7 +103,7 @@ export const QuizReviewModal = ({ open, onOpenChange, quiz }: QuizReviewModalPro
                 </div>
 
                 {/* Footer */}
-                <div className="flex justify-end gap-3 p-4 border-t-2 border-[#E8E8E3]">
+                <div className="flex justify-end gap-3 p-4 border-t-2 border-[var(--tc-line)]">
                     <button
                         onClick={() => onOpenChange(false)}
                         className="px-4 py-2 text-xs rounded-lg border"

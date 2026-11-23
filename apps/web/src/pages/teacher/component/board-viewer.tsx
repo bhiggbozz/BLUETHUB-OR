@@ -16,7 +16,7 @@ const BoardViewerModal = ({ boards, studentName, questionTitle, onClose }: Board
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-3xl rounded-2xl bg-white shadow-xl overflow-hidden">
-        <div className="bg-gradient-to-r from-[#292382] to-[#3D36A8] px-5 py-4 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-[var(--tc-brand)] to-[var(--tc-brand-hover)] px-5 py-4 flex items-center justify-between">
           <div>
             <h3 className="text-base font-bold text-white">Student Board Answer</h3>
             <p className="text-xs text-blue-200 mt-0.5">
@@ -29,7 +29,7 @@ const BoardViewerModal = ({ boards, studentName, questionTitle, onClose }: Board
         </div>
         <div className="p-5 max-h-[75vh] overflow-y-auto space-y-4">
           {boards.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-8">No board data available.</p>
+            <p className="text-sm text-[var(--tc-subtle)] text-center py-8">No board data available.</p>
           ) : (
             boards.map((board) => (
               <BoardCanvas key={board.boardIndex} board={board} />
@@ -95,14 +95,14 @@ const BoardCanvas = ({ board }: BoardCanvasProps) => {
 
   return (
     <div>
-      <p className="text-xs font-semibold text-slate-500 mb-1.5">
+      <p className="text-xs font-semibold text-[var(--tc-subtle)] mb-1.5">
         Board {board.boardIndex + 1}
-        <span className="font-normal text-slate-400 ml-2">{board.strokeCount} stroke{board.strokeCount !== 1 ? "s" : ""}</span>
+        <span className="font-normal text-[var(--tc-subtle)] ml-2">{board.strokeCount} stroke{board.strokeCount !== 1 ? "s" : ""}</span>
       </p>
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="rounded-xl border border-[var(--tc-line)] bg-white overflow-hidden">
         {!loaded && (
           <div className="flex items-center justify-center" style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
-            <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--tc-subtle)]" />
           </div>
         )}
         <canvas

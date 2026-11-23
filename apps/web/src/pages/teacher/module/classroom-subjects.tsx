@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { TcEmpty, TeacherPageHeader } from "../component/ui/primitives";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import {
-  Menu,
   School,
   GraduationCap,
   Loader2,
@@ -46,8 +45,6 @@ const extractErrorMessage = (error: unknown): string =>
 
 export default function ModuleClassroomSubjects() {
   const { user } = useAuthContext();
-  const outletContext = useOutletContext<{ openMobileNav?: () => void } | null>();
-  const openMobileNav = outletContext?.openMobileNav ?? (() => {});
 
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([]);
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>("");
@@ -198,17 +195,10 @@ export default function ModuleClassroomSubjects() {
 
   if (!isHeadTeacher) {
     return (
-      <div className="font-poppins p-4 md:p-6">
-        <div className="rounded-2xl border border-white/20 overflow-hidden bg-white/80 backdrop-blur-md shadow-lg">
-          <div className="flex items-center gap-3 px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#292382] to-[#3D36A8]">
-            <Menu className="lg:hidden text-white shrink-0 cursor-pointer" onClick={openMobileNav} />
-            <School className="w-5 h-5 text-white/90 shrink-0" />
-            <h1 className="text-white font-semibold text-sm sm:text-base">Manage Subjects</h1>
-          </div>
-          <div className="p-12 text-center">
-            <Lock className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-            <p className="text-slate-500 font-medium">This page is only available to Head Teachers.</p>
-          </div>
+      <div>
+        <TeacherPageHeader eyebrow="My classroom" title="Manage subjects" description="Attach or remove subjects for the classrooms you're assigned to." icon={School} />
+        <div className="tc-card">
+          <TcEmpty icon={Lock} title="Head teachers only" hint="Only a head teacher can attach or remove subjects for a classroom." />
         </div>
       </div>
     );
@@ -216,18 +206,10 @@ export default function ModuleClassroomSubjects() {
 
   if (classrooms.length === 0) {
     return (
-      <div className="font-poppins p-4 md:p-6">
-        <div className="rounded-2xl border border-white/20 overflow-hidden bg-white/80 backdrop-blur-md shadow-lg">
-          <div className="flex items-center gap-3 px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#292382] to-[#3D36A8]">
-            <Menu className="lg:hidden text-white shrink-0 cursor-pointer" onClick={openMobileNav} />
-            <School className="w-5 h-5 text-white/90 shrink-0" />
-            <h1 className="text-white font-semibold text-sm sm:text-base">Manage Subjects</h1>
-          </div>
-          <div className="p-12 text-center">
-            <GraduationCap className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-            <p className="text-slate-500 font-medium">No classrooms assigned yet.</p>
-            <p className="text-slate-400 text-sm mt-1">Contact your administrator to be assigned to a classroom.</p>
-          </div>
+      <div>
+        <TeacherPageHeader eyebrow="My classroom" title="Manage subjects" description="Attach or remove subjects for the classrooms you're assigned to." icon={School} />
+        <div className="tc-card">
+          <TcEmpty icon={GraduationCap} title="No classrooms assigned yet" hint="Contact your administrator to be assigned to a classroom." />
         </div>
       </div>
     );
@@ -236,20 +218,10 @@ export default function ModuleClassroomSubjects() {
   const existingIds = new Set([...majorList.map((s) => s.id), ...minorList.map((s) => s.id)]);
 
   return (
-    <div className="font-poppins p-2 sm:p-4 md:p-6">
-      <div className="rounded-2xl border border-white/20 overflow-hidden bg-white/80 backdrop-blur-md shadow-lg">
-        <div className="flex items-center gap-3 px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#292382] to-[#3D36A8]">
-          <Menu className="lg:hidden text-white shrink-0 cursor-pointer" onClick={openMobileNav} />
-          <School className="w-5 h-5 hidden lg:inline text-white/90 shrink-0" />
-          <div className="min-w-0">
-            <h1 className="text-white font-semibold text-sm sm:text-base truncate">Manage Subjects</h1>
-            <p className="text-white/60 text-xs truncate hidden sm:block">
-              Attach or remove subjects for the classrooms you're assigned to
-            </p>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-6 space-y-5">
+    <div>
+      <TeacherPageHeader eyebrow="My classroom" title="Manage subjects" description="Attach or remove subjects for the classrooms you're assigned to." icon={School} />
+      <div>
+        <div className="space-y-5">
           {classrooms.length > 1 && (
             <div className="flex flex-wrap gap-2">
               {classrooms.map((c) => (
@@ -258,8 +230,8 @@ export default function ModuleClassroomSubjects() {
                   onClick={() => setSelectedClassroomId(c.classroomId)}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
                     selectedClassroomId === c.classroomId
-                      ? "bg-[#292382] text-white shadow-md"
-                      : "bg-white border border-slate-200 text-slate-600 hover:border-[#292382]/30"
+                      ? "bg-[var(--tc-brand)] text-white shadow-md"
+                      : "bg-white border border-[var(--tc-line)] text-[var(--tc-muted)] hover:border-[var(--tc-brand)]/30"
                   }`}
                 >
                   <GraduationCap className="w-3.5 h-3.5 inline mr-1.5" />
@@ -269,15 +241,15 @@ export default function ModuleClassroomSubjects() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-gray-100 bg-white overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-chestnut/8 to-transparent border-b border-gray-100">
+          <div className="tc-card overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-chestnut/8 to-transparent border-b border-[var(--tc-line)]">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-xl bg-chestnut flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-gray-900">Subjects</h2>
-                  <p className="text-xs text-gray-400">Uncheck to remove, or add from the catalog below</p>
+                  <h2 className="text-sm font-semibold text-[var(--tc-ink)]">Subjects</h2>
+                  <p className="text-xs text-[var(--tc-subtle)]">Uncheck to remove, or add from the catalog below</p>
                 </div>
               </div>
               <button
@@ -291,7 +263,7 @@ export default function ModuleClassroomSubjects() {
 
             <div className="p-5">
               {loadingSubjects ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-10 text-gray-400">
+                <div className="flex flex-col items-center justify-center gap-2 py-10 text-[var(--tc-subtle)]">
                   <Loader2 size={18} className="animate-spin text-chestnut" />
                   <p className="text-xs font-medium">Loading subjects…</p>
                 </div>
@@ -313,7 +285,7 @@ export default function ModuleClassroomSubjects() {
                               onCheckedChange={() => toggleMajor(s.id)}
                               className="data-[state=checked]:bg-chestnut data-[state=checked]:border-chestnut"
                             />
-                            <span className={`text-xs font-medium ${checked ? "text-chestnut font-bold" : "text-gray-400 line-through"}`}>
+                            <span className={`text-xs font-medium ${checked ? "text-chestnut font-bold" : "text-[var(--tc-subtle)] line-through"}`}>
                               {s.subject}
                             </span>
                           </label>
@@ -325,7 +297,7 @@ export default function ModuleClassroomSubjects() {
                   <div className="w-px bg-chestnut/10 self-stretch hidden sm:block" />
 
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-gray-500 mb-2.5">Minor</p>
+                    <p className="text-xs font-bold text-[var(--tc-subtle)] mb-2.5">Minor</p>
                     <div className="flex flex-col gap-1">
                       {minorList.length === 0 && <p className="text-xs text-gray-300">No minor subjects yet.</p>}
                       {minorList.map((s) => {
@@ -340,7 +312,7 @@ export default function ModuleClassroomSubjects() {
                               onCheckedChange={() => toggleMinor(s.id)}
                               className="data-[state=checked]:bg-chestnut data-[state=checked]:border-chestnut"
                             />
-                            <span className={`text-xs font-medium ${checked ? "text-chestnut font-bold" : "text-gray-400 line-through"}`}>
+                            <span className={`text-xs font-medium ${checked ? "text-chestnut font-bold" : "text-[var(--tc-subtle)] line-through"}`}>
                               {s.subject}
                             </span>
                           </label>
@@ -352,7 +324,7 @@ export default function ModuleClassroomSubjects() {
               )}
             </div>
 
-            <div className="flex justify-end gap-2.5 px-5 py-4 border-t border-gray-100 bg-white">
+            <div className="flex justify-end gap-2.5 px-5 py-4 border-t border-[var(--tc-line)] bg-white">
               <Button
                 onClick={handleSaveChanges}
                 disabled={loadingSubjects || savingChanges}
@@ -369,9 +341,9 @@ export default function ModuleClassroomSubjects() {
       {/* ── Add Subject picker ──────────────────────────────────────────── */}
       <Dialog open={addSubjectOpen} onOpenChange={(o) => { if (!o) { setAddSubjectOpen(false); setPendingAddIds(new Set()); } }}>
         <DialogContent className="md:max-w-lg w-[90%] rounded-2xl p-0 overflow-hidden">
-          <div className="px-6 py-5 border-b border-gray-100">
+          <div className="px-6 py-5 border-b border-[var(--tc-line)]">
             <DialogTitle className="text-sm font-bold text-chestnut">Add Subject</DialogTitle>
-            <p className="text-[11px] text-gray-400 mt-0.5">
+            <p className="text-[11px] text-[var(--tc-subtle)] mt-0.5">
               Choose subjects to add to this classroom's curriculum
             </p>
           </div>
@@ -380,19 +352,19 @@ export default function ModuleClassroomSubjects() {
             {(["Major", "Minor"] as const).map((category, idx) => {
               const options = allSubjects.filter((s) => s.subjectCategoryName === category && !existingIds.has(s.id));
               return (
-                <div key={category} className={`flex-1 ${idx === 0 ? "pr-5 border-r border-gray-100" : "pl-5"}`}>
-                  <p className={`text-[10px] font-bold mb-3 uppercase tracking-wide flex items-center gap-1.5 ${category === "Major" ? "text-chestnut" : "text-gray-400"}`}>
+                <div key={category} className={`flex-1 ${idx === 0 ? "pr-5 border-r border-[var(--tc-line)]" : "pl-5"}`}>
+                  <p className={`text-[10px] font-bold mb-3 uppercase tracking-wide flex items-center gap-1.5 ${category === "Major" ? "text-chestnut" : "text-[var(--tc-subtle)]"}`}>
                     <LayoutGrid className="w-3 h-3" />
                     {category}
                   </p>
                   <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto pr-1">
                     {loadingAllSubjects ? (
-                      <div className="flex items-center gap-2 text-gray-400 py-2">
+                      <div className="flex items-center gap-2 text-[var(--tc-subtle)] py-2">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         <span className="text-xs">Loading...</span>
                       </div>
                     ) : options.length === 0 ? (
-                      <p className="text-xs text-gray-400 py-2">Nothing to add</p>
+                      <p className="text-xs text-[var(--tc-subtle)] py-2">Nothing to add</p>
                     ) : (
                       options.map((s) => (
                         <label
@@ -400,14 +372,14 @@ export default function ModuleClassroomSubjects() {
                           onClick={() => togglePendingAdd(s.id)}
                           className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-chestnut/5 transition-colors"
                         >
-                          <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border-2 transition-colors ${pendingAddIds.has(s.id) ? "border-chestnut bg-chestnut" : "border-gray-300 bg-white"}`}>
+                          <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border-2 transition-colors ${pendingAddIds.has(s.id) ? "border-chestnut bg-chestnut" : "border-[var(--tc-line-strong)] bg-white"}`}>
                             {pendingAddIds.has(s.id) && (
                               <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             )}
                           </span>
-                          <span className={`text-xs select-none ${pendingAddIds.has(s.id) ? "text-chestnut font-semibold" : "text-gray-600 font-medium"}`}>
+                          <span className={`text-xs select-none ${pendingAddIds.has(s.id) ? "text-chestnut font-semibold" : "text-[var(--tc-muted)] font-medium"}`}>
                             {s.name}
                           </span>
                         </label>
@@ -419,14 +391,14 @@ export default function ModuleClassroomSubjects() {
             })}
           </div>
 
-          <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-            <span className="text-[11px] text-gray-400 font-medium">
+          <div className="px-6 py-4 border-t border-[var(--tc-line)] flex items-center justify-between">
+            <span className="text-[11px] text-[var(--tc-subtle)] font-medium">
               {pendingAddIds.size} subject{pendingAddIds.size !== 1 ? "s" : ""} selected
             </span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                className="border border-gray-200 text-gray-600 text-xs font-semibold rounded-lg px-5 py-2 hover:bg-gray-50"
+                className="border border-[var(--tc-line)] text-[var(--tc-muted)] text-xs font-semibold rounded-lg px-5 py-2 hover:bg-[var(--tc-sunken)]"
                 onClick={() => { setAddSubjectOpen(false); setPendingAddIds(new Set()); }}
               >
                 Cancel

@@ -1,377 +1,284 @@
-import { CalendarDays, Clock, Download, Loader2, Radio, Signal } from "lucide-react";
-import { Button } from "@bluethub/ui-kit";
-import Play from '@/assets/svg/play.svg?react'
-import { useNavigate } from "react-router-dom";
-import type { StudentPublishedLesson } from "@/services/student";
-import enginerring from "@/assets/png/engineering.png";
 import { useEffect, useMemo, useState } from "react";
-import quizService from "@/services/quiz";
+import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import toast from "react-hot-toast";
+import {
+  CalendarDays,
+  ChevronDown,
+  Clock,
+  Download,
+  ExternalLink,
+  File,
+  FileImage,
+  FileText,
+  FileVideo,
+  ListChecks,
+  Loader2,
+  Paperclip,
+  Play,
+  Radio,
+  UserRound,
+} from "lucide-react";
+import quizService from "@/services/quiz";
+import type { StudentPublishedLesson } from "@/services/student";
+import { cn } from "@/lib/utils";
+import { quick } from "@/utils/motion";
+import { subjectHue, subjectIcon } from "../../component/ui/subject-visual";
 
 interface VideoLessonCardProps {
-    lesson: StudentPublishedLesson;
+  lesson: StudentPublishedLesson;
+  /** True when the dashboard summary lists this lesson as not yet watched. */
+  unwatched?: boolean;
 }
 
-import { File, FileImage, FileText, FileVideo } from "lucide-react";
+type Media = NonNullable<StudentPublishedLesson["media"]>[number];
 
-function FileIcon({ ext }: { ext: string }) {
-  if (ext.includes("pdf")) return (
-    <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
-      <FileText className="w-5 h-5 text-red-500" />
-    </div>
-  );
-
-  if (ext.includes("mp4") || ext.includes("mov") || ext.includes("avi") || ext.includes("video")) return (
-    <div className="w-12 h-12 rounded-xl bg-purple-50 flex items-center justify-center shrink-0">
-      <FileVideo className="w-5 h-5 text-purple-500" />
-    </div>
-  );
-
-  if (ext.includes("jpg") || ext.includes("jpeg") || ext.includes("png") || ext.includes("webp") || ext.includes("image")) return (
-    <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-      <FileImage className="w-5 h-5 text-blue-500" />
-    </div>
-  );
-
-  if (ext.includes("doc") || ext.includes("docx") || ext.includes("note")) return (
-    <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
-      <FileText className="w-5 h-5 text-amber-500" />
-    </div>
-  );
-
-  // fallback
-  return (
-    <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-      <File className="w-5 h-5 text-slate-400" />
-    </div>
-  );
+function fileKind(media: Media): { icon: React.ElementType; tint: string; label: string } {
+  const ext = (media.fileExtension ?? media.mediaType ?? "").toLowerCase();
+  if (ext.includes("pdf")) return { icon: FileText, tint: "bg-rose-50 text-rose-500", label: "PDF" };
+  if (/(mp4|mov|avi|webm|video)/.test(ext)) return { icon: FileVideo, tint: "bg-violet-50 text-violet-500", label: "Video" };
+  if (/(jpg|jpeg|png|webp|gif|image)/.test(ext)) return { icon: FileImage, tint: "bg-sky-50 text-sky-500", label: "Image" };
+  if (/(doc|note|txt)/.test(ext)) return { icon: FileText, tint: "bg-amber-50 text-amber-600", label: "Document" };
+  return { icon: File, tint: "bg-slate-100 text-slate-500", label: "File" };
 }
 
-const VideoLessonCard = ({ lesson }: VideoLessonCardProps) => {
-    const navigate = useNavigate()
-    const [showMediaPanel, setShowMediaPanel] = useState(false);
-    const [activeMediaIndex, setActiveMediaIndex] = useState(0);
-    const [quizMeta, setQuizMeta] = useState<{ questionCount: number; timeLimitMinutes: number | null } | null>(null);
-    const [downloadingId, setDownloadingId] = useState<string | number | null>(null);
-    const [isDownloadingError, setIsDownloadingError] = useState(false);
+function formatBytes(bytes?: number) {
+  if (!bytes || bytes <= 0) return null;
+  const units = ["B", "KB", "MB", "GB"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
 
-    const mediaFiles = useMemo(
-        () => [...(lesson.media ?? [])].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)),
-        [lesson.media],
-    );
+const VideoLessonCard = ({ lesson, unwatched }: VideoLessonCardProps) => {
+  const [showMedia, setShowMedia] = useState(false);
+  const [quizMeta, setQuizMeta] = useState<{ questionCount: number; timeLimitMinutes: number | null } | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-    // const activeMedia = mediaFiles[activeMediaIndex] ?? null;
+  const mediaFiles = useMemo(
+    () => [...(lesson.media ?? [])].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)),
+    [lesson.media]
+  );
 
-    useEffect(() => {
-        if (!lesson.quizCode) { setQuizMeta(null); return; }
-        let cancelled = false;
-        const fetchMeta = async () => {
-            try {
-                const res = await quizService.getStudentQuizDisplayByCode(lesson.quizCode!);
-                const data = res.data?.data;
-                if (!cancelled && data) {
-                    setQuizMeta({ questionCount: data.totalQuestions, timeLimitMinutes: data.config.timeLimitMinutes });
-                }
-            } catch {
-                if (!cancelled) setQuizMeta(null);
-            }
-        };
-        void fetchMeta();
-        return () => { cancelled = true; };
-    }, [lesson.quizCode]);
-
-    useEffect(() => {
-        if (!isDownloadingError) return;
-        const timer = window.setTimeout(() => setIsDownloadingError(false), 5000);
-        return () => window.clearTimeout(timer);
-    }, [isDownloadingError]);
-
-    const approvedDate = (lesson.approvedAt || lesson.createdAt)
-        ? new Date(lesson.approvedAt || lesson.createdAt || "").toLocaleDateString("en-US", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-        })
-        : "N/A";
-
-    // const expiryDate = lesson.accessEndsAt
-    //     ? new Date(lesson.accessEndsAt).toLocaleString("en-US", {
-    //         month: "short",
-    //         day: "numeric",
-    //         year: "numeric",
-    //         hour: "numeric",
-    //         minute: "2-digit",
-    //     })
-    //     : "No expiry";
-
-    const durationLabel = `${Math.max(1, lesson.mediaCount)} file${lesson.mediaCount === 1 ? "" : "s"}`;
-    const lessonDuration = lesson.durationMinutes ? `${lesson.durationMinutes} min` : "Flexible";
-
-    // const activeMediaType = (activeMedia?.mediaType ?? "").toLowerCase();
-    // const activeMediaExtension = (activeMedia?.fileExtension ?? "").toLowerCase();
-
-    
-
-
-    const handleDownload = async (e: React.MouseEvent, media: typeof mediaFiles[number]) => {
-        setIsDownloadingError(false);
-        e.stopPropagation(); // don't let it also select the media row
-        const id = media.mediaId ?? media.mediaName;
-        if (downloadingId === id) return;
-
-        setDownloadingId(id);
-        try {
-            const res = await fetch(media.url);
-            if (!res.ok) throw new Error("Download failed");
-            const blob = await res.blob();
-            const blobUrl = window.URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = blobUrl;
-            link.download = media.mediaName || "lesson-media";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(blobUrl);
-        } catch (err) {
-            console.error("Failed to download media:", err);
-            setIsDownloadingError(true);
-            // optionally toast.error("Could not download file")
-        } finally {
-            setDownloadingId(null);
-        }
+  useEffect(() => {
+    if (!lesson.quizCode) {
+      setQuizMeta(null);
+      return;
+    }
+    let cancelled = false;
+    quizService
+      .getStudentQuizDisplayByCode(lesson.quizCode)
+      .then((res) => {
+        const data = res.data?.data;
+        if (!cancelled && data) setQuizMeta({ questionCount: data.totalQuestions, timeLimitMinutes: data.config.timeLimitMinutes });
+      })
+      .catch(() => {
+        if (!cancelled) setQuizMeta(null);
+      });
+    return () => {
+      cancelled = true;
     };
+  }, [lesson.quizCode]);
 
-    // const renderMediaPreview = () => {
-    //     if (!activeMedia) {
-    //         return (
-    //             <div className="flex h-52 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500">
-    //                 Select a lesson media file to preview.
-    //             </div>
-    //         );
-    //     }
+  const handleDownload = async (media: Media) => {
+    const id = media.mediaId ?? media.mediaName;
+    if (downloadingId === id) return;
+    setDownloadingId(id);
+    try {
+      const res = await fetch(media.url);
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = media.mediaName || "lesson-media";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error("Failed to download media:", err);
+      toast.error(`Couldn't download ${media.mediaName}. Try opening it instead.`);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
-    //     if (activeMediaType.includes("video") || activeMediaExtension === "mp4" || activeMediaExtension === "webm") {
-    //         return <video controls className="h-48 sm:h-64 w-full rounded-xl bg-black" src={activeMedia.url} />;
-    //     }
+  const published = lesson.approvedAt || lesson.createdAt;
+  const publishedLabel = published
+    ? new Date(published).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+    : null;
+  const title = lesson.subTopic || lesson.topicName;
+  const SubjectIcon = subjectIcon(lesson.subjectName ?? "", "");
+  const description = (lesson.description || lesson.aim || "").replace(/\\\(/g, "$").replace(/\\\)/g, "$");
 
-    //     if (activeMediaType.includes("image") || ["jpg", "jpeg", "png", "webp", "gif"].includes(activeMediaExtension)) {
-    //         return <img src={activeMedia.url} alt={activeMedia.mediaName} className="h-48 sm:h-64 w-full rounded-xl object-cover" />;
-    //     }
+  return (
+    <article className="st-card overflow-hidden">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
+        {/* Thumbnail: subject colour + icon, so lessons are recognisable at a glance */}
+        <Link
+          to={`/student/recorded-class/${lesson.id}/watch`}
+          state={{ lesson }}
+          aria-label={`Watch ${title}`}
+          className={cn(
+            "group/thumb relative flex h-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br text-white sm:h-auto sm:min-h-32 sm:w-44",
+            subjectHue(lesson.subjectId)
+          )}
+        >
+          <SubjectIcon className="absolute -right-3 -bottom-3 size-24 opacity-15" strokeWidth={1.5} />
+          <span className="flex size-12 items-center justify-center rounded-full bg-white/25 ring-1 ring-white/40 backdrop-blur-sm transition-transform duration-200 group-hover/thumb:scale-110">
+            <Play className="ml-0.5 size-5 fill-white" />
+          </span>
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[10.5px] font-medium backdrop-blur-sm">
+            <Paperclip className="size-3" />
+            {lesson.mediaCount} file{lesson.mediaCount === 1 ? "" : "s"}
+          </span>
+        </Link>
 
-    //     if (activeMediaType.includes("pdf") || activeMediaExtension === "pdf") {
-    //         return (
-    //             <iframe
-    //                 src={activeMedia.url}
-    //                 title={activeMedia.mediaName}
-    //                 className="h-56 sm:h-72 w-full rounded-xl border border-slate-200 bg-white"
-    //             />
-    //         );
-    //     }
-
-    //     return (
-    //         <div className="flex h-52 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-center">
-    //             <div>
-    //                 <p className="text-sm font-semibold text-slate-700">Preview not available</p>
-    //                 <a href={activeMedia.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-medium text-[#4255db] underline">
-    //                     Open {activeMedia.mediaName}
-    //                 </a>
-    //             </div>
-    //         </div>
-    //     );
-    // };
-
-    return (
-        <div className="group rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,_#ffffff_0%,_#f9fbff_100%)] px-4 py-5 shadow-sm transition-all duration-300">
-            <div className="flex flex-col md:flex-row items-start md:items-center gap-3 sm:gap-4">
-                <div className="relative h-24 w-full overflow-hidden rounded-[12px] sm:rounded-[14px] sm:h-28 md:h-24 sm:md:w-38">
-                    <img src={enginerring} alt={lesson.topicName} className="h-full w-full rounded-[14px] object-cover" />
-                    <span className="absolute bottom-2 right-2 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white">
-                        {durationLabel}
-                    </span>
-                </div>
-
-                <div className="flex-1 space-y-1 capitalize">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4255db]">
-                            {lesson.status ?? "Approved"}
-                        </span>
-                        {lesson.deliveryMode === "Live" && (
-                            <span className="flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600">
-                                <Radio className="h-3 w-3" /> Live session
-                            </span>
-                        )}
-                        {lesson.approvedByName && (
-                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                                Approved by {lesson.approvedByName}
-                            </span>
-                        )}
-                        {lesson.quizCode && (
-                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-                                {quizMeta
-                                    ? `${quizMeta.questionCount} question${quizMeta.questionCount === 1 ? "" : "s"}${quizMeta.timeLimitMinutes ? ` \u00B7 ${quizMeta.timeLimitMinutes} min` : ""}`
-                                    : "Quiz attached"}
-                            </span>
-                        )}
-                    </div>
-
-                    <h3 className="text-base font-semibold text-slate-900">{lesson.topicName}</h3>
-                    <p className="text-sm leading-6 text-slate-600">
-                        <ReactMarkdown
-                        remarkPlugins={[remarkMath]}
-                        rehypePlugins={[rehypeKatex]}
-                      >
-                        {(lesson.description || lesson.aim || "No description available.")
-                          .replace(/\\\(/g, "$")
-                          .replace(/\\\)/g, "$")}
-                      </ReactMarkdown>
-                    </p>
-
-
-                </div>
-            </div>
-
-            <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <div className="flex items-center gap-1 text-[11px] sm:text-xs font-medium text-slate-500">
-                        <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                        <span className="truncate max-w-[140px] sm:max-w-none">{approvedDate}</span>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[11px] sm:text-xs font-medium text-slate-500">
-                        <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                        <span>{lesson.subTopic || "Sub-topic"}</span>
-                    </div>
-
-                    <div className="rounded-full bg-slate-100 px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-slate-600 whitespace-nowrap">
-                        Duration: {lessonDuration}
-                    </div>
-
-                    {/* <div className="rounded-full bg-rose-50 px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-rose-600 whitespace-nowrap">
-                        Expires: {expiryDate}
-                    </div> */}
-
-                    <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-700">
-                        <Signal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#f0b429] shrink-0" />
-                        <span>{lesson.teacherName}</span>
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
-                    <Button
-                        onClick={() =>
-                            navigate(`/student/recorded-class/${lesson.id}/watch`, {
-                                state: { lesson },
-                            })
-                        }
-                        className="rounded-full bg-student-chestnut px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#4052D6]"
-                    >
-                        <Play className="text-white w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span>Watch</span>
-                    </Button>
-
-                    <Button
-                        variant="outline"
-                        onClick={() => {
-                            setShowMediaPanel((prev) => !prev);
-                            setActiveMediaIndex(0);
-                        }}
-                        className="rounded-full border border-student-chestnut/30 bg-[#F3F4FF] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-student-chestnut hover:bg-[#E8EAFF]"
-                    >
-                        Lesson media files
-                    </Button>
-
-                    {lesson.quizCode && (
-                        <Button
-                            variant="outline"
-                            onClick={() => navigate(`/student/quiz/${lesson.quizCode}`)}
-                            className="rounded-full border border-amber-300 bg-amber-50 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-amber-700 hover:bg-amber-100"
-                        >
-                            Take Quiz
-                        </Button>
-                    )}
-                </div>
-            </div>
-
-            {/* ── Media files panel ─────────────────────────────────────────── */}
-            {showMediaPanel && (
-                <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                        <p className="text-sm font-semibold text-slate-700">Lesson media files ({mediaFiles.length})</p>
-                        {isDownloadingError && (
-                            <p className="text-xs font-medium text-rose-600">
-                                Failed to download file. Please try again.
-                            </p>
-                        )}
-                        <button
-                            type="button"
-                            onClick={() => setShowMediaPanel(false)}
-                            className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 hover:text-slate-700"
-                        >
-                            Close
-                        </button>
-                    </div>
-
-                    {mediaFiles.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-sm text-slate-500">
-                            No media files attached to this lesson.
-                        </p>
-                    ) : (
-                        <div className="grid gap-4 grid-cols-1">
-                            <div className="divide-y divide-slate-100 space-y-2">
-                                {mediaFiles.map((media, index) => {
-                                    const id = media.mediaId ?? media.mediaName;
-                                    const isDownloading = downloadingId === id;
-                                    const isActive = activeMediaIndex === index;
-
-                                    // pick icon based on type
-                                    const ext = (media.fileExtension ?? media.mediaType ?? "").toLowerCase();
-                
-
-                                    return (
-                                        <button
-                                            key={id ?? index}
-                                            type="button"
-                                            onClick={() => setActiveMediaIndex(index)}
-                                            className={`w-full flex items-center gap-4 px-2  md:px-4 md:py-4 text-left transition ${isActive ? "bg-indigo-50/60 p-2 rounded-md" : "bg-white hover:bg-slate-50"
-                                                }`}
-                                        >
-                                            {/* File icon tile */}
-                                           <FileIcon ext={ext} />
-
-                                            {/* Name + meta */}
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-slate-800 truncate">{media.mediaName}</p>
-                                                
-                                            </div>
-
-                                            {/* Download */}
-                                            <button
-                                                type="button"
-                                                onClick={(e) => handleDownload(e, media)}
-                                                disabled={isDownloading}
-                                                className="shrink-0 text-slate-400 hover:text-[#4255db] transition-colors disabled:opacity-50"
-                                                aria-label={`Download ${media.mediaName}`}
-                                            >
-                                                {isDownloading ? (
-                                                    <Loader2 className="w-5 h-5 animate-spin text-[#4255db]" />
-                                                ) : (
-                                                    <Download className="w-5 h-5" />
-                                                )}
-                                            </button>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-                </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            {unwatched && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--st-brand-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--st-brand-ink)]">
+                <span className="size-1.5 rounded-full bg-[#4F61E8]" />
+                Not watched yet
+              </span>
             )}
+            {lesson.deliveryMode === "Live" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-600">
+                <Radio className="size-3" />
+                Live session
+              </span>
+            )}
+            {lesson.quizCode && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
+                <ListChecks className="size-3" />
+                {quizMeta
+                  ? `Quiz · ${quizMeta.questionCount} question${quizMeta.questionCount === 1 ? "" : "s"}${quizMeta.timeLimitMinutes ? ` · ${quizMeta.timeLimitMinutes} min` : ""}`
+                  : "Quiz attached"}
+              </span>
+            )}
+          </div>
 
+          {lesson.subTopic && <p className="truncate text-xs font-medium text-[var(--st-brand-fg)]">{lesson.topicName}</p>}
+          <h3 className="text-[15px] font-semibold leading-snug text-[var(--st-text)] first-letter:uppercase">{title}</h3>
+          {description && (
+            <div className="mt-1 line-clamp-2 text-sm leading-relaxed text-[var(--st-muted)] [&_p]:inline">
+              <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
+                {description}
+              </ReactMarkdown>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--st-subtle)]">
+            {lesson.teacherName && (
+              <span className="inline-flex items-center gap-1">
+                <UserRound className="size-3.5" />
+                {lesson.teacherName}
+              </span>
+            )}
+            {publishedLabel && (
+              <span className="inline-flex items-center gap-1">
+                <CalendarDays className="size-3.5" />
+                {publishedLabel}
+              </span>
+            )}
+            {lesson.durationMinutes ? (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="size-3.5" />
+                {lesson.durationMinutes} min
+              </span>
+            ) : null}
+          </div>
         </div>
-    );
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--st-line)] bg-[var(--st-sunken)] px-4 py-3 sm:px-5">
+        <Link
+          to={`/student/recorded-class/${lesson.id}/watch`}
+          state={{ lesson }}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(79,97,232,0.9)] transition-colors hover:bg-[#3246C5]"
+        >
+          <Play className="size-3.5 fill-white" />
+          Watch
+        </Link>
+        {lesson.quizCode && (
+          <Link
+            to={`/student/quiz/${lesson.quizCode}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3.5 text-sm font-semibold text-amber-700 transition-colors hover:bg-amber-50"
+          >
+            <ListChecks className="size-4" />
+            Take quiz
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowMedia((v) => !v)}
+          aria-expanded={showMedia}
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-[var(--st-muted)] transition-colors hover:bg-white hover:text-[var(--st-text)]"
+        >
+          <Paperclip className="size-4" />
+          Materials ({mediaFiles.length})
+          <ChevronDown className={cn("size-4 transition-transform", showMedia && "rotate-180")} />
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {showMedia && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={quick} className="overflow-hidden">
+            <div className="border-t border-[var(--st-line)] p-3 sm:p-4">
+              {mediaFiles.length === 0 ? (
+                <p className="rounded-xl bg-[var(--st-sunken)] px-3 py-5 text-center text-sm text-[var(--st-subtle)]">No files are attached to this lesson.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {mediaFiles.map((media, index) => {
+                    const id = media.mediaId ?? media.mediaName;
+                    const kind = fileKind(media);
+                    const size = formatBytes(media.fileSizeBytes);
+                    const busy = downloadingId === id;
+                    return (
+                      <li key={id ?? index} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-[var(--st-sunken)]">
+                        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", kind.tint)}>
+                          <kind.icon className="size-[18px]" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-[var(--st-text)]">{media.mediaName}</p>
+                          <p className="text-[11px] text-[var(--st-subtle)]">
+                            {kind.label}
+                            {size && ` · ${size}`}
+                          </p>
+                        </div>
+                        <a
+                          href={media.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${media.mediaName} in a new tab`}
+                          className="flex size-9 items-center justify-center rounded-lg text-[var(--st-subtle)] transition-colors hover:bg-white hover:text-[var(--st-brand-fg)]"
+                        >
+                          <ExternalLink className="size-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(media)}
+                          disabled={busy}
+                          aria-label={`Download ${media.mediaName}`}
+                          className="flex size-9 items-center justify-center rounded-lg text-[var(--st-subtle)] transition-colors hover:bg-white hover:text-[var(--st-brand-fg)] disabled:opacity-60"
+                        >
+                          {busy ? <Loader2 className="size-4 animate-spin text-[var(--st-brand-fg)]" /> : <Download className="size-4" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </article>
+  );
 };
 
 export default VideoLessonCard;

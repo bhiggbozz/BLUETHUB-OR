@@ -1,9 +1,8 @@
-import TitleBar from "@/shared/title-bar";
 import { Button, Dialog, DialogContent, DialogTitle, Label } from "@bluethub/ui-kit";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Loader2 } from "lucide-react";
+import { Library, Loader2, Plus } from "lucide-react";
 import { schoolService } from "@/services/school";
 import {
   questionService,
@@ -11,6 +10,8 @@ import {
   type QuestionSummaryDto,
 } from "@/services/question";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
+import { FormSelect } from "@/component/shared/form-select";
+import { TeacherPageHeader, tcBtn } from "./ui/primitives";
 
 interface ApiItem {
   id: string;
@@ -64,22 +65,17 @@ const SelectField = ({
 }) => {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+      <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
         {label}
       </Label>
-      <select
-        value={value ?? ""}
+      <FormSelect
+        value={value}
+        onValueChange={onChange}
         disabled={disabled || loading}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
-      >
-        <option value="">{loading ? "Loading..." : placeholder}</option>
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
+        placeholder={loading ? "Loading..." : placeholder}
+        options={items.map((item) => ({ value: String(item.id), label: item.name }))}
+        className="rounded-md focus:border-chestnut focus:ring-2 focus:ring-chestnut/15"
+      />
     </div>
   );
 };
@@ -419,31 +415,24 @@ Promise.resolve(roleClassrooms)
   }, [selectedClassId, selectedSubjectId, selectedSubtopic, selectedTopicId]);
 
   return (
-    <div className="font-poppins">
-      <div className=" border border-white/20 overflow-hidden bg-white/80 backdrop-blur-sm">
-        <TitleBar title="question" hasVertical hasBackIcons onBack={() => navigate(-1)} />
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Question bank"
+          title={selectedSubjectName ? `${selectedSubjectName} questions` : "Browse by topic"}
+          description={selectedClassName ? `${selectedClassName}: open a topic to see its subtopics and saved questions.` : "Pick a class and subject to browse saved questions topic by topic."}
+          icon={Library}
+          back={{ label: "Back", onClick: () => navigate(-1) }}
+          actions={
+            <Link to={createQuizHref} className={tcBtn.primary}>
+              <Plus />
+              Create question
+            </Link>
+          }
+        />
 
-        <div className="md:p-5 space-y-4 sm:space-y-5 p-2">
-          <div className="rounded-md bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff] border border-[#f3dccb] p-4 sm:p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h1 className="text-sm sm:text-base font-bold text-chestnut leading-tight">
-                  {selectedSubjectName ?? "Question Library"}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  {selectedClassName ? `${selectedClassName} class` : "Select a class and subject"}
-                </p>
-              </div>
-              <Link
-                to={createQuizHref}
-                className="inline-flex items-center justify-center rounded-md bg-chestnut px-4 py-2.5 text-sm font-medium text-white hover:bg-chestnut/90"
-              >
-                Upload Question
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-5">
+          <div className="tc-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5">
             <SelectField
               label="Class"
               value={selectedClassId}
@@ -463,9 +452,9 @@ Promise.resolve(roleClassrooms)
             />
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-white p-3 sm:p-4">
+          <div className="rounded-md border border-[var(--tc-line)] bg-white p-3 sm:p-4">
             <div className="flex items-center justify-between mb-2">
-              <h2 className="text-sm font-semibold text-slate-700">Topics</h2>
+              <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Topics</h2>
             </div>
 
             <div className="flex gap-2 overflow-x-auto pb-2 mb-2">
@@ -478,7 +467,7 @@ Promise.resolve(roleClassrooms)
                 className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                   !selectedTopicId
                     ? "bg-chestnut text-white border-chestnut"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                    : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                 }`}
               >
                 All topics
@@ -496,7 +485,7 @@ Promise.resolve(roleClassrooms)
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                       active
                         ? "bg-chestnut text-white border-chestnut"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                        : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                     }`}
                   >
                     {topic.topicName} ({topic.questionCount})
@@ -506,8 +495,8 @@ Promise.resolve(roleClassrooms)
             </div>
 
             <div className="flex items-center justify-between mb-2">
-              <h2 className="text-sm font-semibold text-slate-700">Subtopics</h2>
-              {summaryLoading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+              <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Subtopics</h2>
+              {summaryLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />}
             </div>
 
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -517,7 +506,7 @@ Promise.resolve(roleClassrooms)
                 className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                   !selectedSubTopicId
                     ? "bg-chestnut text-white border-chestnut"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                    : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                 }`}
               >
                 All subtopics ({summary?.totalQuestions ?? 0})
@@ -533,7 +522,7 @@ Promise.resolve(roleClassrooms)
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
                       active
                         ? "bg-chestnut text-white border-chestnut"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-chestnut/40"
+                        : "bg-white text-[var(--tc-muted)] border-[var(--tc-line)] hover:border-chestnut/40"
                     }`}
                   >
                     {sub.name} ({sub.questionCount})
@@ -544,65 +533,65 @@ Promise.resolve(roleClassrooms)
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Questions</p>
+            <div className="rounded-xl border border-[var(--tc-line)] bg-white p-3">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Questions</p>
               <p className="text-xl font-bold text-chestnut mt-1">{questionsTotal}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Subtopics</p>
+            <div className="rounded-xl border border-[var(--tc-line)] bg-white p-3">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Subtopics</p>
               <p className="text-xl font-bold text-chestnut mt-1">{allSubtopics.length}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 col-span-2 sm:col-span-1">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Published</p>
+            <div className="rounded-xl border border-[var(--tc-line)] bg-white p-3 col-span-2 sm:col-span-1">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Published</p>
               <p className="text-xl font-bold text-emerald-600 mt-1">{summary?.statusSummary?.published ?? 0}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="rounded-md border border-slate-200 bg-white p-3">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Saved</p>
+            <div className="rounded-md border border-[var(--tc-line)] bg-white p-3">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Saved</p>
               <p className="text-lg font-bold text-emerald-600 mt-1">{summary?.statusSummary?.published ?? 0}</p>
             </div>
-            <div className="rounded-md border border-slate-200 bg-white p-3">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Pending Review</p>
+            <div className="rounded-md border border-[var(--tc-line)] bg-white p-3">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Pending Review</p>
               <p className="text-lg font-bold text-indigo-600 mt-1">{summary?.statusSummary?.pendingReview ?? 0}</p>
             </div>
-            <div className="rounded-md border border-slate-200 bg-white p-3 col-span-2 sm:col-span-1">
-              <p className="text-[11px] uppercase tracking-widest text-slate-400">Selection</p>
-              <p className="text-sm font-semibold text-slate-700 mt-1 truncate">
+            <div className="rounded-md border border-[var(--tc-line)] bg-white p-3 col-span-2 sm:col-span-1">
+              <p className="text-[11px] uppercase tracking-widest text-[var(--tc-subtle)]">Selection</p>
+              <p className="text-sm font-semibold text-[var(--tc-muted)] mt-1 truncate">
                 {selectedSubtopic ? `${selectedSubtopic.name}` : "All subtopics"}
               </p>
             </div>
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-700">All Subtopics</h3>
-              <span className="text-xs font-semibold text-slate-500">
+          <div className="tc-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--tc-line)] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--tc-muted)]">All Subtopics</h3>
+              <span className="text-xs font-semibold text-[var(--tc-subtle)]">
                 {allSubtopics.length} total
               </span>
             </div>
 
             {!summaryLoading && allSubtopics.length === 0 && (
-              <div className="px-4 py-8 text-center text-sm text-slate-400">
+              <div className="px-4 py-8 text-center text-sm text-[var(--tc-subtle)]">
                 No subtopics available for this class and subject.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {allSubtopics.map((sub) => (
                 <button
                   key={sub.id}
                   type="button"
                   onClick={() => handleSubTopicSelect(sub)}
                   className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
-                    selectedSubTopicId === sub.id ? "bg-chestnut/5" : "hover:bg-slate-50"
+                    selectedSubTopicId === sub.id ? "bg-chestnut/5" : "hover:bg-[var(--tc-sunken)]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-slate-700">{sub.name}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{sub.topicName}</p>
+                      <p className="text-sm font-semibold text-[var(--tc-muted)]">{sub.name}</p>
+                      <p className="text-xs text-[var(--tc-subtle)] mt-0.5">{sub.topicName}</p>
                       <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold">
                         <span className="text-emerald-600">Saved {sub.publishedCount}</span>
                         <span className="text-indigo-600">Pending {sub.pendingReviewCount}</span>
@@ -617,70 +606,70 @@ Promise.resolve(roleClassrooms)
             </div>
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-white p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-700">Difficulty Breakdown</h3>
+          <div className="rounded-md border border-[var(--tc-line)] bg-white p-4 space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--tc-muted)]">Difficulty Breakdown</h3>
             <div className="flex flex-wrap gap-2">
               {(summary?.difficultyBreakdown ?? []).map((row) => (
-                <span key={row.difficultyLevel} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">
+                <span key={row.difficultyLevel} className="rounded-full border border-[var(--tc-line)] px-3 py-1 text-xs font-semibold text-[var(--tc-muted)]">
                   {row.difficultyLevelName}: {row.questionCount}
                 </span>
               ))}
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 pt-1">Type Breakdown</h3>
+            <h3 className="text-sm font-semibold text-[var(--tc-muted)] pt-1">Type Breakdown</h3>
             <div className="flex flex-wrap gap-2">
               {(summary?.typeBreakdown ?? []).map((row) => (
-                <span key={row.questionType} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">
+                <span key={row.questionType} className="rounded-full border border-[var(--tc-line)] px-3 py-1 text-xs font-semibold text-[var(--tc-muted)]">
                   {row.questionTypeName}: {row.questionCount}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-700">Questions List</h3>
-              {questionsLoading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+          <div className="tc-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--tc-line)] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--tc-muted)]">Questions List</h3>
+              {questionsLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />}
             </div>
 
             {!!selectedSubtopic && (
-              <div className="px-4 py-2 text-xs font-semibold text-chestnut bg-chestnut/5 border-b border-slate-100">
+              <div className="px-4 py-2 text-xs font-semibold text-chestnut bg-chestnut/5 border-b border-[var(--tc-line)]">
                 Showing questions for: {selectedSubtopic.name}
               </div>
             )}
 
             {!questionsLoading && displayedQuestions.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 No saved questions available for this selection.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {displayedQuestions.map((question, idx) => (
                 <button
                   key={question.id}
                   type="button"
                   onClick={() => setSelectedQuestion(question)}
-                  className="w-full text-left px-4 py-3 sm:py-4 hover:bg-slate-50 transition-colors"
+                  className="w-full text-left px-4 py-3 sm:py-4 hover:bg-[var(--tc-sunken)] transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs text-slate-400 font-medium">#{idx + 1}</p>
-                      <p className="text-sm font-semibold text-slate-700 leading-5 mt-0.5">
+                      <p className="text-xs text-[var(--tc-subtle)] font-medium">#{idx + 1}</p>
+                      <p className="text-sm font-semibold text-[var(--tc-muted)] leading-5 mt-0.5">
                         {question.title || "Untitled question"}
                       </p>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-[var(--tc-subtle)] mt-1">
                         {question.topic || "No topic"}
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-[var(--tc-brand-softer)] text-[var(--tc-muted)]">
                         {question.status}
                       </span>
                       {(question.imageUrl || question.boardSnapshotUrl) && (
                         <img
                           src={question.imageUrl || question.boardSnapshotUrl || ""}
                           alt=""
-                          className="h-8 w-8 rounded-md object-cover border border-slate-200 mt-0.5"
+                          className="h-8 w-8 rounded-md object-cover border border-[var(--tc-line)] mt-0.5"
                           loading="lazy"
                         />
                       )}
@@ -693,38 +682,38 @@ Promise.resolve(roleClassrooms)
 
           <Dialog open={!!selectedQuestion} onOpenChange={(open) => !open && setSelectedQuestion(null)}>
             <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-                <DialogTitle className="text-base font-semibold text-slate-800">Question Details</DialogTitle>
+              <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+                <DialogTitle className="text-base font-semibold text-[var(--tc-ink)]">Question Details</DialogTitle>
               </div>
 
               {selectedQuestion && (
                 <div className="p-5 space-y-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Question</p>
-                    <p className="mt-2 text-sm text-slate-700 leading-6">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[var(--tc-subtle)]">Question</p>
+                    <p className="mt-2 text-sm text-[var(--tc-muted)] leading-6">
                       {selectedQuestion.title || "Untitled question"}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Type: {selectedQuestion.questionTypeName || `Type ${selectedQuestion.questionType}`}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Difficulty: {selectedQuestion.difficultyLevelName || `Level ${selectedQuestion.difficultyLevel}`}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Topic: {selectedQuestion.topicName || selectedQuestion.topic || "No topic"}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Status: {selectedQuestion.statusName || `Status ${selectedQuestion.status}`}
                     </span>
                   </div>
 
                   {/* Image / Board Snapshot preview */}
                   {(selectedQuestion.imageUrl || selectedQuestion.boardSnapshotUrl) && (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <p className="text-[11px] font-semibold text-slate-500 px-3 py-2 border-b border-slate-100 bg-white">
+                    <div className="rounded-xl border border-[var(--tc-line)] overflow-hidden bg-[var(--tc-sunken)]">
+                      <p className="text-[11px] font-semibold text-[var(--tc-subtle)] px-3 py-2 border-b border-[var(--tc-line)] bg-white">
                         {selectedQuestion.imageUrl ? "Attached Image" : "Board Snapshot"}
                       </p>
                       <div className="flex items-center justify-center p-3">

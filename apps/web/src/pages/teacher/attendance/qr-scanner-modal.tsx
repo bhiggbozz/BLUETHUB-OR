@@ -170,9 +170,9 @@ const QrScannerModal = ({ open, onClose, onDetected, scanningLabel, scanFeedback
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 p-4">
       <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <ScanLine className="h-4 w-4 text-[#546cdb]" />
+        <div className="flex items-center justify-between border-b border-[var(--tc-line)] px-4 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--tc-ink)]">
+            <ScanLine className="h-4 w-4 text-[var(--tc-brand)]" />
             Scan Student QR
           </div>
           <button
@@ -181,7 +181,7 @@ const QrScannerModal = ({ open, onClose, onDetected, scanningLabel, scanFeedback
               onClose();
               stopScanner();
             }}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-[var(--tc-subtle)] hover:bg-[var(--tc-brand-softer)]"
             aria-label="Close scanner"
           >
             <X className="h-4 w-4" />
@@ -207,21 +207,21 @@ const QrScannerModal = ({ open, onClose, onDetected, scanningLabel, scanFeedback
 
             {starting && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-                <p className="text-xs text-slate-500">Starting camera…</p>
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--tc-subtle)]" />
+                <p className="text-xs text-[var(--tc-subtle)]">Starting camera…</p>
               </div>
             )}
 
             {error && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
                 <CameraOff className="h-10 w-10 text-red-400" />
-                <p className="text-sm font-medium text-slate-700">{error}</p>
+                <p className="text-sm font-medium text-[var(--tc-muted)]">{error}</p>
               </div>
             )}
           </div>
 
           <div className="px-4 py-3">
-            <p className="text-center text-xs text-slate-400">
+            <p className="text-center text-xs text-[var(--tc-subtle)]">
               {scanningLabel ?? "Hold a student QR code up to the camera."}
             </p>
           </div>

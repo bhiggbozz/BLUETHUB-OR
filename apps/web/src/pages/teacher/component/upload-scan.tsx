@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import { ArrowRight, CheckCircle2, FileText, ImagePlus, Loader2, ScanText, Upload, X } from "lucide-react";
@@ -18,7 +18,7 @@ import {
 import { schoolService } from "@/services/school";
 import { questionJobService, type JobQuestionType } from "@/services/question-job";
 import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
-import PageHeader from "@/component/page-header";
+import { TeacherPageHeader } from "./ui/primitives";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface Option { id: string; name: string; }
@@ -83,7 +83,6 @@ const Pick = ({
 // ── Main component ─────────────────────────────────────────────────────────
 const UploadScan = () => {
   const navigate = useNavigate();
-  const outlet = useOutletContext<{ openMobileNav?: () => void } | undefined>();
   const fileRef = useRef<HTMLInputElement>(null);
   const { user, isLoading: authLoading, refreshUser } = useAuthContext();
   const isAdmin = ADMIN_ROLES.includes(user?.roleName ?? "");
@@ -302,12 +301,11 @@ const UploadScan = () => {
 
   const uploadsPath = isAdmin ? "/admin/assessment/my-uploads" : "/teacher/assessments/My-Uploads";
   const header = (
-    <PageHeader
+    <TeacherPageHeader
       title="Extract questions"
       description="Upload a past paper or worksheet and its questions are extracted for you to review."
       icon={ScanText}
-      onMenu={outlet?.openMobileNav}
-      onBack={() => navigate(-1)}
+      back={{ label: "Back", onClick: () => navigate(-1) }}
     />
   );
 
@@ -315,7 +313,7 @@ const UploadScan = () => {
   if (submittedJobId) {
     return (
       <div className="font-poppins">
-        <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+        <div>
           {header}
           <div className="mx-auto max-w-xl p-4 sm:p-6">
             <Card className="items-center gap-4 px-6 py-10 text-center">
@@ -351,7 +349,7 @@ const UploadScan = () => {
 
   return (
     <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+      <div>
         {header}
 
         <div className="mx-auto max-w-6xl p-4 sm:p-6">

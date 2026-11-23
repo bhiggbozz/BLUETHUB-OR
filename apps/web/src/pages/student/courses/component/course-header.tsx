@@ -1,147 +1,67 @@
-import { BookOpen, Clock, FileText, Star, AlertCircle } from "lucide-react";
-import StatPill from "./stat-pill";
-import { useEffect, useMemo, useState } from "react";
-import studentService, { type StudentSubjectLessonsResponse } from "@/services/student";
+import { useMemo } from "react";
 import { AxiosError } from "axios";
-import { useParams } from "react-router-dom";
-import quizService, { type SubjectQuizItemDto } from "@/services/quiz";
+import { BookOpen, FileText, ListChecks, MonitorPlay, UserRound } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { SubjectData } from "../use-subject-data";
+import { subjectHue, subjectIcon } from "../../component/ui/subject-visual";
 
 export function getErrorMessage(error: unknown, fallback: string) {
   if (error instanceof AxiosError) {
-    return (
-      error.response?.data?.responseMessage ??
-      error.response?.data?.message ??
-      error.message ??
-      fallback
-    );
+    return error.response?.data?.responseMessage ?? error.response?.data?.message ?? error.message ?? fallback;
   }
   return error instanceof Error ? error.message : fallback;
 }
 
-function CourseHeaderSkeleton() {
-  return (
-    <div className="relative overflow-hidden bg-[linear-gradient(180deg,#4F61EB,#0038AB)] px-5 py-6 text-white sm:px-8 sm:py-8 font-poppins">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/5 sm:h-56 sm:w-56" />
-      <div className="relative flex items-start justify-between">
-        <div className="w-2/3 space-y-2">
-          <div className="h-7 w-48 animate-pulse rounded bg-white/25" />
-          <div className="h-4 w-32 animate-pulse rounded bg-white/15" />
-        </div>
-      </div>
-      <div className="relative mt-5 flex flex-wrap gap-2">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-7 w-24 animate-pulse rounded-full bg-white/15" />
-        ))}
-      </div>
-    </div>
-  );
-}
+/** Subject hero: name, teacher(s) and real counts from the subject's lessons and quizzes. */
+function CourseHeader({ subjectId, subjectName, data }: { subjectId: string; subjectName?: string; data: SubjectData }) {
+  const { lessons, quizzes, loading } = data;
 
-function CourseHeaderError({ message }: { message: string }) {
-  return (
-    <div className="relative overflow-hidden bg-[linear-gradient(180deg,#4F61EB,#0038AB)] px-5 py-6 text-white sm:px-8 sm:py-8 font-poppins">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/5 sm:h-56 sm:w-56" />
-      <div className="relative flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3">
-        <AlertCircle className="h-5 w-5 shrink-0 text-rose-200" />
-        <div>
-          <p className="text-sm font-semibold">Couldn&apos;t load this subject</p>
-          <p className="text-xs text-white/70">{message}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CourseHeader() {
-  const { subjectId } = useParams();
-  const [subjectSummary, setSubjectSummary] = useState<StudentSubjectLessonsResponse | null>(null);
-  const [quizzes, setQuizzes] = useState<SubjectQuizItemDto[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!subjectId) {
-      setErrorMessage("Subject ID is required");
-      setLoading(false);
-      return;
-    }
-
-    let isMounted = true;
-
-    const loadSummary = async () => {
-      setLoading(true);
-      setErrorMessage(null);
-
-      try {
-        const [lessonsResponse, quizResponse] = await Promise.all([
-          studentService.getLessonsBySubject(subjectId),
-          quizService.getSubjectQuizzes(subjectId),
-        ]);
-
-        if (!isMounted) return;
-
-        if (!lessonsResponse.data.status) {
-          setErrorMessage(lessonsResponse.data.responseMessage ?? "Failed to load subject details");
-          return;
-        }
-
-        setSubjectSummary(lessonsResponse.data.data as unknown as StudentSubjectLessonsResponse);
-        setQuizzes((quizResponse.data.data as unknown as SubjectQuizItemDto[]) ?? []);
-      } catch (error) {
-        if (!isMounted) return;
-        setErrorMessage(getErrorMessage(error, "Something went wrong while loading this subject"));
-      } finally {
-        if (isMounted) setLoading(false);
-      }
+  const stats = useMemo(() => {
+    const teachers = Array.from(new Set(lessons.map((l) => l.teacherName).filter(Boolean)));
+    return {
+      teachers,
+      topics: new Set(lessons.map((l) => l.topicId)).size,
+      files: lessons.reduce((n, l) => n + (l.media?.length ?? 0), 0),
     };
+  }, [lessons]);
 
-    loadSummary();
+  const name = lessons[0]?.subjectName ?? subjectName ?? "Subject";
+  const Icon = subjectIcon(name);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [subjectId]);
-
-  const lessons = subjectSummary?.lessons ?? [];
-
-  const lessonsMedia = useMemo(() => lessons.flatMap((lesson) => lesson.media), [lessons]);
-
-  const uniqueTopicCount = useMemo(
-    () => new Set(lessons.map((lesson) => lesson.topicId)).size,
-    [lessons]
-  );
-
-  if (loading) {
-    return <CourseHeaderSkeleton />;
-  }
-
-  if (errorMessage) {
-    return <CourseHeaderError message={errorMessage} />;
-  }
-
-  const firstLesson = lessons[0];
+  const pills = [
+    { icon: BookOpen, label: `${stats.topics} topic${stats.topics === 1 ? "" : "s"}` },
+    { icon: MonitorPlay, label: `${lessons.length} lesson${lessons.length === 1 ? "" : "s"}` },
+    { icon: FileText, label: `${stats.files} file${stats.files === 1 ? "" : "s"}` },
+    { icon: ListChecks, label: `${quizzes.length} quiz${quizzes.length === 1 ? "" : "zes"}` },
+  ];
 
   return (
-    <div className="relative overflow-hidden bg-[linear-gradient(180deg,#4F61EB,#0038AB)] px-5 py-6 text-white sm:px-8 sm:py-8 font-poppins">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/5 sm:h-56 sm:w-56" />
-      <div className="relative flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">
-            {firstLesson?.subjectName ?? "Untitled Subject"}
-          </h1>
-          <p className="mt-0.5 text-sm text-white/80 sm:text-base">
-            {firstLesson?.teacherName ?? "Teacher unassigned"}
-          </p>
+    <section className={cn("relative overflow-hidden rounded-[22px] bg-gradient-to-br p-6 text-white shadow-[var(--st-shadow-lg)] sm:p-7", subjectHue(subjectId))}>
+      <Icon aria-hidden className="absolute -right-6 -bottom-8 size-48 opacity-10" strokeWidth={1.25} />
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,0.22),transparent_55%)]" />
+      <div className="relative">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/70">Subject</p>
+        <h1 className="st-display mt-1 text-[26px] font-semibold capitalize leading-tight sm:text-[32px]">{name}</h1>
+        {loading ? (
+          <div className="mt-2 h-4 w-40 animate-pulse rounded bg-white/25" />
+        ) : (
+          stats.teachers.length > 0 && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-white/85">
+              <UserRound className="size-4" />
+              {stats.teachers.join(", ")}
+            </p>
+          )
+        )}
+        <div className="mt-5 flex flex-wrap gap-2">
+          {pills.map((p) => (
+            <span key={p.label} className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium ring-1 ring-white/20 backdrop-blur-sm">
+              <p.icon className="size-3.5" />
+              {loading ? <span className="inline-block h-3 w-12 animate-pulse rounded bg-white/25" /> : p.label}
+            </span>
+          ))}
         </div>
       </div>
-
-      <div className="relative mt-5 flex flex-wrap gap-2">
-        <StatPill icon={<BookOpen className="h-3.5 w-3.5" />} label={`${uniqueTopicCount} Topics`} />
-        <StatPill icon={<Clock className="h-3.5 w-3.5" />} label={`${lessons.length} Lessons`} />
-        <StatPill icon={<FileText className="h-3.5 w-3.5" />} label={`${lessonsMedia.length} Media`} />
-        <StatPill icon={<Star className="h-3.5 w-3.5" />} label={`${quizzes.length} Quizzes`} />
-      </div>
-    </div>
+    </section>
   );
 }
 

@@ -36,7 +36,7 @@ const CircleProgress = ({ percent }: { percent: number }) => {
                     className="transition-all duration-500"
                 />
             </svg>
-            <span className="absolute text-xs font-bold text-[#0F0F0E]">{percent}%</span>
+            <span className="absolute text-xs font-bold text-[var(--tc-ink)]">{percent}%</span>
         </div>
     );
 };
@@ -44,7 +44,7 @@ const CircleProgress = ({ percent }: { percent: number }) => {
 const CheckItem = ({ label, checked }: { label: string; checked: boolean }) => (
     <div className="flex items-center gap-2">
         <div className={`w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
-            checked ? "border-[#292382] bg-[#292382]" : "border-gray-300 bg-white"
+            checked ? "border-[var(--tc-brand)] bg-[var(--tc-brand)]" : "border-gray-300 bg-white"
         }`}>
             {checked && (
                 <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
@@ -52,7 +52,7 @@ const CheckItem = ({ label, checked }: { label: string; checked: boolean }) => (
                 </svg>
             )}
         </div>
-        <span className={`text-xs ${checked ? "text-[#0F0F0E]" : "text-[#A0A09C]"}`}>{label}</span>
+        <span className={`text-xs ${checked ? "text-[var(--tc-ink)]" : "text-[var(--tc-subtle)]"}`}>{label}</span>
     </div>
 );
 
@@ -71,35 +71,35 @@ const Completion = ({
     const percent = Math.round((weeksPlanned / totalWeeks) * 100);
 
     return (
-        <div className="border border-[#E8E8E3] bg-white rounded-[14px] p-5 space-y-4">
-            <h2 className="text-[#3A3A3A] font-semibold text-sm">Completion</h2>
+        <div className="border border-[var(--tc-line)] bg-white rounded-[14px] p-5 space-y-4">
+            <h2 className="text-[var(--tc-ink)] font-semibold text-sm">Completion</h2>
 
             {/* Circle + weeks */}
             <div className="flex items-center gap-4">
                 <CircleProgress percent={percent} />
                 <div>
-                    <p className="text-[#0F0F0E] font-bold text-base">
+                    <p className="text-[var(--tc-ink)] font-bold text-base">
                         {weeksPlanned}/{totalWeeks}
                     </p>
-                    <p className="text-[#A0A09C] text-xs">weeks planned</p>
+                    <p className="text-[var(--tc-subtle)] text-xs">weeks planned</p>
                 </div>
             </div>
 
             {/* Stats */}
             <div className="grid grid-cols-2 gap-2">
-                <div className="bg-[#F4F4F0] rounded-[8px] px-3 py-2.5">
-                    <p className="text-[#0F0F0E] font-bold text-base">{totalTopics}</p>
-                    <p className="text-[#A0A09C] text-xs">Total topics</p>
+                <div className="bg-[var(--tc-sunken)] rounded-[8px] px-3 py-2.5">
+                    <p className="text-[var(--tc-ink)] font-bold text-base">{totalTopics}</p>
+                    <p className="text-[var(--tc-subtle)] text-xs">Total topics</p>
                 </div>
-                <div className="bg-[#F4F4F0] rounded-[8px] px-3 py-2.5">
-                    <p className="text-[#0F0F0E] font-bold text-base">{weeksDone}</p>
-                    <p className="text-[#A0A09C] text-xs">Weeks done</p>
+                <div className="bg-[var(--tc-sunken)] rounded-[8px] px-3 py-2.5">
+                    <p className="text-[var(--tc-ink)] font-bold text-base">{weeksDone}</p>
+                    <p className="text-[var(--tc-subtle)] text-xs">Weeks done</p>
                 </div>
             </div>
 
             {/* Checklist */}
             <div className="space-y-2.5">
-                <p className="text-[#3A3A3A] font-semibold text-xs">Checklist</p>
+                <p className="text-[var(--tc-ink)] font-semibold text-xs">Checklist</p>
                 <CheckItem label="Subject & class selected" checked={checks.subjectSelected} />
                 <CheckItem label="Syllabus title added" checked={checks.titleAdded} />
                 <CheckItem label="At least 4 weeks planned" checked={checks.atLeast4Weeks} />

@@ -8,21 +8,24 @@ import {
   Loader2,
   RefreshCw,
   Inbox,
-  AlertCircle,
-  Menu,
+  Search,
+  Upload,
 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
+import { TcBadge, TcEmpty, TcError, TcStat, TeacherPageHeader, tcBtn, tcInput } from "./ui/primitives";
 import { lessonService, type LessonItem, type LessonForClassDto, type LessonMediaDto } from "@/services/lesson";
 import PreClassModal from "./pre-class-modal";
-import { useOutletContext } from "react-router-dom";
 
 const StartClass = () => {
-    const outletContext = useOutletContext<{ openMobileNav?: () => void } | null>();
-  const openMobileNav = outletContext?.openMobileNav ?? (() => {});
   const [lessons, setLessons] = useState<LessonItem[]>([]);
   const [lessonMetaById, setLessonMetaById] = useState<Record<string, LessonForClassDto>>({});
   const [checkingLessonIds, setCheckingLessonIds] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   // Pre-class modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -165,183 +168,138 @@ const StartClass = () => {
     return parts.length > 0 ? parts.join(" - ") : "Lesson Topic";
   };
 
+  const q = query.trim().toLowerCase();
+  const visibleLessons = q
+    ? approvedLessons.filter((l) => {
+        const meta = getLessonMeta(l);
+        return [buildLessonTitle(l), l.aim, meta?.subjectName, l.subjectName, meta?.className, l.className]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q));
+      })
+    : approvedLessons;
+  const subjectCount = new Set(approvedLessons.map((l) => getLessonMeta(l)?.subjectName || l.subjectName).filter(Boolean)).size;
+
   return (
     <>
-      <div className="min-h-screen bg-gray-50/50 p-3 font-poppins">
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <Menu className="lg:hidden  w-5 h-5 text-black inline" onClick={openMobileNav} />
-              <h1 className="text-sm sm:text-xl font-bold text-gray-900 inline ml-3">
-                Start a Class
-              </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Select an approved lesson to begin your live class session
-              </p>
-            </div>
-            <button
-              onClick={fetchLessons}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+      <div>
+        <TeacherPageHeader
+          eyebrow="Classroom"
+          title="Start a class"
+          description="Pick an approved lesson to open the whiteboard and begin recording."
+          icon={Play}
+          actions={
+            <button type="button" onClick={fetchLessons} disabled={loading} className={tcBtn.secondary}>
+              <RefreshCw className={loading ? "animate-spin" : ""} />
               Refresh
             </button>
-          </div>
+          }
+        />
+
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <TcStat label="Approved & ready to teach" value={loading ? "—" : approvedLessons.length} tone="good" icon={CheckCircle2} />
+          <TcStat label="Lessons you've submitted" value={loading ? "—" : lessons.length} tone="brand" icon={BookOpen} />
+          <TcStat label="Subjects ready to teach" value={loading ? "—" : subjectCount} tone="accent" icon={GraduationCap} />
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 text-white">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                <CheckCircle2 size={18} />
-              </div>
-              <span className="text-xs font-medium bg-white/20 px-2 py-1 rounded-full">
-                Ready
-              </span>
-            </div>
-            <p className="md:text-2xl text-base  font-bold">{approvedLessons.length}</p>
-            <p className="text-white/70 text-xs mt-1">Approved lessons ready to teach</p>
-          </div>
+        {!loading && !error && approvedLessons.length > 3 && (
+          <label className="relative mb-5 block max-w-md">
+            <span className="sr-only">Search approved lessons</span>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--tc-subtle)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by topic, subject or class"
+              className={cn(tcInput, "pl-10")}
+            />
+          </label>
+        )}
 
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                <BookOpen size={18} className="text-blue-500" />
-              </div>
-            </div>
-            <p className="md:text-2xl text-base font-bold text-gray-900">{lessons.length}</p>
-            <p className="text-gray-400 text-xs mt-1">Total lessons</p>
-          </div>
-
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
-                <Play size={18} className="text-purple-500" />
-              </div>
-            </div>
-            <p className="md:text-2xl text-base font-bold text-gray-900">0</p>
-            <p className="text-gray-400 text-xs mt-1">Classes taught this week</p>
-          </div>
-        </div>
-
-        {/* Content */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 size={32} className="animate-spin text-chestnut mb-3" />
-            <p className="text-sm text-gray-500">Loading your lessons...</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading lessons">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="tc-card space-y-3 p-5">
+                <div className="tc-skeleton size-11 rounded-xl" />
+                <div className="tc-skeleton h-4 w-3/4" />
+                <div className="tc-skeleton h-3 w-1/2" />
+                <div className="tc-skeleton h-10 w-full rounded-xl" />
+              </div>
+            ))}
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
-              <AlertCircle size={28} className="text-red-400" />
-            </div>
-            <p className="text-sm text-gray-600 mb-4">{error}</p>
-            <button
-              onClick={fetchLessons}
-              className="px-4 py-2 rounded-xl bg-chestnut text-white text-sm font-medium hover:bg-chestnut/90 transition-colors"
-            >
-              Try Again
-            </button>
+          <div className="tc-card p-5">
+            <TcError message={error} onRetry={fetchLessons} />
           </div>
         ) : approvedLessons.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <Inbox size={32} className="text-gray-400" />
-            </div>
-            <p className="text-lg font-semibold text-gray-700 mb-1">
-              No approved lessons
-            </p>
-            <p className="text-sm text-gray-400 max-w-sm">
-              Submit a lesson for approval first. Once approved, it will appear here ready to teach.
-            </p>
+          <div className="tc-card">
+            <TcEmpty
+              icon={Inbox}
+              title="No approved lessons yet"
+              hint="Submit a lesson for approval. Once it's approved it appears here, ready to teach."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link to="/teacher/my-lessons" className={tcBtn.secondary}>
+                    My lessons
+                  </Link>
+                  <Link to="/teacher/submit-lesson" className={tcBtn.primary}>
+                    <Upload />
+                    Submit a lesson
+                  </Link>
+                </div>
+              }
+            />
           </div>
+        ) : visibleLessons.length === 0 ? (
+          <div className="tc-card px-5 py-10 text-center text-sm text-[var(--tc-subtle)]">No approved lessons match “{query}”.</div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {approvedLessons.map((lesson) => {
+          <motion.ul variants={stagger(0.05)} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleLessons.map((lesson) => {
               const lessonMeta = getLessonMeta(lesson);
               const isChecking = checkingLessonIds[lesson.id] === true;
-
               return (
-              <div
-                key={lesson.id}
-                className="bg-white rounded-2xl border border-gray-100 hover:shadow-lg hover:border-emerald-200 overflow-hidden transition-all group"
-              >
-                {/* Green accent bar */}
-                <div className="h-1.5 bg-gradient-to-r from-emerald-400 to-emerald-500" />
-
-                <div className="p-5">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0 group-hover:bg-emerald-100 transition-colors">
-                      <CheckCircle2 size={22} className="text-emerald-500" />
+                <motion.li key={lesson.id} variants={fadeUp} className="tc-card group flex flex-col overflow-hidden transition-shadow hover:shadow-[var(--tc-shadow-lg)]">
+                  <div className="h-1 bg-gradient-to-r from-[var(--tc-brand)] via-[var(--tc-glow)] to-[var(--tc-accent)]" />
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <span className="flex size-11 items-center justify-center rounded-xl bg-[var(--tc-brand-soft)] text-[var(--tc-brand)]">
+                        <BookOpen className="size-5" />
+                      </span>
+                      <TcBadge tone="good">
+                        <CheckCircle2 />
+                        Approved
+                      </TcBadge>
                     </div>
-                    <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full uppercase tracking-wider">
-                      Approved
-                    </span>
+
+                    <h3 className="mb-1.5 line-clamp-2 text-[15px] font-semibold text-[var(--tc-ink)]">{buildLessonTitle(lesson)}</h3>
+                    {lesson.aim && <p className="mb-4 line-clamp-2 text-xs text-[var(--tc-subtle)]">{lesson.aim}</p>}
+
+                    <div className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--tc-muted)]">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--tc-sunken)] px-2 py-1">
+                        <BookOpen className="size-3" />
+                        {lessonMeta?.subjectName || lesson.subjectName || "Subject"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--tc-sunken)] px-2 py-1">
+                        <GraduationCap className="size-3" />
+                        {lessonMeta?.className || lesson.className || "Class"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--tc-sunken)] px-2 py-1">
+                        <Calendar className="size-3" />
+                        {formatDate(lesson.approvedAt || lesson.createdAt)}
+                      </span>
+                    </div>
+
+                    <button type="button" onClick={() => handleStartClass(lesson)} disabled={isChecking} className={cn(tcBtn.primary, "mt-auto w-full")}>
+                      {isChecking ? <Loader2 className="animate-spin" /> : <Play />}
+                      {isChecking ? "Preparing…" : "Start class"}
+                    </button>
                   </div>
-
-                  {/* Topic */}
-                  <h3 className="font-medium text-gray-900 text-base mb-2 line-clamp-2">
-                    {buildLessonTitle(lesson)}
-                  </h3>
-
-                  {/* Aim preview */}
-                  {lesson.aim && (
-                    <p className="text-xs font-medium text-gray-400 mb-4 line-clamp-2">
-                      {lesson.aim}
-                    </p>
-                  )}
-
-                  {/* Meta */}
-                  <div className="flex flex-wrap items-center gap-2 mb-4 text-xs text-gray-500">
-                    <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded-md">
-                      <BookOpen size={12} />
-                      {lessonMeta?.subjectName || lesson.subjectName || "Subject"}
-                    </span>
-                    <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded-md">
-                      <GraduationCap size={12} />
-                      {lessonMeta?.className || lesson.className || "Class"}
-                    </span>
-                    <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded-md">
-                      <Calendar size={12} />
-                      {formatDate(lesson.approvedAt || lesson.createdAt)}
-                    </span>
-                  </div>
-
-                  {/* Start Button */}
-                  <button
-                    onClick={() => handleStartClass(lesson)}
-                    disabled={isChecking}
-                    className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md text-white text-sm font-medium transition-all ${
-                      isChecking
-                        ? "bg-gray-300 cursor-not-allowed"
-                        : "bg-gradient-to-r from-chestnut to-chestnut/90 hover:from-chestnut/90 hover:to-chestnut/80 shadow-lg shadow-chestnut/20"
-                    }`}
-                  >
-                    {isChecking ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Loading...
-                      </>
-                    ) : (
-                      <>
-                        <Play size={16} />
-                        Start Class
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
+                </motion.li>
               );
             })}
-          </div>
+          </motion.ul>
         )}
       </div>
 
-      {/* Pre-Class Modal */}
       <PreClassModal
         open={modalOpen}
         onOpenChange={setModalOpen}

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { AlertCircle, Heart, Loader2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { HeartHandshake } from "lucide-react";
+import { stagger } from "@/utils/motion";
+import { EmptyState, PageHeader, PanelError, SkeletonRows, StatChip } from "../component/ui/primitives";
 import type { RootState } from "@/store";
 import { setQuizzes } from "@/store/parent-quiz-slice";
 import parentQuizService from "@/services/parent-quiz";
@@ -16,6 +19,7 @@ const StudentParentQuizList = () => {
   const quizzes = useSelector((s: RootState) => s.parentQuiz.quizzes);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,49 +40,39 @@ const StudentParentQuizList = () => {
     return () => {
       cancelled = true;
     };
-  }, [dispatch]);
+  }, [dispatch, nonce]);
 
   const sorted = useMemo(
     () => [...quizzes].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [quizzes],
   );
 
+  const toDo = quizzes.filter((q) => q.status !== "Completed").length;
+
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <div className="flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-100 text-pink-600">
-          <Heart className="h-4 w-4" />
-        </span>
-        <div>
-          <h1 className="text-lg font-bold text-[#12122A]">From your parent</h1>
-          <p className="text-xs text-slate-500">Practice quizzes your parent set just for you.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader eyebrow="From your parent" title="Practice quizzes" description="Practice quizzes your parent set just for you.">
+        {!loading && quizzes.length > 0 && <StatChip label="to do" value={toDo} tone="brand" />}
+      </PageHeader>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-slate-400">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          <span className="text-sm">Loading…</span>
+        <div className="st-card p-5">
+          <SkeletonRows rows={3} />
         </div>
       ) : error ? (
-        <div className="flex items-start gap-3 rounded-xl bg-rose-50 p-4">
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
-          <p className="text-sm text-rose-600">{error}</p>
+        <div className="st-card p-5">
+          <PanelError message={error} onRetry={() => setNonce((n) => n + 1)} />
         </div>
       ) : sorted.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 py-14 text-center">
-          <Heart className="h-7 w-7 text-slate-300" />
-          <p className="text-sm font-semibold text-slate-500">Nothing here yet</p>
-          <p className="max-w-xs text-xs text-slate-400">
-            When your parent sets you a practice quiz it will appear here.
-          </p>
+        <div className="st-card">
+          <EmptyState icon={HeartHandshake} title="Nothing here yet" hint="When your parent sets you a practice quiz, it will appear here." />
         </div>
       ) : (
-        <div className="space-y-3">
+        <motion.ul variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-3">
           {sorted.map((quiz) => (
             <QuizCard key={quiz.id} quiz={quiz} />
           ))}
-        </div>
+        </motion.ul>
       )}
     </div>
   );

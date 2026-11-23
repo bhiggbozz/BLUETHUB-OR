@@ -463,21 +463,21 @@ const jobResult = await questionJobService.submitJob(formData);
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--tc-line)]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-purple-600" />
             </div>
             <div>
-              <h2 className="font-bold text-gray-900">Scan Questions</h2>
-              <p className="text-xs text-gray-500">Automatic extraction</p>
+              <h2 className="font-bold text-[var(--tc-ink)]">Scan Questions</h2>
+              <p className="text-xs text-[var(--tc-subtle)]">Automatic extraction</p>
             </div>
           </div>
           <button
             onClick={handleClose}
-            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200"
+            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--tc-brand-softer)] active:bg-gray-200"
           >
-            <X className="w-5 h-5 text-gray-500" />
+            <X className="w-5 h-5 text-[var(--tc-subtle)]" />
           </button>
         </div>
 
@@ -488,11 +488,11 @@ const jobResult = await questionJobService.submitJob(formData);
               {/* Subject Selection */}
               {(subjects.length > 1 || assignmentPairs.length > 0) && (
                 <div>
-                  <label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <label className="text-sm font-medium text-[var(--tc-muted)] mb-2 block">
                     Select Subject
                   </label>
                   <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                    <SelectTrigger className="h-12 rounded-xl bg-gray-50 border-gray-200">
+                    <SelectTrigger className="h-12 rounded-xl bg-[var(--tc-sunken)] border-[var(--tc-line)]">
                       <SelectValue placeholder="Choose a subject" />
                     </SelectTrigger>
                     <SelectContent>
@@ -508,7 +508,7 @@ const jobResult = await questionJobService.submitJob(formData);
 
               {/* Classroom Selection */}
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-2 block">
+                <label className="text-sm font-medium text-[var(--tc-muted)] mb-2 block">
                   Select Classroom
                 </label>
                 <Select
@@ -516,7 +516,7 @@ const jobResult = await questionJobService.submitJob(formData);
                   onValueChange={setSelectedClassroom}
                   disabled={!selectedSubject || classrooms.length === 0}
                 >
-                  <SelectTrigger className="h-12 rounded-xl bg-gray-50 border-gray-200">
+                  <SelectTrigger className="h-12 rounded-xl bg-[var(--tc-sunken)] border-[var(--tc-line)]">
                     <SelectValue
                       placeholder={
                         !selectedSubject
@@ -539,7 +539,7 @@ const jobResult = await questionJobService.submitJob(formData);
 
               {/* Topic Selection */}
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-2 block">
+                <label className="text-sm font-medium text-[var(--tc-muted)] mb-2 block">
                   Select Topic
                 </label>
                 <Select
@@ -547,7 +547,7 @@ const jobResult = await questionJobService.submitJob(formData);
                   onValueChange={setTopicId}
                   disabled={!selectedClassroom || topics.length === 0}
                 >
-                  <SelectTrigger className="h-12 rounded-xl bg-gray-50 border-gray-200">
+                  <SelectTrigger className="h-12 rounded-xl bg-[var(--tc-sunken)] border-[var(--tc-line)]">
                     <SelectValue
                       placeholder={
                         topicsLoading
@@ -572,7 +572,7 @@ const jobResult = await questionJobService.submitJob(formData);
 
               {/* Subtopic Selection */}
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-2 block">
+                <label className="text-sm font-medium text-[var(--tc-muted)] mb-2 block">
                   Select Subtopic
                 </label>
                 <Select
@@ -580,7 +580,7 @@ const jobResult = await questionJobService.submitJob(formData);
                   onValueChange={setSubtopicId}
                   disabled={!topicId || subtopics.length === 0}
                 >
-                  <SelectTrigger className="h-12 rounded-xl bg-gray-50 border-gray-200">
+                  <SelectTrigger className="h-12 rounded-xl bg-[var(--tc-sunken)] border-[var(--tc-line)]">
                     <SelectValue
                       placeholder={
                         subtopicsLoading
@@ -605,7 +605,7 @@ const jobResult = await questionJobService.submitJob(formData);
 
               {/* Question Type Selection */}
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-2 block">
+                <label className="text-sm font-medium text-[var(--tc-muted)] mb-2 block">
                   Question Type
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -618,7 +618,7 @@ const jobResult = await questionJobService.submitJob(formData);
                         "h-11 rounded-xl text-sm font-semibold border-2 transition-all",
                         questionType === type
                           ? "border-purple-600 bg-purple-50 text-purple-700"
-                          : "border-gray-200 text-gray-500 hover:border-gray-300"
+                          : "border-[var(--tc-line)] text-[var(--tc-subtle)] hover:border-[var(--tc-line-strong)]"
                       )}
                     >
                       {type === "TrueFalse" ? "True/False" : type}
@@ -637,7 +637,7 @@ const jobResult = await questionJobService.submitJob(formData);
               {/* File Selection */}
               {!selectedFile ? (
                 <div className="space-y-3">
-                  <label className="text-sm font-medium text-gray-700 block">
+                  <label className="text-sm font-medium text-[var(--tc-muted)] block">
                     Upload Question Image
                   </label>
 
@@ -667,12 +667,12 @@ const jobResult = await questionJobService.submitJob(formData);
                     {/* File Browser */}
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex flex-col items-center gap-3 p-5 sm:p-6 bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl border-2 border-dashed border-gray-200 active:scale-[0.98] transition-transform"
+                      className="flex flex-col items-center gap-3 p-5 sm:p-6 bg-gradient-to-br from-[var(--tc-sunken)] to-[var(--tc-canvas)] rounded-2xl border-2 border-dashed border-[var(--tc-line)] active:scale-[0.98] transition-transform"
                     >
                       <div className="w-14 h-14 rounded-2xl bg-gray-600 flex items-center justify-center shadow-lg shadow-gray-500/20">
                         <FolderOpen className="w-7 h-7 text-white" />
                       </div>
-                      <span className="text-sm font-semibold text-gray-700">
+                      <span className="text-sm font-semibold text-[var(--tc-muted)]">
                         Browse Files
                       </span>
                     </button>
@@ -685,18 +685,18 @@ const jobResult = await questionJobService.submitJob(formData);
                     />
                   </div>
 
-                  <p className="text-center text-xs text-gray-400 pt-1">
+                  <p className="text-center text-xs text-[var(--tc-subtle)] pt-1">
                     Supports JPEG, PNG, HEIC, PDF • Photos are optimized automatically • PDF max 15MB
                   </p>
                 </div>
               ) : (
                 // File Preview
                 <div className="space-y-4">
-                  <label className="text-sm font-medium text-gray-700 block">
+                  <label className="text-sm font-medium text-[var(--tc-muted)] block">
                     Selected File
                   </label>
 
-                  <div className="relative rounded-2xl overflow-hidden bg-gray-100">
+                  <div className="relative rounded-2xl overflow-hidden bg-[var(--tc-brand-softer)]">
                     {isImage && previewUrl ? (
                       <img
                         src={previewUrl}
@@ -705,8 +705,8 @@ const jobResult = await questionJobService.submitJob(formData);
                       />
                     ) : (
                       <div className="w-full h-52 sm:h-60 flex flex-col items-center justify-center">
-                        <FileText className="w-12 h-12 text-gray-400 mb-2" />
-                        <span className="text-sm text-gray-500">PDF Document</span>
+                        <FileText className="w-12 h-12 text-[var(--tc-subtle)] mb-2" />
+                        <span className="text-sm text-[var(--tc-subtle)]">PDF Document</span>
                       </div>
                     )}
 
@@ -723,7 +723,7 @@ const jobResult = await questionJobService.submitJob(formData);
                   </div>
 
                   {/* File Info */}
-                  <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                  <div className="flex items-center gap-3 p-3 bg-[var(--tc-sunken)] rounded-xl">
                     <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
                       {isImage ? (
                         <FileImage className="w-5 h-5 text-purple-600" />
@@ -732,10 +732,10 @@ const jobResult = await questionJobService.submitJob(formData);
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 text-sm truncate">
+                      <p className="font-medium text-[var(--tc-ink)] text-sm truncate">
                         {selectedFile.name}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-[var(--tc-subtle)]">
                         {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
                       </p>
                     </div>
@@ -801,8 +801,8 @@ const jobResult = await questionJobService.submitJob(formData);
                   </span>
                 </div>
               </div>
-              <p className="font-semibold text-gray-900 text-lg">Uploading...</p>
-              <p className="text-gray-500 text-sm mt-1">Please wait</p>
+              <p className="font-semibold text-[var(--tc-ink)] text-lg">Uploading...</p>
+              <p className="text-[var(--tc-subtle)] text-sm mt-1">Please wait</p>
             </div>
           )}
 
@@ -812,8 +812,8 @@ const jobResult = await questionJobService.submitJob(formData);
               <div className="w-20 h-20 bg-purple-100 rounded-3xl flex items-center justify-center mb-5">
                 <Loader2 className="w-10 h-10 text-purple-600 animate-spin" />
               </div>
-              <p className="font-semibold text-gray-900 text-lg">Processing...</p>
-              <p className="text-gray-500 text-sm mt-1">Starting automatic extraction</p>
+              <p className="font-semibold text-[var(--tc-ink)] text-lg">Processing...</p>
+              <p className="text-[var(--tc-subtle)] text-sm mt-1">Starting automatic extraction</p>
             </div>
           )}
 
@@ -823,8 +823,8 @@ const jobResult = await questionJobService.submitJob(formData);
               <div className="w-20 h-20 bg-green-100 rounded-3xl flex items-center justify-center mb-5">
                 <CheckCircle2 className="w-10 h-10 text-green-600" />
               </div>
-              <p className="font-semibold text-gray-900 text-lg">Submitted!</p>
-              <p className="text-gray-500 text-sm mt-1 text-center">
+              <p className="font-semibold text-[var(--tc-ink)] text-lg">Submitted!</p>
+              <p className="text-[var(--tc-subtle)] text-sm mt-1 text-center">
                 We'll notify you when extraction is complete
               </p>
             </div>
@@ -836,7 +836,7 @@ const jobResult = await questionJobService.submitJob(formData);
               <div className="w-20 h-20 bg-red-100 rounded-3xl flex items-center justify-center mb-5">
                 <AlertTriangle className="w-10 h-10 text-red-600" />
               </div>
-              <p className="font-semibold text-gray-900 text-lg">Upload Failed</p>
+              <p className="font-semibold text-[var(--tc-ink)] text-lg">Upload Failed</p>
               <p className="text-red-600 text-sm mt-1 text-center px-4">
                 {errorMessage}
               </p>
