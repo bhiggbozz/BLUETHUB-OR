@@ -11,7 +11,6 @@ import {
   BOARD_COORD_SPACE,
   ERASER_WIDTH_UNITS,
   WIDTH_UNITS,
-  clampAspect,
   fitBoard,
   normX,
   normY,
@@ -107,11 +106,10 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
   const stageH = dimensions.height;
 
   // ── Board shape ───────────────────────────────────────────────────────────
-  // 1. The newest normalized stroke's ratio wins (locks the board for everyone).
-  // 2. An empty board: the owner uses their own area's shape; a viewer has
-  //    nothing to show yet, so the default.
-  // 3. Strokes but none carrying a ratio (legacy pixel strokes): keep whatever
-  //    shape was last used so nothing jumps.
+  // Every board is the shared 16:9 (BOARD_ASPECT) for teacher and students
+  // alike, whatever device they use — a device only changes how big it's drawn.
+  // Strokes still carry their ratio: if a board already holds strokes drawn
+  // at another shape (before this change), that shape is kept so they line up.
   const strokesAspect = useMemo(() => {
     for (let i = strokes.length - 1; i >= 0; i--) {
       const s = strokes[i];
@@ -119,15 +117,7 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
     }
     return null;
   }, [strokes]);
-  const lastAspectRef = useRef<number | null>(null);
-  const aspect =
-    strokesAspect ??
-    (strokes.length === 0
-      ? canDraw
-        ? clampAspect(stageW, stageH)
-        : BOARD_ASPECT
-      : (lastAspectRef.current ?? BOARD_ASPECT));
-  lastAspectRef.current = aspect;
+  const aspect = strokesAspect ?? BOARD_ASPECT;
 
   // Largest rectangle of `aspect` that fits, centred; the rest is letterbox.
   const board = useMemo(() => fitBoard(stageW, stageH, aspect), [stageW, stageH, aspect]);
