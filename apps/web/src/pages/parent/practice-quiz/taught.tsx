@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { motion } from "framer-motion";
@@ -129,11 +130,10 @@ function Taught({ child }: { child: ParentChild }) {
         <label htmlFor="taught-scope" className="text-[12px] font-semibold text-(--pp-text)">
           Showing
         </label>
-        <select
+        <FormSelect
           id="taught-scope"
           value={termIdOverride ?? (sessionWide ? "session" : "current")}
-          onChange={(e) => {
-            const value = e.target.value;
+          onValueChange={(value) => {
             if (value === "current") {
               setTermIdOverride(null);
               setSessionWide(false);
@@ -145,18 +145,13 @@ function Taught({ child }: { child: ParentChild }) {
               setSessionWide(false);
             }
           }}
+          options={[
+            { value: "current", label: "This term" },
+            ...currentSessionTerms.map((term) => ({ value: term.id, label: term.name })),
+            { value: "session", label: "Whole session", disabled: !taught },
+          ]}
           className="pp-input h-9 w-auto text-[13px]"
-        >
-          <option value="current">This term</option>
-          {currentSessionTerms.map((term) => (
-            <option key={term.id} value={term.id}>
-              {term.name}
-            </option>
-          ))}
-          <option value="session" disabled={!taught}>
-            Whole session
-          </option>
-        </select>
+        />
       </div>
 
       {loading && !taught ? (

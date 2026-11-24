@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { NavLink, useOutletContext } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { AxiosError } from "axios";
-import { AlertCircle, CheckCircle2, Info, Link2, Menu, Search, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Link2, Search, UserPlus, UsersRound } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 
 /** Backend cap: active students linked to one parent account. */
 export const MAX_STUDENTS_PER_PARENT = 10;
@@ -23,56 +25,34 @@ const TABS = [
 ];
 
 /**
- * Shell shared by the three parent pages: the admin's chestnut header, then a
- * tab row so every parent task is one click away from the others.
+ * Shell shared by the three parent pages: the workspace page header, then a
+ * task switcher so every parent task is one click from the others.
  */
-export function ParentPageShell({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
-
+export function ParentPageShell({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <header className="bg-chestnut px-5 pt-5 pb-0 dark:bg-chestnut/20">
-          <div className="flex items-start gap-3">
-            <button type="button" onClick={openMobileNav} className="mt-0.5 text-white lg:hidden" aria-label="Open navigation">
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">Parents</p>
-              <h1 className="mt-1 text-lg font-semibold text-white">{title}</h1>
-              <p className="mt-1 max-w-2xl text-xs text-white/70">{description}</p>
-            </div>
-          </div>
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader eyebrow="Parents" title={title} description={description} icon={UsersRound} />
 
-          <nav aria-label="Parent tasks" className="-mx-1 mt-5 flex gap-1 overflow-x-auto">
-            {TABS.map((t) => (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                end={t.end}
-                className={({ isActive }) =>
-                  `inline-flex shrink-0 items-center gap-2 rounded-t-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
-                    isActive ? "bg-background text-foreground" : "text-white/70 hover:bg-white/10 hover:text-white"
-                  }`
-                }
-              >
-                <t.icon className="h-3.5 w-3.5" />
-                {t.label}
-              </NavLink>
-            ))}
-          </nav>
-        </header>
+      <nav aria-label="Parent tasks" className="mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-[var(--tc-line)] bg-[var(--tc-surface)] p-1 shadow-[var(--tc-shadow-sm)] sm:inline-flex">
+        {TABS.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            className={({ isActive }) =>
+              cn(
+                "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                isActive ? "bg-[var(--tc-brand)] text-white" : "text-[var(--tc-muted)] hover:bg-[var(--tc-brand-softer)] hover:text-[var(--tc-ink)]",
+              )
+            }
+          >
+            <t.icon className="size-4" />
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
 
-        <div className="mx-auto max-w-5xl p-4 sm:p-6">{children}</div>
-      </div>
+      <div className="mx-auto max-w-5xl">{children}</div>
     </div>
   );
 }
@@ -80,9 +60,9 @@ export function ParentPageShell({
 type Tone = "success" | "error" | "info";
 
 const toneCls: Record<Tone, string> = {
-  success: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300",
-  error: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300",
-  info: "border-chestnut/15 bg-chestnut/5 text-foreground",
+  success: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  error: "border-rose-200 bg-rose-50 text-rose-700",
+  info: "border-[var(--tc-brand)]/15 bg-[var(--tc-brand-softer)] text-[var(--tc-ink)]",
 };
 const toneIcon = { success: CheckCircle2, error: AlertCircle, info: Info };
 
@@ -90,11 +70,11 @@ const toneIcon = { success: CheckCircle2, error: AlertCircle, info: Info };
 export function Notice({ tone, title, children }: { tone: Tone; title?: ReactNode; children?: ReactNode }) {
   const Icon = toneIcon[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${toneCls[tone]}`}>
-      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone === "info" ? "text-chestnut" : ""}`} />
-      <div className="min-w-0 text-sm">
+    <div role={tone === "error" ? "alert" : "status"} className={cn("flex items-start gap-3 rounded-xl border px-4 py-3", toneCls[tone])}>
+      <Icon className={cn("mt-0.5 size-4 shrink-0", tone === "info" && "text-[var(--tc-brand)]")} />
+      <div className="min-w-0 text-[13px]">
         {title && <p className="font-semibold">{title}</p>}
-        {children && <div className={`text-xs ${title ? "mt-1" : ""} opacity-90`}>{children}</div>}
+        {children && <div className={cn("text-[12.5px] opacity-90", title && "mt-1")}>{children}</div>}
       </div>
     </div>
   );
@@ -105,9 +85,10 @@ export function ParentAvatar({ first, last, size = "md" }: { first?: string; las
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full bg-chestnut/10 font-semibold text-chestnut ring-1 ring-chestnut/15 ${
-        size === "sm" ? "h-8 w-8 text-[11px]" : "h-10 w-10 text-xs"
-      }`}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full bg-[var(--tc-brand)] font-bold text-white",
+        size === "sm" ? "size-8 text-[11px]" : "size-10 text-xs",
+      )}
     >
       {initials(first, last)}
     </span>
@@ -120,14 +101,14 @@ export function SlotMeter({ used }: { used: number }) {
   const full = used >= MAX_STUDENTS_PER_PARENT;
   return (
     <div>
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-[11.5px] text-[var(--tc-subtle)]">
         <span>Linked students</span>
-        <span className={`tabular-nums font-semibold ${full ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
+        <span className={cn("tc-num font-semibold", full ? "text-amber-600" : "text-[var(--tc-ink)]")}>
           {used} / {MAX_STUDENTS_PER_PARENT}
         </span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-chestnut/10">
-        <div className={`h-full rounded-full ${full ? "bg-amber-500" : "bg-chestnut"}`} style={{ width: `${pct}%` }} />
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--tc-brand-soft)]">
+        <div className={cn("h-full rounded-full transition-[width] duration-500", full ? "bg-amber-500" : "bg-[var(--tc-brand)]")} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { AlertCircle, ArrowRight, ImageIcon, Loader2, Palette, RotateCw, Settings, ShieldCheck, Sparkles, Video } from "lucide-react";
 import {
@@ -17,7 +17,7 @@ import {
   Skeleton,
   Switch,
 } from "@bluethub/ui-kit";
-import PageHeader from "@/component/page-header";
+import { WorkspacePageHeader, tcBtn } from "@/pages/teacher/component/ui/primitives";
 import { schoolFeaturesService, LIVE_CLASS_FEATURE_KEY, type SchoolFeatureDto } from "@/services/school-features";
 import { AI_IMAGE_FEATURE_KEY } from "@/services/image-generation";
 import { getErrorMessage } from "@/utils/errors";
@@ -56,7 +56,6 @@ const KNOWN_FEATURES: KnownFeature[] = [
 type FlagState = Record<string, boolean | null>;
 
 const AdminSettings = () => {
-  const outletContext = useOutletContext<{ openMobileNav?: () => void } | null>();
   const school = localData.retrieve("schoolInfo") as { schoolName?: string; logoUrl?: string } | null;
 
   const [flags, setFlags] = useState<FlagState>({});
@@ -130,27 +129,20 @@ const AdminSettings = () => {
   const enabledCount = KNOWN_FEATURES.filter((f) => flags[f.key] === true).length;
 
   return (
-    <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <PageHeader
+    <div className="font-poppins mx-auto max-w-3xl pb-6">
+      <div>
+        <WorkspacePageHeader eyebrow="Account"
           title="School settings"
           description="Features and options that apply to your whole school."
           icon={Settings}
-          onMenu={outletContext?.openMobileNav}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              disabled={loading}
-              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
+            <button type="button" onClick={() => void load()} disabled={loading} className={tcBtn.secondary}>
               <RotateCw className={loading ? "animate-spin" : ""} /> Refresh
-            </Button>
+            </button>
           }
         />
 
-        <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+        <div className="space-y-5">
           {/* ── School ── */}
           <Card className="flex-row items-center gap-4 p-4 sm:p-5">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-white">

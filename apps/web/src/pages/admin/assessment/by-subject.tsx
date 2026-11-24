@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
 import { BookOpen } from "lucide-react";
 import { Card, Skeleton } from "@bluethub/ui-kit";
 import { schoolService } from "@/services/school";
@@ -9,7 +8,7 @@ import {
   type SubjectClassroomPerformanceDto,
   type SubjectTopicPerformanceDto,
 } from "@/services/performance";
-import PageHeader from "@/component/page-header";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 import { FilterSelect, PASS_MARK, Stat, StudentResultsList, fmtPercent, normalizeStudent, scoreTone, useClassrooms } from "./shared";
 
 interface SubjectInfo {
@@ -22,7 +21,6 @@ interface SubjectInfo {
  * weakest, and each student's attempts in that subject.
  */
 const AssessmentBySubject = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const { classrooms, loading: loadingClasses, selectedId: classroomId, setSelectedId: setClassroomId } = useClassrooms();
   const [subjects, setSubjects] = useState<SubjectInfo[]>([]);
   const [subjectId, setSubjectId] = useState("");
@@ -98,10 +96,10 @@ const AssessmentBySubject = () => {
   );
 
   return (
-    <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <PageHeader title="Results by subject" description="How a class is doing in one subject, topic by topic." icon={BookOpen} onMenu={openMobileNav} />
-        <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
+    <div className="font-poppins mx-auto max-w-5xl pb-6">
+      <div>
+        <WorkspacePageHeader eyebrow="Assessment results" title="Results by subject" description="How a class is doing in one subject, topic by topic." icon={BookOpen} />
+        <div className="space-y-4">
           <Card className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
             <FilterSelect
               label="Class"

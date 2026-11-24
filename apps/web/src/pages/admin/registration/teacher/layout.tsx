@@ -1,19 +1,16 @@
-import { Outlet } from "react-router-dom"
-import { MobileNav } from "../../side-bar"
-import { useState } from "react";
+import { Outlet, useOutletContext } from "react-router-dom";
 
+/**
+ * Teacher registration section. The admin shell owns the mobile nav sheet, so
+ * this forwards its `openMobileNav` context instead of mounting a second drawer.
+ */
 const Teacherlayout = () => {
-    const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    const context = useOutletContext<{ openMobileNav: () => void }>();
     return (
-        <div>
-            <div>
-                <MobileNav isOpen={mobileNavOpen} setIsOpen={setMobileNavOpen} />
-            </div>
-            <div className="flex-1 overflow-hidden">
-                <Outlet context={{ openMobileNav: () => setMobileNavOpen(true) }} />
-            </div>
+        <div className="flex-1 overflow-hidden">
+            <Outlet context={context} />
         </div>
-    )
-}
+    );
+};
 
-export default Teacherlayout
+export default Teacherlayout;

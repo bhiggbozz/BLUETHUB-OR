@@ -1,9 +1,22 @@
-import { Button, Dialog, DialogContent, DialogTitle, Input, Label } from "@bluethub/ui-kit";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
+import { Check, GraduationCap, Info, Loader2, Plus, Save, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+} from "@bluethub/ui-kit";
 import { authService } from "@/services/auth";
 import { schoolService } from "@/services/school";
-import { ArrowLeft, BookOpen, GraduationCap, LayoutGrid, Loader2, Plus, Save, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { TcBadge, TcError, TcSkeletonRows, WorkspacePageHeader, tcBtn, tcInput, tcSelect } from "@/pages/teacher/component/ui/primitives";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -213,12 +226,6 @@ const TeacherEditProfile = () => {
   };
 
   // ── assignment helpers ─────────────────────────────────────────────────────
-  const removeClassroom = (classroomId: string) => {
-    setKeptClassrooms((prev) =>
-      prev.filter((c) => c.classroomId !== classroomId),
-    );
-  };
-
   const removeSubject = (classroomId: string, subjectId: string) => {
     setKeptClassrooms((prev) =>
       prev.map((c) =>
@@ -388,299 +395,179 @@ const TeacherEditProfile = () => {
   };
 
   // ── render ─────────────────────────────────────────────────────────────────
-  return (
-    <div className="px-4 sm:px-6 py-5 font-poppins">
-      <div className=" space-y-5">
-        {/* header */}
-        <div className="rounded-md bg-chestnut px-6 py-4 text-white">
-          <h1 className="text-base sm:text-lg font-semibold">{pageTitle}</h1>
-          <p className="mt-0.5 text-xs sm:text-sm text-white/80">
-            Update profile details or manage assignments below.
-          </p>
+  const back = { to: "/admin/registration/teacher", label: "Teachers & staff" };
+  const fullName = userData ? `${userData.firstName} ${userData.lastName}`.trim() : "";
+  const notice = (msg: { type: string; text: string }) =>
+    msg.text ? (
+      <p
+        role={msg.type === "success" ? "status" : "alert"}
+        className={cn(
+          "flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[12.5px]",
+          msg.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700",
+        )}
+      >
+        {msg.type === "success" ? <Check className="mt-0.5 size-4 shrink-0" /> : <Info className="mt-0.5 size-4 shrink-0" />}
+        {msg.text}
+      </p>
+    ) : null;
+
+  if (loading) {
+    return (
+      <div className="font-poppins pb-6">
+        <WorkspacePageHeader eyebrow="Teachers & staff" title={pageTitle} icon={GraduationCap} back={back} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="tc-card p-5"><TcSkeletonRows rows={4} /></div>
+          <div className="tc-card p-5"><TcSkeletonRows rows={4} /></div>
         </div>
+      </div>
+    );
+  }
 
-        <Link
-          to="/admin/registration/teacher"
-          className="inline-flex items-center gap-2 text-sm font-medium text-chestnut hover:text-chestnut/80"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Teacher Registration
-        </Link>
+  if (errorMsg || !userData) {
+    return (
+      <div className="font-poppins pb-6">
+        <WorkspacePageHeader eyebrow="Teachers & staff" title={pageTitle} icon={GraduationCap} back={back} />
+        <TcError
+          message={errorMsg === "Missing user id." ? "No staff member was chosen. Open someone from Teachers & staff and choose Edit." : errorMsg || "Unable to load this profile."}
+          onRetry={errorMsg === "Missing user id." ? undefined : () => window.location.reload()}
+        />
+      </div>
+    );
+  }
 
-        {/* loading / global error */}
-        {loading && (
-          <div className="flex items-center gap-2 text-slate-500 py-6">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading profile…
-          </div>
-        )}
+  return (
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="Teachers & staff"
+        title={fullName || pageTitle}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">@{userData.userName}</span>
+            <TcBadge tone="brand">{userData.roleName ?? roleLabel[rolePath ?? ""] ?? "Staff"}</TcBadge>
+            <TcBadge tone={userData.isActive ? "good" : "neutral"}>{userData.isActive ? "Active" : "Inactive"}</TcBadge>
+          </span>
+        }
+        icon={GraduationCap}
+        back={back}
+      />
 
-        {!loading && errorMsg && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {errorMsg}
-          </p>
-        )}
-
-        {!loading && !errorMsg && userData && (
-          <>
-            {/* ── CARD 1: Profile ── */}
-            <div className="rounded-md border border-slate-200 bg-white shadow-sm overflow-hidden">
-              <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 bg-slate-50">
-                <GraduationCap className="h-4 w-4 text-chestnut" />
-                <h2 className="text-sm font-semibold text-slate-700">Profile</h2>
-              </div>
-
-              <form onSubmit={saveProfile} className="px-5 py-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-chestnut">
-                      First Name
-                    </Label>
-                    <Input
-                      value={profileForm.firstName}
-                      onChange={(e) =>
-                        setProfileForm((p) => ({
-                          ...p,
-                          firstName: e.target.value,
-                        }))
-                      }
-                      className="mt-1"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-chestnut">
-                      Last Name
-                    </Label>
-                    <Input
-                      value={profileForm.lastName}
-                      onChange={(e) =>
-                        setProfileForm((p) => ({
-                          ...p,
-                          lastName: e.target.value,
-                        }))
-                      }
-                      className="mt-1"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-chestnut">
-                      Email Address
-                    </Label>
-                    <Input
-                      type="email"
-                      value={profileForm.emailAddress}
-                      readOnly
-                      disabled
-                      className="mt-1 bg-slate-100 text-slate-400 cursor-not-allowed"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-chestnut">
-                      Username
-                    </Label>
-                    <Input
-                      value={userData.userName}
-                      readOnly
-                      className="mt-1 bg-slate-100 text-slate-400 cursor-not-allowed"
-                    />
-                  </div>
-                </div>
-
-                <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={profileForm.isActive}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({
-                        ...p,
-                        isActive: e.target.checked,
-                      }))
-                    }
-                  />
-                  Active User
-                </label>
-
-                {profileMsg.text && (
-                  <p
-                    className={`rounded-lg border px-3 py-2 text-sm ${profileMsg.type === "success"
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-red-200 bg-red-50 text-red-700"
-                      }`}
-                  >
-                    {profileMsg.text}
-                  </p>
-                )}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    className="h-10 rounded-lg bg-chestnut hover:bg-chestnut/90 text-white px-4"
-                    disabled={savingProfile}
-                  >
-                    {savingProfile ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving…
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-2">
-                        <Save className="h-4 w-4" />
-                        Save Profile
-                      </span>
-                    )}
-                  </Button>
-                </div>
-              </form>
+      <div className={cn("grid gap-4 lg:items-start", !isAdmin && "lg:grid-cols-2")}>
+        {/* ── Profile ── */}
+        <form onSubmit={saveProfile} className="tc-card overflow-hidden" aria-labelledby="ep-profile">
+          <header className="border-b border-[var(--tc-line)] px-5 py-4">
+            <h2 id="ep-profile" className="text-[15px] font-semibold text-[var(--tc-ink)]">Profile</h2>
+            <p className="text-xs text-[var(--tc-subtle)]">Name and account access.</p>
+          </header>
+          <div className="space-y-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">First name</span>
+                <input value={profileForm.firstName} onChange={(e) => setProfileForm((p) => ({ ...p, firstName: e.target.value }))} required className={tcInput} />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Last name</span>
+                <input value={profileForm.lastName} onChange={(e) => setProfileForm((p) => ({ ...p, lastName: e.target.value }))} required className={tcInput} />
+              </label>
             </div>
-
-            {/* ── CARD 2: Assignments (hidden for Admin) ── */}
-            {!isAdmin && (
-              <div className="rounded-md border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 bg-slate-50">
-                  <BookOpen className="h-4 w-4 text-chestnut" />
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    {isSubjectTeacher
-                      ? "Classrooms & Subjects"
-                      : "Assigned Classrooms"}
-                  </h2>
-                </div>
-
-                <div className="px-5 py-5 space-y-3">
-                  {isClassOrHeadTeacher && (
-                    <div className="space-y-2">
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                        Select one classroom and save. This updates the active assignment.
-                      </p>
-                      <div>
-                        <Label className="text-sm font-medium text-chestnut">Classroom</Label>
-                        <select
-                          className="mt-1 h-10 w-full rounded-md border border-slate-200 px-3 text-sm text-slate-700 bg-white"
-                          value={selectedClassroomId}
-                          onChange={(e) => setSelectedClassroomId(e.target.value)}
-                          disabled={loadingClassrooms}
-                        >
-                          <option value="">Select classroom</option>
-                          {allClassrooms.map((cls) => (
-                            <option key={cls.id} value={cls.id}>
-                              {cls.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-
-                  {keptClassrooms.length === 0 ? (
-                    <p className="text-sm text-slate-400 py-4 text-center">
-                      No classrooms currently assigned.
-                    </p>
-                  ) : (
-                    keptClassrooms.map((cls) => (
-                      <div
-                        key={cls.classroomId}
-                        className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 space-y-2"
-                      >
-                        {/* Classroom row */}
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-slate-800">
-                            {cls.className}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => removeClassroom(cls.classroomId)}
-                            className="rounded-full p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"
-                            title="Remove classroom"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Subjects — Subject Teacher only */}
-                        {isSubjectTeacher && (
-                          <div className="space-y-1.5 pl-1">
-                            {(cls.subjects ?? []).length > 0 && (
-                              <div className="flex flex-wrap gap-2">
-                                {(cls.subjects ?? []).map((sub) => (
-                                  <span
-                                    key={sub.subjectId}
-                                    className="inline-flex items-center gap-1 rounded-full border border-chestnut/20 bg-chestnut/5 px-2.5 py-0.5 text-xs font-medium text-chestnut"
-                                  >
-                                    {sub.subjectName}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        removeSubject(
-                                          cls.classroomId,
-                                          sub.subjectId,
-                                        )
-                                      }
-                                      className="ml-0.5 text-chestnut/50 hover:text-red-500 transition-colors"
-                                      title="Remove subject"
-                                    >
-                                      <X className="h-3 w-3" />
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openAddSubjectDialog(cls.classroomId)}
-                              className="flex items-center gap-1 text-xs font-semibold text-chestnut hover:opacity-70 transition-opacity"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              Add subject
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-
-                  {assignMsg.text && (
-                    <p
-                      className={`rounded-lg border px-3 py-2 text-sm ${assignMsg.type === "success"
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-red-200 bg-red-50 text-red-700"
-                        }`}
-                    >
-                      {assignMsg.text}
-                    </p>
-                  )}
-
-                  <div className="flex justify-end pt-1">
-                    <Button
-                      type="button"
-                      onClick={saveAssignments}
-                      className="h-10 rounded-lg bg-[#292382] hover:bg-[#292382]/90 text-white px-4"
-                      disabled={savingAssign}
-                    >
-                      {savingAssign ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Saving…
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2">
-                          <Save className="h-4 w-4" />
-                          Save
-                        </span>
-                      )}
-                    </Button>
-                  </div>
-                </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Email</span>
+                <input type="email" value={profileForm.emailAddress} readOnly disabled className={cn(tcInput, "bg-[var(--tc-sunken)] text-[var(--tc-muted)]")} />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Username</span>
+                <input value={userData.userName} readOnly className={cn(tcInput, "bg-[var(--tc-sunken)] font-mono text-[var(--tc-muted)]")} />
+              </label>
+            </div>
+            <p className="-mt-2 text-[11.5px] text-[var(--tc-subtle)]">Email and username can't be changed here.</p>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-3">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--tc-ink)]">Account active</p>
+                <p className="text-[11.5px] text-[var(--tc-subtle)]">{profileForm.isActive ? "They can sign in." : "They can't sign in until reactivated."}</p>
               </div>
-            )}
-          </>
+              <Switch checked={profileForm.isActive} onCheckedChange={(v) => setProfileForm((p) => ({ ...p, isActive: v }))} aria-label="Account active" />
+            </div>
+            {notice(profileMsg)}
+          </div>
+          <footer className="flex justify-end border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3">
+            <button type="submit" disabled={savingProfile} className={tcBtn.primary}>
+              {savingProfile ? <Loader2 className="animate-spin" /> : <Save />} Save profile
+            </button>
+          </footer>
+        </form>
+
+        {/* ── Assignments (not for admins) ── */}
+        {!isAdmin && (
+          <section className="tc-card overflow-hidden" aria-labelledby="ep-assign">
+            <header className="border-b border-[var(--tc-line)] px-5 py-4">
+              <h2 id="ep-assign" className="text-[15px] font-semibold text-[var(--tc-ink)]">{isSubjectTeacher ? "Classes & subjects" : "Classroom"}</h2>
+              <p className="text-xs text-[var(--tc-subtle)]">
+                {isSubjectTeacher ? "Add or remove the subjects they teach in each class." : "The classroom this teacher is responsible for."}
+              </p>
+            </header>
+            <div className="space-y-3 p-5">
+              {isClassOrHeadTeacher && (
+                <div className="space-y-1.5">
+                  <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Assigned classroom</span>
+                  <Select value={selectedClassroomId || undefined} onValueChange={setSelectedClassroomId} disabled={loadingClassrooms}>
+                    <SelectTrigger className={cn(tcSelect, "w-full")} aria-label="Assigned classroom">
+                      <SelectValue placeholder={loadingClassrooms ? "Loading classrooms…" : "Select classroom"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allClassrooms.map((cls) => (
+                        <SelectItem key={cls.id} value={cls.id}>
+                          {cls.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11.5px] text-[var(--tc-subtle)]">Saving replaces their active classroom assignment.</p>
+                </div>
+              )}
+
+              {isSubjectTeacher &&
+                (keptClassrooms.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-[var(--tc-line-strong)] px-3 py-5 text-center text-[12.5px] text-[var(--tc-subtle)]">
+                    Not assigned to any class yet.
+                  </p>
+                ) : (
+                  keptClassrooms.map((cls) => (
+                    <div key={cls.classroomId} className="space-y-2 rounded-xl border border-[var(--tc-line)] bg-[var(--tc-sunken)] p-3.5">
+                      <p className="text-[13.5px] font-semibold text-[var(--tc-ink)]">{cls.className}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(cls.subjects ?? []).length === 0 && <span className="text-[12px] text-[var(--tc-subtle)]">No subjects in this class</span>}
+                        {(cls.subjects ?? []).map((sub) => (
+                          <span key={sub.subjectId} className="inline-flex items-center gap-1 rounded-full bg-[var(--tc-brand-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--tc-brand)]">
+                            {sub.subjectName}
+                            <button type="button" onClick={() => removeSubject(cls.classroomId, sub.subjectId)} aria-label={`Remove ${sub.subjectName}`} className="rounded-full text-[var(--tc-brand)]/60 hover:text-rose-600">
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <button type="button" onClick={() => openAddSubjectDialog(cls.classroomId)} className={cn(tcBtn.ghost, tcBtn.sm, "px-2 text-[var(--tc-brand)]")}>
+                        <Plus /> Add subject
+                      </button>
+                    </div>
+                  ))
+                ))}
+
+              {isSubjectTeacher && keptClassrooms.length > 0 && (
+                <p className="text-[11.5px] text-[var(--tc-subtle)]">Removing a teacher from a whole class isn't supported yet — remove their subjects there instead.</p>
+              )}
+
+              {notice(assignMsg)}
+            </div>
+            <footer className="flex justify-end border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3">
+              <button type="button" onClick={saveAssignments} disabled={savingAssign} className={tcBtn.primary}>
+                {savingAssign ? <Loader2 className="animate-spin" /> : <Save />} {isSubjectTeacher ? "Save subjects" : "Save classroom"}
+              </button>
+            </footer>
+          </section>
         )}
       </div>
 
-      {/* ── Add Subject Dialog (Subject Teacher only) ── */}
+      {/* ── Add subject dialog (subject teachers) ── */}
       <Dialog
         open={!!addSubjectClassroomId}
         onOpenChange={(open) => {
@@ -691,84 +578,58 @@ const TeacherEditProfile = () => {
           }
         }}
       >
-        <DialogContent className="md:max-w-lg w-[90%] rounded-2xl p-0 overflow-hidden">
-          <div className="px-6 py-5 border-b border-gray-100">
-            <DialogTitle className="text-sm font-bold text-chestnut">
-              Add Subject
-            </DialogTitle>
-            <p className="text-[11px] text-gray-400 mt-0.5">
+        <DialogContent className="max-w-lg gap-0 overflow-hidden rounded-2xl p-0">
+          <div className="border-b border-[var(--tc-line)] px-5 py-4">
+            <DialogTitle className="text-[15px] font-semibold text-[var(--tc-ink)]">Add subjects</DialogTitle>
+            <DialogDescription className="text-xs text-[var(--tc-subtle)]">
               {keptClassrooms.find((c) => c.classroomId === addSubjectClassroomId)?.className
-                ? `Choose subjects to add for ${keptClassrooms.find((c) => c.classroomId === addSubjectClassroomId)?.className}`
+                ? `For ${keptClassrooms.find((c) => c.classroomId === addSubjectClassroomId)?.className}`
                 : "Choose subjects to add"}
-            </p>
+            </DialogDescription>
           </div>
-
-          <div className="flex gap-0 px-6 py-5">
-            {(["Major", "Minor"] as const).map((category, idx) => {
-              const existingIds = new Set(
-                (keptClassrooms.find((c) => c.classroomId === addSubjectClassroomId)?.subjects ?? [])
-                  .map((s) => s.subjectId),
-              );
-              const options = dialogSubjects.filter(
-                (s) => s.category === category && !existingIds.has(s.id),
-              );
+          <div className="grid gap-4 bg-[var(--tc-surface)] px-5 py-4 sm:grid-cols-2">
+            {(["Major", "Minor"] as const).map((category) => {
+              const existingIds = new Set((keptClassrooms.find((c) => c.classroomId === addSubjectClassroomId)?.subjects ?? []).map((s) => s.subjectId));
+              const options = dialogSubjects.filter((s) => s.category === category && !existingIds.has(s.id));
               return (
-                <div
-                  key={category}
-                  className={`flex-1 ${idx === 0 ? "pr-5 border-r border-gray-100" : "pl-5"}`}
-                >
-                  <p
-                    className={`text-[10px] font-bold mb-3 uppercase tracking-wide flex items-center gap-1.5 ${category === "Major" ? "text-chestnut" : "text-gray-400"
-                      }`}
-                  >
-                    <LayoutGrid className="w-3 h-3" />
-                    {category}
-                  </p>
-                  <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto pr-1">
+                <div key={category}>
+                  <p className="tc-eyebrow mb-2">{category}</p>
+                  <div className="max-h-60 space-y-0.5 overflow-y-auto">
                     {loadingDialogSubjects ? (
-                      <div className="flex items-center gap-2 text-gray-400 py-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span className="text-xs">Loading...</span>
-                      </div>
+                      <TcSkeletonRows rows={3} />
                     ) : options.length === 0 ? (
-                      <p className="text-xs text-gray-400 py-2">Nothing to add</p>
+                      <p className="py-1 text-[12px] text-[var(--tc-subtle)]">Nothing to add</p>
                     ) : (
-                      options.map((s) => (
-                        <label
-                          key={s.id}
-                          onClick={() => togglePendingSubject(s.id)}
-                          className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-chestnut/5 transition-colors"
-                        >
-                          <span
-                            className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border-2 transition-colors ${pendingSubjectIds.includes(s.id) ? "border-chestnut bg-chestnut" : "border-gray-300 bg-white"
-                              }`}
+                      options.map((s) => {
+                        const checked = pendingSubjectIds.includes(s.id);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            onClick={() => togglePendingSubject(s.id)}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none hover:bg-[var(--tc-brand-softer)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                           >
-                            {pendingSubjectIds.includes(s.id) && (
-                              <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </span>
-                          <span className={`text-xs select-none ${pendingSubjectIds.includes(s.id) ? "text-chestnut font-semibold" : "text-gray-600 font-medium"}`}>
-                            {s.name}
-                          </span>
-                        </label>
-                      ))
+                            <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border-2", checked ? "border-[var(--tc-brand)] bg-[var(--tc-brand)]" : "border-[var(--tc-line-strong)]")}>
+                              {checked && <Check className="size-3 text-white" />}
+                            </span>
+                            <span className={checked ? "font-semibold text-[var(--tc-brand)]" : "text-[var(--tc-ink)]"}>{s.name}</span>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
                 </div>
               );
             })}
           </div>
-
-          <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-            <span className="text-[11px] text-gray-400 font-medium">
-              {pendingSubjectIds.length} subject{pendingSubjectIds.length !== 1 ? "s" : ""} selected
-            </span>
+          <div className="flex items-center justify-between border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3">
+            <span className="tc-num text-[12px] text-[var(--tc-subtle)]">{pendingSubjectIds.length} selected</span>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="border border-gray-200 text-gray-600 text-xs font-semibold rounded-lg px-5 py-2 hover:bg-gray-50"
+              <button
+                type="button"
+                className={tcBtn.ghost}
                 onClick={() => {
                   setAddSubjectClassroomId(null);
                   setPendingSubjectIds([]);
@@ -776,14 +637,10 @@ const TeacherEditProfile = () => {
                 }}
               >
                 Cancel
-              </Button>
-              <Button
-                className="text-white text-xs font-semibold rounded-lg px-5 py-2 hover:opacity-90 transition-opacity bg-chestnut"
-                onClick={confirmAddSubjects}
-                disabled={pendingSubjectIds.length === 0}
-              >
+              </button>
+              <button type="button" className={tcBtn.primary} onClick={confirmAddSubjects} disabled={pendingSubjectIds.length === 0}>
                 Add
-              </Button>
+              </button>
             </div>
           </div>
         </DialogContent>

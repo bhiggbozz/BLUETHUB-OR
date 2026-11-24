@@ -1052,13 +1052,13 @@ input[type="range"]::-moz-range-thumb {
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Portal dark mode (student + teacher). Each portal defines its own --st-* /
+ * Portal dark mode (student + teacher + admin). Each portal defines its own --st-* /
  * --tc-* dark tokens; these rules re-tune the generic Tailwind palette and
  * plain white surfaces so older components work on dark without `dark:`
- * variants on every element. Scoped to the two portals, so admin's own dark
- * theme is untouched.
+ * variants on every element. Scoped to these portals' shells (data-*-ui on
+ * <html>), so other routes keep the plain shadcn dark tokens.
  * ═════════════════════════════════════════════════════════════════════════ */
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] {
   /*
    * Tailwind palette, re-tuned for dark: pale tints (50–200) become
    * translucent washes of the hue, dark text shades (600–900) become the
@@ -1175,41 +1175,41 @@ input[type="range"]::-moz-range-thumb {
 
 /* Only the exact utilities: translucent whites on gradients (`bg-white/20`)
    and `text-white` are deliberately left alone. */
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] :is(.bg-white, .hover\:bg-white:hover, .focus\:bg-white:focus) {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] :is(.bg-white, .hover\:bg-white:hover, .focus\:bg-white:focus) {
   background-color: var(--card);
 }
 
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .border-white {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .border-white {
   border-color: var(--border);
 }
 
 /* Frosted white panels (`bg-white/60`–`/95`) keep their opacity but use the
    dark card colour. Lower opacities sit on gradients and stay white. */
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/50 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/50 {
   background-color: color-mix(in srgb, var(--card) 50%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/60 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/60 {
   background-color: color-mix(in srgb, var(--card) 60%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/70 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/70 {
   background-color: color-mix(in srgb, var(--card) 70%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/80 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/80 {
   background-color: color-mix(in srgb, var(--card) 80%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/90 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/90 {
   background-color: color-mix(in srgb, var(--card) 90%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .bg-white\/95 {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .bg-white\/95 {
   background-color: color-mix(in srgb, var(--card) 95%, transparent);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .from-white {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .from-white {
   --tw-gradient-from: var(--card);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .via-white {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .via-white {
   --tw-gradient-via: var(--card);
 }
-:root:is([data-student-ui], [data-teacher-ui])[data-theme="dark"] .to-white {
+:root:is([data-student-ui], [data-teacher-ui], [data-admin-ui])[data-theme="dark"] .to-white {
   --tw-gradient-to: var(--card);
 }
 

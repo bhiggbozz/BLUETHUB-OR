@@ -80,7 +80,7 @@ export interface ISubject {
 interface IUpdateClassroom {
   classroomUpdateViews: [
     {
-      isActive: true,
+      isActive: boolean,
       name: string,
       id: string;
     }

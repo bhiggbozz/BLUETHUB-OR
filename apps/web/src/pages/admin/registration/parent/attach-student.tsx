@@ -149,7 +149,7 @@ const AttachStudentPage = () => {
         )}
 
         {/* ── Step 1: the parent ── */}
-        <Card className="gap-0 py-0">
+        <Card className="tc-card gap-0 py-0">
           <CardHeader className="border-b border-border py-5">
             <CardTitle className="flex items-center gap-2 text-sm">
               <StepDot n={1} done={!!selectedParent} /> Choose the parent
@@ -258,7 +258,7 @@ const AttachStudentPage = () => {
         </Card>
 
         {/* ── Step 2: the students ── */}
-        <Card className={`gap-0 py-0 transition-opacity ${selectedParent ? "" : "pointer-events-none opacity-60"}`} aria-disabled={!selectedParent}>
+        <Card className={`tc-card gap-0 py-0 transition-opacity ${selectedParent ? "" : "pointer-events-none opacity-60"}`} aria-disabled={!selectedParent}>
           <CardHeader className="border-b border-border py-5">
             <CardTitle className="flex items-center gap-2 text-sm">
               <StepDot n={2} done={selectedStudentIds.size > 0} /> Choose the children to add

@@ -57,10 +57,11 @@ export function TeacherPageHeader({ title, eyebrow, description, icon: Icon, act
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  // Some teacher pages (question bank, quiz, assessment) are also mounted in
-  // the admin portal. There, use the portal-neutral brand header instead of
-  // the teacher shell's mobile bar.
-  if (!pathname.toLowerCase().startsWith("/teacher")) {
+  // The teacher and admin shells share the Chestnut Prism tokens, so both get
+  // this header (teacher pages like question bank / quiz are also mounted in
+  // the admin console). Any other portal falls back to the plain brand header.
+  const path = pathname.toLowerCase();
+  if (!path.startsWith("/teacher") && !path.startsWith("/admin")) {
     return (
       <div className={cn("mb-5 overflow-hidden rounded-2xl", className)}>
         <PortalPageHeader
@@ -247,3 +248,6 @@ export function tcScoreTone(score: number): Tone {
   return "bad";
 }
 export const tcToneText = TONE_TEXT;
+
+/** Portal-neutral name for the staff page header (teacher + admin consoles). */
+export { TeacherPageHeader as WorkspacePageHeader };

@@ -1,19 +1,20 @@
 /*
- * Teacher workspace design tokens + surfaces ("Chestnut Prism").
+ * Staff workspace design tokens + surfaces ("Chestnut Prism") — shared by the
+ * teacher portal (`data-teacher-ui`) and the admin console (`data-admin-ui`).
  *
  * Brand stays the Bluethub teacher indigo (#292382 — `chestnut`). The rail is
  * a deep indigo slab so the workspace reads as a tool, not a brochure; amber
  * (#F5A524, already the avatar colour) is the one sparing accent for "needs
  * you" signals. Light and dark: dark mode follows the shared AppThemeProvider
  * (`data-theme="dark"` on <html>); generic Tailwind greys and plain white
- * surfaces are remapped for both portals in index.css.
+ * surfaces are remapped for these portals in index.css.
  *
- * Tokens live on <html> (attribute set by the teacher shell) so portalled
+ * Tokens live on <html> (attribute set by the teacher/admin shell) so portalled
  * dialogs, sheets and menus inherit them. Rules are unlayered on purpose: the
  * global stylesheet forces Poppins on bare elements with unlayered selectors,
  * so the scoped display-font rules must out-rank them.
  */
-:root[data-teacher-ui] {
+:root:is([data-teacher-ui], [data-admin-ui]) {
   /* ── Ink & neutrals ─────────────────────────────── */
   --tc-ink: #16133f;
   --tc-muted: #5b5880;
@@ -64,7 +65,7 @@
  * lifted to #7a72f0 (white text on it stays legible; as text on the dark
  * surface it passes AA). The rail keeps its own dark gradient in both themes.
  */
-:root[data-teacher-ui][data-theme="dark"] {
+:root:is([data-teacher-ui], [data-admin-ui])[data-theme="dark"] {
   color-scheme: dark;
 
   --tc-ink: #ecebfb;
@@ -117,14 +118,17 @@
   --input: #3a3470;
 }
 
-.teacher-ui {
+.teacher-ui,
+.admin-ui {
   color: var(--tc-ink);
   -webkit-font-smoothing: antialiased;
 }
 
 /* Display face for headlines and numbers — technical, still friendly. */
 .teacher-ui .tc-display,
+.admin-ui .tc-display,
 .teacher-ui .tc-display *,
+.admin-ui .tc-display *,
 .tc-num {
   font-family: "Space Grotesk", "Poppins", sans-serif;
   letter-spacing: -0.02em;

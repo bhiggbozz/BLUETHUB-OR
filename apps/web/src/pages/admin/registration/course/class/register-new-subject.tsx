@@ -1,295 +1,224 @@
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronDown, EllipsisVertical, Info, LayoutGrid, Loader2, } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Label,
-  Button,
-} from "@bluethub/ui-kit";
-import { type course, SubjectType } from "@/utils/constant";
-import { SubjectRegisteredDialog } from "./subject-register-dialog";
 import { useNavigate } from "react-router-dom";
 import { AxiosError } from "axios";
+import { motion } from "framer-motion";
+import toast from "react-hot-toast";
+import { BookPlus, Check, Info, Loader2, Plus, X } from "lucide-react";
+import { ClassCategory, SubjectType, type course } from "@/utils/constant";
 import { schoolService } from "@/services/school";
+import { cn } from "@/lib/utils";
+import { TcBadge, WorkspacePageHeader, tcBtn, tcInput } from "@/pages/teacher/component/ui/primitives";
 
-type SchoolLevel = "Primary" | "Junior Secondary" | "Senior Secondary";
-
-const levels: SchoolLevel[] = ["Primary", "Junior Secondary", "Senior Secondary"];
-
-
-const SUBJECT_TYPE_OPTIONS = [
-  { label: "MAJOR", value: 1 as SubjectType },
-  { label: "MINOR", value: 2 as SubjectType },
+const TYPE_OPTIONS: { label: string; hint: string; value: SubjectType }[] = [
+  { label: "Major", hint: "Core — every student in a class takes it", value: SubjectType.Major },
+  { label: "Minor", hint: "Optional — chosen per student", value: SubjectType.Minor },
 ];
 
+// Values come from the backend's ClassCategory enum (utils/constant).
+const LEVEL_OPTIONS: { label: string; value: ClassCategory }[] = [
+  { label: "Primary", value: ClassCategory.Primary },
+  { label: "Secondary", value: ClassCategory.Secondary },
+  { label: "Colleges", value: ClassCategory.Colleges },
+];
 
+const levelLabel = (v: ClassCategory) => LEVEL_OPTIONS.find((o) => o.value === v)?.label ?? "—";
 
+function Segmented<T extends number>({ label, options, value, onChange }: { label: string; options: { label: string; value: T; hint?: string }[]; value: T | null; onChange: (v: T) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[12.5px] font-semibold text-[var(--tc-ink)]">
+        {label} <span className="text-rose-500">*</span>
+      </p>
+      <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((o) => {
+          const active = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(o.value)}
+              title={o.hint}
+              className={cn(
+                "h-10 rounded-xl border text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                active ? "border-[var(--tc-brand)] bg-[var(--tc-brand)] text-white" : "border-[var(--tc-line)] bg-[var(--tc-surface)] text-[var(--tc-muted)] hover:border-[var(--tc-brand)]/30",
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Add one or more subjects to the school's catalogue. */
 const RegisterNewSubject = () => {
+  const navigate = useNavigate();
   const [subjectName, setSubjectName] = useState("");
   const [selectedType, setSelectedType] = useState<SubjectType | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [course, setCourses] = useState<course[]>([]);
-  // const [classType,
-  //     // setClassType
-  // ] = useState<ClassCategory>(ClassCategory.Primary);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [level, setLevel] = useState<ClassCategory | null>(null);
+  const [queue, setQueue] = useState<course[]>([]);
+  const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [created, setCreated] = useState<course[] | null>(null);
 
-  const [selected, setSelected] = useState<string | null>(null);
-  const isSelected = (level: string) => selected === level;
-  const toggle = (level: string) => setSelected(level);
-
-  const navigate = useNavigate();
-
-
-  const handleSelect = (value: SubjectType) => {
-    setSelectedType(value);
-    setIsOpen(false);
-  };
+  const canAdd = !!subjectName.trim() && selectedType != null && level != null;
 
   const handleAddToList = () => {
-    if (!selectedType || !subjectName.trim()) return;
-    setCourses((prev) => [
-      ...prev,
-      { category: selectedType, subject: subjectName.trim(), isActive: true, classCategory: 1 },
-    ]);
+    const name = subjectName.trim();
+    if (!name) return setErrorMsg("Enter a subject name.");
+    if (selectedType == null) return setErrorMsg("Choose whether it's a major or minor subject.");
+    if (level == null) return setErrorMsg("Choose the school level.");
+    if (queue.some((c) => c.subject.toLowerCase() === name.toLowerCase() && c.classCategory === level)) {
+      return setErrorMsg(`“${name}” (${levelLabel(level)}) is already in the list.`);
+    }
+    setErrorMsg("");
+    setQueue((prev) => [...prev, { category: selectedType, subject: name, isActive: true, classCategory: level }]);
     setSubjectName("");
   };
 
-  const courseHandler = async () => {
-    if (course.length === 0) return
+  const remove = (i: number) => setQueue((prev) => prev.filter((_, idx) => idx !== i));
 
-    const payload = {
-      subjects: course
-    }
+  const submit = async () => {
+    if (queue.length === 0) return;
+    setErrorMsg("");
     try {
-      setLoading(true);
-      await schoolService.registerSubject(payload);
-      setOpen(true)
+      setSaving(true);
+      await schoolService.registerSubject({ subjects: queue });
+      setCreated(queue);
+      setQueue([]);
+      toast.success(queue.length === 1 ? `${queue[0].subject} added` : `${queue.length} subjects added`);
     } catch (error) {
-      const msg =
+      setErrorMsg(
         error instanceof AxiosError
-          ? error.response?.data?.responseMessage ??
-          error.response?.data?.message ??
-          error.message
-          : (error as Error).message;
-      setErrorMsg(msg);
+          ? error.response?.data?.responseMessage ?? error.response?.data?.message ?? error.message
+          : (error as Error).message,
+      );
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
-  }
+  };
 
   return (
-    <>
-      <div className="md:p-2 font-poppins">
-        <div className="backdrop-blur-sm  border border-white/20 overflow-hidden">
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="Users"
+        title="Add subjects"
+        description="Add subjects to your school's catalogue. Attach them to classes afterwards."
+        icon={BookPlus}
+        back={{ to: "/admin/registration/courses", label: "Subjects" }}
+      />
 
-          {/* ── Top Nav ── */}
-          <div className="flex items-center justify-between px-4 sticky top-0 z-30 py-4 sm:py-5 bg-chestnut">
-            <div className="flex items-center gap-2.5">
-              <LayoutGrid className="w-5 h-5 sm:w-6 sm:h-6 text-white shrink-0 hidden md:block" />
-              <ArrowLeft  className="lg:hidden text-white"  onClick={() => navigate(-1)}/>
-              <div className="space-y-0.5">
-                <p className="text-white font-semibold text-sm leading-tight">Register Subject</p>
-                <p className="text-white/60 text-xs leading-tight">Assign subject details</p>
-              </div>
-            </div>
-            <button className="text-white">
-              <EllipsisVertical size={18} />
+      {created ? (
+        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="tc-card mx-auto max-w-xl p-6 text-center sm:p-8">
+          <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <Check className="size-7" />
+          </span>
+          <h2 className="tc-display text-xl font-semibold text-[var(--tc-ink)]">{created.length === 1 ? "Subject added" : `${created.length} subjects added`}</h2>
+          <ul className="mx-auto mt-4 max-w-sm divide-y divide-[var(--tc-line)] rounded-2xl border border-[var(--tc-line)] text-left">
+            {created.map((c) => (
+              <li key={`${c.subject}-${c.classCategory}`} className="flex items-center justify-between gap-2 px-4 py-2.5 text-[13px]">
+                <span className="font-semibold text-[var(--tc-ink)]">{c.subject}</span>
+                <span className="flex gap-1">
+                  <TcBadge tone={c.category === SubjectType.Major ? "brand" : "neutral"}>{c.category === SubjectType.Major ? "Major" : "Minor"}</TcBadge>
+                  <TcBadge>{levelLabel(c.classCategory)}</TcBadge>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[12.5px] text-[var(--tc-muted)]">Next, add them to classes from Classes → Edit.</p>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={() => setCreated(null)} className={cn(tcBtn.secondary, "flex-1")}>
+              <Plus /> Add more subjects
+            </button>
+            <button type="button" onClick={() => navigate("/admin/registration/courses")} className={cn(tcBtn.primary, "flex-1")}>
+              View subjects
             </button>
           </div>
-
-          {/* ── White card ── */}
-          <div className="flex-1 p-4 sm:p-8 bg-white/40 backdrop-blur-sm">
-
-            {/* Left + Right — stacked on mobile, side by side on md+ */}
-            <div className="flex flex-col md:flex-row gap-6">
-
-              {/* ── Left Column ── */}
-              <div className="w-full md:w-96">
-
-                {/* Subject Name */}
-                <div className="space-y-2 mb-6">
-                  <Label className="text-chestnut text-sm font-semibold">Subject</Label>
-                  <input
-                    placeholder="e.g, jss 1A, primary"
-                    className="ring-2 ring-chestnut/40 w-full font-medium border-0 px-4 py-2 text-sm sm:text-base rounded-md shadow-sm placeholder:text-chestnut text-chestnut placeholder:font-normal outline-none"
-                    value={subjectName}
-                    onChange={(e) => setSubjectName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAddToList()}
-                  />
-                </div>
-
-                {/* Subject Type */}
-                <div className="space-y-3 w-full mb-6">
-                  <Label className="text-chestnut font-semibold text-sm">Subject type</Label>
-                  <DropdownMenu onOpenChange={setIsOpen}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={`ring-2 w-full justify-between font-medium border-0 py-2 px-4 text-sm sm:text-base rounded-md group ${selectedType
-                            ? "ring-chestnut/40 text-chestnut bg-chestnut/5"
-                            : "ring-chestnut/20 text-chestnut/50 bg-white/80"
-                          } hover:ring-chestnut/40 hover:bg-chestnut/5`}
-                      >
-                        <span className={selectedType ? "text-chestnut font-semibold" : ""}>
-                          {selectedType
-                            ? SUBJECT_TYPE_OPTIONS.find((o) => o.value === selectedType)?.label
-                            : "Select subject type"}
-                        </span>
-                        <ChevronDown className={`w-5 h-5 text-chestnut/70 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      className="w-(--radix-dropdown-menu-trigger-width) rounded-xl border-2 border-chestnut/10 shadow-xl bg-white/95 backdrop-blur-sm p-2"
-                      align="start"
-                      sideOffset={8}
-                    >
-                      <DropdownMenuGroup className="space-y-1">
-                        {SUBJECT_TYPE_OPTIONS.map(({ label, value }) => (
-                          <DropdownMenuItem
-                            key={label}
-                            className={`font-normal text-sm sm:text-base py-3 px-4 rounded-lg cursor-pointer ${selectedType === value ? "bg-chestnut text-white" : "text-chestnut hover:bg-chestnut/10"
-                              }`}
-                            onClick={() => handleSelect(value)}
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <span>{label}</span>
-                              {selectedType === value && <Check className="w-5 h-5 ml-2 text-white" />}
-                            </div>
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-
-                {/* School Level Assignment */}
-                <div className="flex flex-col gap-3 w-full">
-                  <h2 className="text-sm font-semibold text-gray-900">School Level Assignment</h2>
-                  <p className="text-xs font-semibold text-gray-600">Assign to</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {levels.map(level => {
-                      const active = isSelected(level);
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => toggle(level)}
-                          className="flex items-center justify-between rounded-md border-2 p-2 text-xs font-medium transition-colors"
-                          style={{
-                            borderColor: active ? "#292382" : "#d1d5db",
-                            backgroundColor: active ? "#2923820d" : "#fff",
-                            color: active ? "#292382" : "#374151",
-                          }}
-                        >
-                          <span>{level}</span>
-                          <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${active ? "bg-chestnut border-chestnut" : "border-gray-300"
-                            }`}>
-                            {active && (
-                              <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex justify-end mt-1">
-                    <Button
-                      onClick={handleAddToList}
-                      className="text-white text-sm bg-chestnut font-semibold rounded-md px-6 py-2.5 hover:opacity-90 transition-opacity"
-                    >
-                      Add to List
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* ── Right Panel ── */}
-              <div className="flex-1 min-w-0 pt-3 flex gap-3 sm:gap-4 bg-[#F3F6FF80] rounded-xl p-3 sm:p-4">
-
-                {/* Major course */}
-                <div className="flex-1 min-w-0">
-                  <div className="inline-flex items-center px-3 sm:px-5 py-2 rounded-lg text-white text-xs sm:text-sm font-bold mb-3 bg-chestnut">
-                    Major course
-                  </div>
-                  <div className="flex flex-col space-y-2">
-                    {course
-                      .filter(s => s.category === SubjectType.Major)
-                      .map(s => (
-                        <div key={s.subject} className="py-2 pl-3 sm:pl-4 rounded-[5px] border-b bg-[#F3F6FF] border-gray-100 last:border-0">
-                          <span className="text-xs font-medium text-chestnut">{s.subject}</span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-
-                <div className="w-px bg-chestnut/50 self-stretch" />
-
-                {/* Minor course */}
-                <div className="flex-1 min-w-0">
-                  <div className="inline-flex text-[#3A3A3ABF] bg-[#29238208] items-center px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold mb-3 border">
-                    Minor course
-                  </div>
-                  <div className="flex flex-col space-y-2">
-                    {course
-                      .filter(s => s.category === SubjectType.Minor)
-                      .map(s => (
-                        <div key={s.subject} className="py-2 pl-3 sm:pl-4 rounded-[5px] border-b bg-[#F3F6FF] border-gray-100 last:border-0">
-                          <span className="text-xs font-medium text-gray-600">{s.subject}</span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              </div>
+        </motion.section>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+          {/* Builder */}
+          <form
+            className="tc-card space-y-4 p-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddToList();
+            }}
+            noValidate
+          >
+            <div className="space-y-1.5">
+              <label htmlFor="ns-name" className="text-[12.5px] font-semibold text-[var(--tc-ink)]">
+                Subject name <span className="text-rose-500">*</span>
+              </label>
+              <input id="ns-name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} placeholder="e.g. Mathematics" className={tcInput} />
             </div>
+            <Segmented label="Type" options={TYPE_OPTIONS} value={selectedType} onChange={setSelectedType} />
+            <Segmented label="School level" options={LEVEL_OPTIONS} value={level} onChange={setLevel} />
+            {selectedType != null && <p className="text-[11.5px] text-[var(--tc-subtle)]">{TYPE_OPTIONS.find((o) => o.value === selectedType)?.hint}.</p>}
+            <button type="submit" disabled={!canAdd} className={cn(tcBtn.secondary, "w-full")}>
+              <Plus /> Add to list
+            </button>
+            <p className="text-[11.5px] text-[var(--tc-subtle)]">Type and level stay selected, so you can add several quickly.</p>
+          </form>
 
-            {/* ── Footer ── */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between mt-8 pt-6 border-t border-gray-100 gap-3">
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-lg px-4 py-3 text-sm"
-                >
-                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
-                  <span>{errorMsg}</span>
-                </div>
+          {/* Queue */}
+          <section className="tc-card overflow-hidden" aria-labelledby="ns-queue">
+            <header className="border-b border-[var(--tc-line)] px-5 py-4">
+              <h2 id="ns-queue" className="text-[15px] font-semibold text-[var(--tc-ink)]">Ready to add ({queue.length})</h2>
+              <p className="text-xs text-[var(--tc-subtle)]">Nothing is saved until you choose Add subjects.</p>
+            </header>
+            <div className="grid gap-4 p-5 sm:grid-cols-2">
+              {[SubjectType.Major, SubjectType.Minor].map((t) => {
+                const items = queue.map((c, i) => ({ c, i })).filter(({ c }) => c.category === t);
+                return (
+                  <div key={t}>
+                    <p className="tc-eyebrow mb-2">{t === SubjectType.Major ? "Major" : "Minor"}</p>
+                    {items.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-[var(--tc-line-strong)] px-3 py-4 text-center text-[12px] text-[var(--tc-subtle)]">None yet</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {items.map(({ c, i }) => (
+                          <li key={`${c.subject}-${c.classCategory}`} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--tc-sunken)] px-3 py-2">
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] font-semibold text-[var(--tc-ink)]">{c.subject}</span>
+                              <span className="text-[11.5px] text-[var(--tc-subtle)]">{levelLabel(c.classCategory)}</span>
+                            </span>
+                            <button type="button" onClick={() => remove(i)} aria-label={`Remove ${c.subject}`} className="rounded p-1 text-[var(--tc-subtle)] hover:bg-rose-50 hover:text-rose-600">
+                              <X className="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <footer className="flex flex-col gap-3 border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+              {errorMsg ? (
+                <p role="alert" className="flex items-start gap-1.5 text-[12.5px] font-medium text-rose-600">
+                  <Info className="mt-0.5 size-3.5 shrink-0" /> {errorMsg}
+                </p>
+              ) : (
+                <span />
               )}
-              <div className="flex items-center justify-end gap-3 sm:ml-auto">
-                <button className="px-5 py-2 rounded-lg text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors">
+              <div className="flex shrink-0 gap-2">
+                <button type="button" onClick={() => navigate("/admin/registration/courses")} className={tcBtn.ghost}>
                   Cancel
                 </button>
-                <button
-                  onClick={courseHandler}
-                  disabled={loading}
-                  className="flex items-center gap-2 px-5 py-2 bg-chestnut rounded-lg text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {loading ? (
-                    <><Loader2 className="size-4 animate-spin" aria-hidden="true" /><span>Loading...</span></>
-                  ) : (
-                    <span>Add Subject</span>
-                  )}
+                <button type="button" onClick={submit} disabled={saving || queue.length === 0} className={tcBtn.primary}>
+                  {saving ? <><Loader2 className="animate-spin" /> Saving…</> : `Add ${queue.length || ""} subject${queue.length === 1 ? "" : "s"}`}
                 </button>
               </div>
-            </div>
-
-          </div>
+            </footer>
+          </section>
         </div>
-      </div>
-
-      <SubjectRegisteredDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        onAddAnother={() => setOpen(false)}
-        onViewAll={() => navigate('/admin/registration/courses/view-all-subject')}
-      />
-    </>
+      )}
+    </div>
   );
 };
 

@@ -210,7 +210,7 @@ const SearchParentsPage = () => {
     >
       <div className="space-y-4">
         {/* ── Search controls ── */}
-        <Card className="gap-4 p-4 sm:p-5">
+        <Card className="tc-card gap-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Tabs value={scope} onValueChange={(v) => setScope(v as SearchScope)}>
               <TabsList>
@@ -318,7 +318,7 @@ const SearchParentsPage = () => {
           </p>
         )}
 
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="tc-card gap-0 overflow-hidden py-0">
           {loading ? (
             <ul className="divide-y divide-border">
               {Array.from({ length: 4 }).map((_, i) => (

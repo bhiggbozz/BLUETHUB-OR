@@ -122,7 +122,7 @@ const CreateParentPage = () => {
             </Notice>
           )}
 
-          <Card className="gap-0 py-0">
+          <Card className="tc-card gap-0 py-0">
             <form onSubmit={handleSubmit} noValidate>
               <CardHeader className="border-b border-border py-5">
                 <CardTitle className="text-sm">Parent details</CardTitle>
@@ -192,7 +192,7 @@ const CreateParentPage = () => {
         </div>
 
         <aside className="space-y-4">
-          <Card className="gap-0 py-0">
+          <Card className="tc-card gap-0 py-0">
             <CardHeader className="py-5">
               <CardTitle className="text-sm">What happens next</CardTitle>
             </CardHeader>
@@ -217,7 +217,7 @@ const CreateParentPage = () => {
             </CardContent>
           </Card>
 
-          <Card className="gap-0 py-0">
+          <Card className="tc-card gap-0 py-0">
             <CardContent className="space-y-2 py-5">
               <p className="text-xs font-semibold text-foreground">Good to know</p>
               <ul className="list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-muted-foreground">

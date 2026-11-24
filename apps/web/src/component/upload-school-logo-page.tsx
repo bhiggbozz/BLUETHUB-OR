@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Check, CheckCircle2, ImageIcon, Loader2, Menu, Palette, Upload, X } from 'lucide-react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { AlertCircle, ArrowRight, Check, CheckCircle2, ImageIcon, Loader2, Palette, Upload, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { Button, Card } from '@bluethub/ui-kit';
 import { localData } from '@/utils';
 import { schoolService } from '@/services/school';
+import { WorkspacePageHeader } from '@/pages/teacher/component/ui/primitives';
 
 type UploadState = 'idle' | 'selected' | 'uploading' | 'success' | 'error';
 
@@ -34,7 +35,6 @@ type SchoolInfo = { schoolName?: string; logoUrl?: string } | null;
  */
 export default function UploadSchoolLogoPage() {
     const navigate = useNavigate();
-    const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
     const fileRef = useRef<HTMLInputElement>(null);
     const [state, setState] = useState<UploadState>('idle');
     const [dragging, setDragging] = useState(false);
@@ -119,25 +119,15 @@ export default function UploadSchoolLogoPage() {
     const tooSmall = selected?.width && selected?.height ? Math.min(selected.width, selected.height) < 256 : false;
 
     return (
-        <div className="font-poppins">
-            <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-                {/* ── Header ── */}
-                <header className="flex items-center gap-3 bg-chestnut px-4 py-4 sm:px-6 sm:py-5 dark:bg-chestnut/20">
-                    <button type="button" onClick={openMobileNav} className="shrink-0 text-white lg:hidden" aria-label="Open navigation">
-                        <Menu className="h-5 w-5" />
-                    </button>
-                    <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white lg:flex">
-                        <Palette className="h-4.5 w-4.5" />
-                    </span>
-                    <div className="min-w-0">
-                        <h1 className="truncate text-base font-semibold text-white">School branding</h1>
-                        <p className="hidden truncate text-xs text-white/70 sm:block">
-                            Your logo appears on every dashboard, sidebar and the parent app.
-                        </p>
-                    </div>
-                </header>
-
-                <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+        <div className="font-poppins pb-6">
+            <WorkspacePageHeader
+                eyebrow="Content"
+                title="School branding"
+                description="Your logo appears on every dashboard, sidebar and the parent app."
+                icon={Palette}
+            />
+            <div>
+                <div className="mx-auto max-w-5xl space-y-5">
                     {isFirstSetup && state !== 'success' && (
                         <div role="status" className="flex items-start gap-3 rounded-xl border border-chestnut/20 bg-chestnut/5 px-4 py-3">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-chestnut" />
@@ -153,8 +143,8 @@ export default function UploadSchoolLogoPage() {
                     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
                         {/* ── Left: current logo + upload ── */}
                         <div className="space-y-4">
-                            <Card className="flex-row items-center gap-4 p-4">
-                                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-white">
+                            <Card className="tc-card flex-row items-center gap-4 p-4">
+                                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-[#fff]">
                                     {currentLogo ? (
                                         <img src={currentLogo} alt={`${schoolName} current logo`} className="h-full w-full object-contain p-1" />
                                     ) : (
@@ -211,9 +201,9 @@ export default function UploadSchoolLogoPage() {
                             )}
 
                             {(state === 'selected' || state === 'uploading') && selected && (
-                                <Card className="gap-4 p-4">
+                                <Card className="tc-card gap-4 p-4">
                                     <div className="flex items-center gap-4">
-                                        <img src={selected.preview} alt="New logo preview" className="h-16 w-16 shrink-0 rounded-xl border border-border bg-white object-contain p-1" />
+                                        <img src={selected.preview} alt="New logo preview" className="h-16 w-16 shrink-0 rounded-xl border border-border bg-[#fff] object-contain p-1" />
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-semibold text-foreground">{selected.file.name}</p>
                                             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -293,7 +283,7 @@ export default function UploadSchoolLogoPage() {
 
                         {/* ── Right: preview + guidelines ── */}
                         <div className="space-y-4">
-                            <Card className="gap-4 p-5">
+                            <Card className="tc-card gap-4 p-5">
                                 <div>
                                     <h2 className="text-sm font-semibold text-foreground">Preview</h2>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -301,28 +291,22 @@ export default function UploadSchoolLogoPage() {
                                     </p>
                                 </div>
 
-                                <PreviewRow label="Sidebar, light mode">
-                                    <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-2.5 py-2">
-                                        <LogoImg src={logoForPreview} className="h-6" />
-                                        <span className="truncate text-[11px] font-semibold text-[#292382]">{schoolName}</span>
-                                    </div>
-                                </PreviewRow>
-                                <PreviewRow label="Sidebar, dark mode">
-                                    <div className="flex items-center gap-2 rounded-lg bg-[#0a0a0a] px-2.5 py-2">
-                                        <span className="rounded-sm bg-white p-0.5">
-                                            <LogoImg src={logoForPreview} className="h-5" />
+                                <PreviewRow label="Sidebar">
+                                    <div className="tc-rail flex items-center gap-2 rounded-lg px-2.5 py-2">
+                                        <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#fff] p-0.5">
+                                            <LogoImg src={logoForPreview} className="h-full" />
                                         </span>
-                                        <span className="truncate text-[11px] font-semibold text-zinc-100">{schoolName}</span>
+                                        <span className="truncate text-[11px] font-semibold text-white">{schoolName}</span>
                                     </div>
                                 </PreviewRow>
                                 <PreviewRow label="Round avatar">
-                                    <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
+                                    <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-[#fff]">
                                         <LogoImg src={logoForPreview} className="h-full w-full object-cover" />
                                     </span>
                                 </PreviewRow>
                             </Card>
 
-                            <Card className="gap-3 p-5">
+                            <Card className="tc-card gap-3 p-5">
                                 <h2 className="text-sm font-semibold text-foreground">Logo guidelines</h2>
                                 <ul className="space-y-2.5">
                                     {[
