@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, KeyRound, Loader2, Pencil, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import {
@@ -15,7 +15,7 @@ import {
   Skeleton,
   Switch,
 } from "@bluethub/ui-kit";
-import TitleBar from "@/shared/title-bar";
+import { TcError, WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 import {
   adminPermissionsService,
   getAllPermissionFlags,
@@ -64,11 +64,11 @@ function errorMessage(error: unknown, fallback: string): string {
 
 const AdminPermissions = () => {
   const { user, isLoading: authLoading } = useAuthContext();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const navigate = useNavigate();
 
   const [permissions, setPermissions] = useState<AdminPermissionDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -84,6 +84,7 @@ const AdminPermissions = () => {
 
   const fetchPermissions = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const { data } = await adminPermissionsService.getAllAdminPermissions(pageNumber, PAGE_SIZE);
       const payload = (data as any)?.data ?? data;
@@ -91,7 +92,7 @@ const AdminPermissions = () => {
       setTotalPages(payload?.totalPages ?? 1);
       setTotalCount(payload?.totalCount ?? 0);
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to load admin permissions"));
+      setLoadError(errorMessage(error, "Failed to load admin permissions"));
       setPermissions([]);
     } finally {
       setLoading(false);
@@ -151,7 +152,7 @@ const AdminPermissions = () => {
   if (!isSuperAdmin) {
     return (
       <div className="font-poppins p-5 sm:p-7">
-        <Card className="mx-auto max-w-lg items-center gap-3 px-6 py-10 text-center">
+        <Card className="tc-card mx-auto max-w-lg items-center gap-3 px-6 py-10 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <ShieldAlert className="h-6 w-6" />
           </span>
@@ -166,35 +167,24 @@ const AdminPermissions = () => {
   }
 
   return (
-    <div className="font-poppins lg:p-3">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <TitleBar title="Admin Permissions" hasVertical hasBackIcons onBack={() => navigate(-1)} hasMenu={() => openMobileNav()} />
-
-        <div className="mx-auto max-w-5xl space-y-5 p-3 sm:p-5 lg:p-7">
-          {/* ── Intro ── */}
-          <Card className="gap-0 overflow-hidden py-0">
-            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chestnut text-white">
-                  <ShieldCheck className="h-5 w-5" />
-                </span>
-                <div>
-                  <h1 className="text-base font-semibold text-foreground">Choose what each administrator can do</h1>
-                  <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
-                    Super Administrators can do everything. For each Administrator, switch on only the areas they look after. Changes apply the
-                    next time they sign in or refresh.
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-6 sm:pl-6">
-                <Stat label="Administrators" value={loading ? "…" : totalCount} />
-                <Stat label="Permissions" value={allFlags.length} />
-              </div>
-            </div>
-          </Card>
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="People"
+        title="Admin permissions"
+        description="Super Administrators can do everything. For each Administrator, switch on only the areas they look after — changes apply the next time they sign in or refresh."
+        icon={ShieldCheck}
+      />
+      <div>
+        <div className="mx-auto max-w-5xl space-y-5">
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <Stat label="Administrators" value={loading ? "…" : totalCount} />
+            <Stat label="Permission areas" value={allFlags.length} />
+          </div>
 
           {/* ── Admin list ── */}
-          {loading ? (
+          {loadError ? (
+            <TcError message={`Couldn't load administrators: ${loadError}`} onRetry={() => void fetchPermissions()} />
+          ) : loading ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <Card key={i} className="gap-3 p-5">
@@ -210,7 +200,7 @@ const AdminPermissions = () => {
               ))}
             </div>
           ) : permissions.length === 0 ? (
-            <Card className="items-center gap-2 px-6 py-14 text-center">
+            <Card className="tc-card items-center gap-2 px-6 py-14 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-chestnut/10 text-chestnut">
                 <Users className="h-6 w-6" />
               </span>
@@ -362,9 +352,9 @@ const AdminPermissions = () => {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div>
-      <p className="text-xl font-semibold tabular-nums text-foreground">{value}</p>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+    <div className="tc-card px-4 py-3">
+      <p className="tc-num text-xl font-semibold text-[var(--tc-ink)]">{value}</p>
+      <p className="text-[11.5px] text-[var(--tc-subtle)]">{label}</p>
     </div>
   );
 }
@@ -384,7 +374,7 @@ function AdminCard({
   const pct = total ? (count / total) * 100 : 0;
 
   return (
-    <Card className="gap-0 py-0">
+    <Card className="tc-card gap-0 py-0">
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <span

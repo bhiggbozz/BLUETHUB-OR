@@ -1,8 +1,11 @@
 import { schoolService } from "@/services/school";
+import { FormSelect } from "@/component/shared/form-select";
+import { tcSelect } from "@/pages/teacher/component/ui/primitives";
+import { cn } from "@/lib/utils";
 import { quizService, type ClassroomQuizPerformanceDto } from "@/services/quiz";
-import { Loader2, FileText, Users, CheckCircle2, XCircle, Clock, TrendingUp, BarChart3, Menu } from "lucide-react";
+import { Loader2, FileText, Users, CheckCircle2, XCircle, Clock, TrendingUp, BarChart3 } from "lucide-react";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
 
 interface ClassroomInfo {
   classroomId: string;
@@ -10,7 +13,6 @@ interface ClassroomInfo {
 }
 
 const QuizByClass = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const [classrooms, setClassrooms] = useState<ClassroomInfo[]>([]);
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>("");
   const [quizzes, setQuizzes] = useState<ClassroomQuizPerformanceDto[]>([]);
@@ -60,9 +62,9 @@ const QuizByClass = () => {
 
   if (loadingClassrooms) {
     return (
-      <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--tc-brand)]" />
           <span className="text-sm text-gray-400">Loading classrooms...</span>
         </div>
       </div>
@@ -70,52 +72,41 @@ const QuizByClass = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-6">
-          <div className="flex items-start gap-3">
-            <Menu
-              className="lg:hidden text-chestnut mt-1 shrink-0 cursor-pointer"
-              onClick={openMobileNav}
-            />
-            <div>
-              <h1 className="text-lg sm:text-2xl font-bold text-[#292382]">Quiz by Class</h1>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                View per-lesson quiz performance metrics for each class
-              </p>
-            </div>
-          </div>
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader eyebrow="Quiz results" title="Quiz by Class" description="View per-lesson quiz performance metrics for each class" icon={BarChart3} />
+      <div className="mx-auto max-w-5xl space-y-5">
+        <div className="tc-card p-4 sm:p-6">
 
-          <div className="flex flex-col sm:flex-row gap-3 mt-4">
+          <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 sm:max-w-xs">
               <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Class</label>
-              <select
+              <FormSelect
                 value={selectedClassroomId}
-                onChange={(e) => setSelectedClassroomId(e.target.value)}
-                className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none"
-              >
-                {classrooms.map((c) => (
-                  <option key={c.classroomId} value={c.classroomId}>{c.className}</option>
-                ))}
-              </select>
+                onValueChange={setSelectedClassroomId}
+                options={classrooms.map((c) => ({ value: c.classroomId, label: c.className }))}
+                placeholder="Select a class"
+                emptyMessage="No classes yet"
+                aria-label="Class"
+                className={cn(tcSelect, "mt-1")}
+              />
             </div>
           </div>
         </div>
 
         {loadingQuizzes && (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
+            <Loader2 className="w-7 h-7 animate-spin text-[var(--tc-brand)]" />
             <span className="text-sm text-gray-400">Loading quiz performance...</span>
           </div>
         )}
 
         {!loadingQuizzes && quizzes.length === 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-16 text-center">
+          <div className="tc-card p-16 text-center">
             <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
               <FileText className="w-7 h-7 text-gray-400" />
             </div>
             <p className="text-sm text-gray-400 font-medium">
-              No quizzes found for <span className="text-[#292382]">{selectedClassName}</span> yet.
+              No quizzes found for <span className="text-[var(--tc-brand)]">{selectedClassName}</span> yet.
             </p>
             <p className="text-xs text-gray-400 mt-1">
               Quizzes attached to lessons in this class will appear here once available.
@@ -125,10 +116,10 @@ const QuizByClass = () => {
 
         {!loadingQuizzes && quizzes.length > 0 && (
           <div className="space-y-4">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-5">
+            <div className="tc-card p-4 sm:p-5">
               <div className="flex items-center gap-2 mb-1">
-                <BarChart3 className="w-4 h-4 text-[#292382]" />
-                <span className="text-sm font-semibold text-[#292382]">
+                <BarChart3 className="w-4 h-4 text-[var(--tc-brand)]" />
+                <span className="text-sm font-semibold text-[var(--tc-brand)]">
                   {selectedClassName}
                 </span>
               </div>
@@ -140,12 +131,12 @@ const QuizByClass = () => {
             {quizzes.map((q) => (
               <div
                 key={q.lessonId}
-                className="bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden"
+                className="tc-card overflow-hidden"
               >
                 <div className="p-4 sm:p-5 border-b border-gray-100">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="text-sm sm:text-base font-bold text-[#292382] truncate">{q.lessonTitle}</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-[var(--tc-brand)] truncate">{q.lessonTitle}</h3>
                       {q.subjectName && (
                         <p className="text-[11px] text-gray-400 mt-0.5 font-mono">{q.subjectName}</p>
                       )}
@@ -166,9 +157,9 @@ const QuizByClass = () => {
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-gray-100">
                       <div className="bg-white p-3 sm:p-4 text-center">
-                        <Users className="w-4 h-4 mx-auto mb-1 text-[#292382]" />
+                        <Users className="w-4 h-4 mx-auto mb-1 text-[var(--tc-brand)]" />
                         <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Students</p>
-                        <p className="text-base sm:text-lg font-bold text-[#292382]">{q.totalStudents}</p>
+                        <p className="text-base sm:text-lg font-bold text-[var(--tc-brand)]">{q.totalStudents}</p>
                       </div>
                       <div className="bg-white p-3 sm:p-4 text-center">
                         <TrendingUp className="w-4 h-4 mx-auto mb-1 text-blue-500" />

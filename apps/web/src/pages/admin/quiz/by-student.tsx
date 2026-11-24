@@ -1,9 +1,12 @@
 import { moduleService, type ModuleStudent } from "@/services/module";
+import { FormSelect } from "@/component/shared/form-select";
+import { tcSelect } from "@/pages/teacher/component/ui/primitives";
+import { cn } from "@/lib/utils";
 import { schoolService } from "@/services/school";
 import { quizService, type StudentQuizPerformanceDto } from "@/services/quiz";
-import { Loader2, ChevronDown, ChevronRight, Search, Trophy, CheckCircle2, XCircle, Users, Menu } from "lucide-react";
+import { Loader2, ChevronDown, ChevronRight, Search, Trophy, CheckCircle2, XCircle, Users } from "lucide-react";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
 
 interface ClassroomInfo {
   classroomId: string;
@@ -28,7 +31,6 @@ const normalizeStudent = (s: any): ModuleStudent => ({
 });
 
 const QuizByStudent = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const [classrooms, setClassrooms] = useState<ClassroomInfo[]>([]);
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>("");
   const [students, setStudents] = useState<ModuleStudent[]>([]);
@@ -102,44 +104,35 @@ const QuizByStudent = () => {
   const selectedClassName = classrooms.find((c) => c.classroomId === selectedClassroomId)?.className ?? "";
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-6">
- <div className="flex items-start gap-3">
-            <Menu
-              className="lg:hidden text-chestnut mt-1 shrink-0 cursor-pointer"
-              onClick={openMobileNav}
-            />
-            <div>
-                      <h1 className="text-lg sm:text-2xl font-bold text-[#292382]">Quiz by Student</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">Select a class to view and search students&apos; quiz performance</p>
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3 mt-4">
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader eyebrow="Quiz results" title="Quiz by Student" description="Select a class to view and search students’ quiz performance" icon={Trophy} />
+      <div className="mx-auto max-w-4xl space-y-5">
+        <div className="tc-card p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
               <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Class</label>
-              <select
+              <FormSelect
                 value={selectedClassroomId}
-                onChange={(e) => { setSelectedClassroomId(e.target.value); setStudentSearch(""); }}
-                className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none"
-              >
-                {classrooms.map((c) => (
-                  <option key={c.classroomId} value={c.classroomId}>{c.className}</option>
-                ))}
-              </select>
+                onValueChange={(v) => { setSelectedClassroomId(v); setStudentSearch(""); }}
+                options={classrooms.map((c) => ({ value: c.classroomId, label: c.className }))}
+                placeholder="Select a class"
+                emptyMessage="No classes yet"
+                aria-label="Class"
+                className={cn(tcSelect, "mt-1")}
+              />
             </div>
           </div>
         </div>
 
         {loadingStudents && (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
+            <Loader2 className="w-7 h-7 animate-spin text-[var(--tc-brand)]" />
             <span className="text-sm text-gray-400">Loading students...</span>
           </div>
         )}
 
         {!loadingStudents && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden">
+          <div className="tc-card overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-gray-100">
               <div className="relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -148,14 +141,14 @@ const QuizByStudent = () => {
                   placeholder="Search students by name, username or email..."
                   value={studentSearch}
                   onChange={(e) => setStudentSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--tc-brand)]/15 focus:border-transparent"
                 />
               </div>
             </div>
 
             <div className="px-4 sm:px-5 py-2.5 bg-gray-50/50 border-b border-gray-100 flex items-center justify-between">
               <p className="text-xs text-gray-500">
-                <span className="font-medium text-[#292382]">{filteredStudents.length}</span> student{filteredStudents.length !== 1 ? "s" : ""}
+                <span className="font-medium text-[var(--tc-brand)]">{filteredStudents.length}</span> student{filteredStudents.length !== 1 ? "s" : ""}
                 {studentSearch && ` matching "${studentSearch}"`}
               </p>
               <p className="text-xs text-gray-400">{selectedClassName}</p>
@@ -189,7 +182,7 @@ const QuizByStudent = () => {
                           {student.firstName?.[0]}{student.lastName?.[0]}
                         </div>
                         <div className="text-left min-w-0">
-                          <p className="text-sm font-semibold text-[#292382] truncate">
+                          <p className="text-sm font-semibold text-[var(--tc-brand)] truncate">
                             {student.firstName} {student.lastName}
                           </p>
                           <p className="text-[11px] text-gray-400 truncate">{student.className || student.userName}</p>
@@ -205,7 +198,7 @@ const QuizByStudent = () => {
                           <Trophy className="w-3.5 h-3.5 text-amber-500" />
                         )}
                         {isOpen ? (
-                          <ChevronDown className="w-4 h-4 text-[#292382]" />
+                          <ChevronDown className="w-4 h-4 text-[var(--tc-brand)]" />
                         ) : (
                           <ChevronRight className="w-4 h-4 text-gray-400" />
                         )}
@@ -233,7 +226,7 @@ const QuizByStudent = () => {
                               </div>
                               <div className="bg-white rounded-xl border border-gray-200/80 p-3 text-center">
                                 <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider mb-0.5">Done</p>
-                                <p className="text-base font-bold text-[#292382]">{record?.completedAttempts ?? 0}/{record?.totalAttempts ?? 0}</p>
+                                <p className="text-base font-bold text-[var(--tc-brand)]">{record?.completedAttempts ?? 0}/{record?.totalAttempts ?? 0}</p>
                               </div>
                             </div>
 
@@ -241,7 +234,7 @@ const QuizByStudent = () => {
                               {(record?.quizzes ?? []).map((q, i) => (
                                 <div key={q.attemptId || q.lessonId || i} className="bg-white rounded-xl border border-gray-200/80 p-3.5 sm:p-4 flex items-center justify-between gap-3">
                                   <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium text-[#292382] truncate">{q.lessonTitle || `Quiz ${q.quizCode}`}</p>
+                                    <p className="text-sm font-medium text-[var(--tc-brand)] truncate">{q.lessonTitle || `Quiz ${q.quizCode}`}</p>
                                     <p className="text-[11px] text-gray-500">
                                       {q.subjectName}{q.classroomName ? ` · ${q.classroomName}` : ""}
                                       {q.latestSubmittedAt ? ` · ${new Date(q.latestSubmittedAt).toLocaleDateString()}` : ""}

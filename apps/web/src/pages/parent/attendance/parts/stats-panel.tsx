@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, CalendarRange, UserCheck, UserX } from "lucide-react";
 import type { ParentChild } from "@/services/parent";
@@ -127,22 +128,16 @@ export function StatsPanel({ child }: { child: ParentChild }) {
           {scope === "subject" && (
             <label htmlFor={ids.subject} className="min-w-0 flex-1">
               <span className="sr-only">Subject</span>
-              <select
+              <FormSelect
                 id={ids.subject}
                 value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
+                onValueChange={setSubjectId}
+                options={subjects.map((sub) => ({ value: sub.id, label: sub.name }))}
+                placeholder={subjectsLoading ? "Loading subjects…" : subjects.length === 0 ? "No subjects found" : "Choose a subject"}
+                emptyMessage="No subjects found"
                 disabled={subjectsLoading || subjects.length === 0}
                 className="pp-input h-10"
-              >
-                <option value="">
-                  {subjectsLoading ? "Loading subjects…" : subjects.length === 0 ? "No subjects found" : "Choose a subject"}
-                </option>
-                {subjects.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
           )}
         </div>

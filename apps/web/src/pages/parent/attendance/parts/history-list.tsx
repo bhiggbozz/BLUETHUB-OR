@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import { AnimatePresence, motion } from "framer-motion";
 import { History, Search, SearchX, X } from "lucide-react";
 import type { AttendanceHistoryItem } from "@/services/attendance";
@@ -157,14 +158,13 @@ export function HistoryList({
           {types.length > 1 && (
             <label className="md:w-44">
               <span className="sr-only">Session type</span>
-              <select value={type} onChange={(e) => setType(e.target.value)} className="pp-input">
-                <option value="all">All session types</option>
-                {types.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+              <FormSelect
+                value={type}
+                onValueChange={setType}
+                options={[{ value: "all", label: "All session types" }, ...types.map((t) => ({ value: t, label: t }))]}
+                aria-label="Session type"
+                className="pp-input"
+              />
             </label>
           )}
         </div>

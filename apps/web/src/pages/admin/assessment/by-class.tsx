@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
 import { ClipboardList, FileText } from "lucide-react";
 import { Card, Skeleton } from "@bluethub/ui-kit";
 import { performanceService, type ClassroomAssessmentPerformanceDto } from "@/services/performance";
-import PageHeader from "@/component/page-header";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
 import { EmptyCard, FilterSelect, PASS_MARK, Stat, fmtPercent, scoreTone, useClassrooms } from "./shared";
 
 /** Every assessment given to a class, with how the class did on each. */
 const AssessmentByClass = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const { classrooms, loading: loadingClasses, selectedId, setSelectedId } = useClassrooms();
   const [assessments, setAssessments] = useState<ClassroomAssessmentPerformanceDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -47,10 +45,10 @@ const AssessmentByClass = () => {
   }, [assessments]);
 
   return (
-    <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        <PageHeader title="Results by class" description="How a class did on each assessment it was given." icon={ClipboardList} onMenu={openMobileNav} />
-        <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+    <div className="font-poppins mx-auto max-w-5xl pb-6">
+      <div>
+        <WorkspacePageHeader eyebrow="Assessment results" title="Results by class" description="How a class did on each assessment it was given." icon={ClipboardList} />
+        <div className="space-y-4">
           <Card className="p-4 sm:p-5">
             <div className="sm:max-w-xs">
               <FilterSelect

@@ -1,4 +1,5 @@
 import { isStudentRoleData, isTeacherRoleData, useAuthContext } from "@/contexts/auth-context"
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives"
 import moduleService, { type ModuleClassroom, type ModuleStudent, type ModuleSubject } from "@/services/module"
 import {
   Badge,
@@ -22,9 +23,8 @@ import {
   TabsTrigger,
   Button,
 } from "@bluethub/ui-kit"
-import { BookOpen, ChevronLeft, ChevronRight, LayoutGrid, Loader2, Menu, School, Search, UserCheck, UserX, Users, X } from "lucide-react"
+import { BookOpen, ChevronLeft, ChevronRight, LayoutGrid, Loader2, School, Search, UserCheck, UserX, Users, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { useOutletContext } from "react-router-dom"
 
 /** "All classrooms" loads students in pages of this size, up to MAX_STUDENT_PAGES pages. */
 const STUDENT_PAGE_SIZE = 200
@@ -140,7 +140,6 @@ const toSubjects = (raw: any): ModuleSubject[] => {
 
 const ModulePage = () => {
   const { user } = useAuthContext()
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>() ?? {}
 
   const [students, setStudents] = useState<ModuleStudent[]>([])
   const [loading, setLoading] = useState(true)
@@ -314,30 +313,13 @@ const ModulePage = () => {
       : "Students in your class."
 
   return (
-    <div className="font-poppins">
-      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
-        {/* ── Header ── */}
-        <header className="flex items-center justify-between gap-3 bg-chestnut px-4 py-4 sm:px-6 sm:py-5 dark:bg-chestnut/20">
-          <div className="flex min-w-0 items-center gap-3">
-            {openMobileNav && (
-              <button type="button" onClick={openMobileNav} className="shrink-0 text-white lg:hidden" aria-label="Open navigation">
-                <Menu className="h-5 w-5" />
-              </button>
-            )}
-            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white lg:flex">
-              <LayoutGrid className="h-4.5 w-4.5" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold text-white">{heroTitle}</h1>
-              <p className="hidden truncate text-xs text-white/70 sm:block">{heroDesc}</p>
-            </div>
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader eyebrow={isAdmin ? "Content" : "Classroom"} title={heroTitle} description={heroDesc} icon={LayoutGrid} />
+      <div>
+        <div className="mx-auto max-w-6xl space-y-4">
           {/* ── Filters (admin) ── */}
           {isAdmin && (
-            <Card className="gap-4 p-4 sm:p-5">
+            <Card className="tc-card gap-4 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Tabs value={viewMode} onValueChange={(v) => switchView(v as "class" | "subject")}>
                   <TabsList>
@@ -463,7 +445,7 @@ const ModulePage = () => {
           )}
 
           {/* ── Student list ── */}
-          <Card className="gap-0 overflow-hidden py-0">
+          <Card className="tc-card gap-0 overflow-hidden py-0">
             <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground">{scopeLabel}</p>
@@ -634,7 +616,7 @@ function SummaryTile({
 
 function ContextCard({ initials, title, line }: { initials: string; title: string; line: string }) {
   return (
-    <Card className="flex-row items-center gap-3 p-4">
+    <Card className="tc-card flex-row items-center gap-3 p-4">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chestnut text-xs font-semibold text-white">
         {initials || "?"}
       </span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import {
   AlertTriangle,
   BookOpen,
@@ -174,20 +175,16 @@ const AttendanceStatsPanel = ({
 
         {showSubjectPicker && classroomId && (
           <div className="min-w-[200px] flex-1 sm:max-w-[260px]">
-            <select
+            <FormSelect
               value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-              className="w-full rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#12122A] focus:outline-none focus:ring-2 focus:ring-chestnut/30"
-            >
-              <option value="">
-                {subjectsLoading ? "Loading subjects…" : "Choose a subject…"}
-              </option>
-              {subjectOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setSubjectId}
+              options={subjectOptions.map((s) => ({ value: s.id, label: s.name }))}
+              placeholder={subjectsLoading ? "Loading subjects…" : "Choose a subject…"}
+              emptyMessage="No subjects found"
+              disabled={subjectsLoading}
+              aria-label="Subject"
+              className="h-8 rounded-full px-3 text-xs font-semibold"
+            />
           </div>
         )}
       </div>

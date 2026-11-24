@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import { useNavigate, useParams } from "react-router-dom";
 import { v4 as uuidv4 } from "uuid";
 import { AxiosError } from "axios";
@@ -433,41 +434,42 @@ const SubmitContentPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-gray-700">Subject *</Label>
-                  <select
+                  <FormSelect
                     value={subjectId}
-                    onChange={(e) => setSubjectId(e.target.value)}
+                    onValueChange={setSubjectId}
+                    options={subjects.map((s) => ({ value: s.id, label: s.label }))}
+                    placeholder={loadingSubjects ? "Loading..." : "Select subject"}
+                    emptyMessage="No subjects available"
                     disabled={loadingSubjects}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="">{loadingSubjects ? "Loading..." : "Select subject"}</option>
-                    {subjects.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                  </select>
+                    aria-label="Subject"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-gray-700">Topic</Label>
-                  <select
+                  <FormSelect
                     value={topicId}
-                    onChange={(e) => setTopicId(e.target.value)}
+                    onValueChange={setTopicId}
+                    options={topics.map((t) => ({ value: t.id, label: t.label }))}
+                    placeholder={loadingTopics ? "Loading..." : subjectId ? "Select topic" : "Select subject first"}
+                    emptyMessage="No topics for this subject"
                     disabled={!subjectId || loadingTopics}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="">{loadingTopics ? "Loading..." : subjectId ? "Select topic" : "Select subject first"}</option>
-                    {topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
+                    aria-label="Topic"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-gray-700">Sub-topic</Label>
                 {subTopics.length > 0 ? (
-                  <select
-                    value={subTopic}
-                    onChange={(e) => setSubTopic(e.target.value)}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white"
-                  >
-                    <option value="">None</option>
-                    {subTopics.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  <FormSelect
+                    value={subTopic || "__none__"}
+                    onValueChange={(v) => setSubTopic(v === "__none__" ? "" : v)}
+                    options={[{ value: "__none__", label: "None" }, ...subTopics.map((s) => ({ value: s, label: s }))]}
+                    aria-label="Sub-topic"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 ) : (
                   <input
                     value={subTopic}

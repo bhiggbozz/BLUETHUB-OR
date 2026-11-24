@@ -1,26 +1,14 @@
-import {
-  Button,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
-} from "@bluethub/ui-kit";
-import {
-  authService,
-  type IEditUserRequest,
-  type IUpdateStudentAssignmentRequest,
-} from "@/services/auth";
-import { schoolService } from "@/services/school";
-import { UserRole } from "@/utils/validate";
-import { AxiosError } from "axios";
-import { ArrowLeft, Loader2, Save, SquarePen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { AxiosError } from "axios";
 import toast from "react-hot-toast";
+import { ArrowLeft, Check, Info, Loader2, Save, SquarePen, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@bluethub/ui-kit";
+import { authService, type IEditUserRequest, type IUpdateStudentAssignmentRequest } from "@/services/auth";
+import { schoolService } from "@/services/school";
+import { UserRole } from "@/utils/validate";
+import { cn } from "@/lib/utils";
+import { TcBadge, TcError, TcSkeletonRows, WorkspacePageHeader, tcBtn, tcInput, tcSelect } from "@/pages/teacher/component/ui/primitives";
 
 type StudentClassroom = {
   classroomId: string;
@@ -101,7 +89,10 @@ const EditStudent = () => {
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingAssignment, setSavingAssignment] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  // Load failures replace the page; save failures show inline so edits are never lost.
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [student, setStudent] = useState<StudentDto | null>(null);
   const [allClassrooms, setAllClassrooms] = useState<SchoolClassroomOption[]>([]);
   const [selectedClassroomId, setSelectedClassroomId] = useState("");
@@ -172,13 +163,14 @@ const EditStudent = () => {
   useEffect(() => {
     const load = async () => {
       if (!studentId) {
-        setErrorMsg("Missing student id.");
+        setLoadError("Missing student id.");
         setLoading(false);
         return;
       }
 
       try {
         setLoading(true);
+        setLoadError("");
         const { data } = await authService.getUserById(studentId);
         const payload = normalizeStudent((data as any)?.data ?? (data as any)?.Data ?? data);
         if (!payload?.id) {
@@ -229,14 +221,14 @@ const EditStudent = () => {
               error.response?.data?.message ??
               error.message
             : (error as Error).message;
-        setErrorMsg(msg);
+        setLoadError(msg);
       } finally {
         setLoading(false);
       }
     };
 
     void load();
-  }, [studentId]);
+  }, [studentId, reloadKey]);
 
   useEffect(() => {
     if (!student?.id || !selectedClassroomId) return;
@@ -258,7 +250,7 @@ const EditStudent = () => {
 
     try {
       setSavingProfile(true);
-      setErrorMsg("");
+      setSaveError("");
 
       // Do not send hashPassword — this form has no password field, and the
       // backend applies whatever non-empty value it's given as a real
@@ -297,7 +289,7 @@ const EditStudent = () => {
             error.response?.data?.message ??
             error.message
           : (error as Error).message;
-      setErrorMsg(msg);
+      setSaveError(msg);
     } finally {
       setSavingProfile(false);
     }
@@ -308,7 +300,7 @@ const EditStudent = () => {
 
     try {
       setSavingAssignment(true);
-      setErrorMsg("");
+      setSaveError("");
 
       const toAdd = selectedMinorSubjectIds.filter((id) => !initialMinorSubjectIds.includes(id));
       const toRemove = initialMinorSubjectIds.filter((id) => !selectedMinorSubjectIds.includes(id));
@@ -339,183 +331,212 @@ const EditStudent = () => {
             error.response?.data?.message ??
             error.message
           : (error as Error).message;
-      setErrorMsg(msg);
+      setSaveError(msg);
     } finally {
       setSavingAssignment(false);
     }
   };
 
+  // ── Derived UI state ──
+  const profileDirty =
+    !!student &&
+    (form.firstName.trim() !== student.firstName ||
+      form.lastName.trim() !== student.lastName ||
+      form.guardianName.trim() !== (student.guardianName ?? "") ||
+      form.isActive !== student.isActive);
+  const assignmentDirty =
+    (selectedClassroomId || "") !== (initialClassroomId || "") ||
+    selectedMinorSubjectIds.length !== initialMinorSubjectIds.length ||
+    selectedMinorSubjectIds.some((id) => !initialMinorSubjectIds.includes(id));
+  const busy = savingProfile || savingAssignment;
+  const fullName = student ? `${student.firstName} ${student.lastName}`.trim() : "";
+
   if (loading) {
     return (
-      <div className="md:p-6 p-3 font-poppins space-y-4">
-        <div className="rounded-2xl bg-chestnut px-5 py-4 text-white">
-          <Skeleton className="h-4 w-40 bg-white/20" />
-          <Skeleton className="mt-2 h-3 w-64 bg-white/15" />
-        </div>
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          {[1, 2, 3].map((item) => (
-            <Skeleton key={item} className="h-10 rounded-lg" />
-          ))}
+      <div className="font-poppins pb-6">
+        <WorkspacePageHeader eyebrow="Users" title="Edit student" icon={SquarePen} back={{ to: "/admin/registration/student", label: "Students" }} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="tc-card p-5"><TcSkeletonRows rows={4} /></div>
+          <div className="tc-card p-5"><TcSkeletonRows rows={4} /></div>
         </div>
       </div>
     );
   }
 
-  if (errorMsg || !student) {
+  if (loadError || !student) {
     return (
-      <div className="md:p-6 p-3 font-poppins">
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400">
-          {errorMsg || "Unable to load student."}
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => navigate("/admin/registration/student")}
-          className="mt-4 gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Students
-        </Button>
+      <div className="font-poppins pb-6">
+        <WorkspacePageHeader eyebrow="Users" title="Edit student" icon={SquarePen} back={{ to: "/admin/registration/student", label: "Students" }} />
+        <TcError message={loadError || "Unable to load this student."} onRetry={() => setReloadKey((k) => k + 1)} />
       </div>
     );
   }
+
+  const dirtyChip = (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+      <span className="size-1.5 rounded-full bg-amber-500" /> Unsaved changes
+    </span>
+  );
 
   return (
-    <div className="p-3 font-poppins">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card/75 backdrop-blur-sm">
-        <div className="flex items-center justify-between px-5 py-4 bg-chestnut text-white">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <SquarePen className="h-5 w-5" />
-            <div>
-              <h1 className="font-semibold text-sm">Edit Student</h1>
-              <p className="text-xs text-white/70">Update student profile details</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/admin/registration/student")}
-            className="text-white/90 hover:text-white"
-          >
-            <ArrowLeft className="h-5 w-5" />
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="Users"
+        title={fullName || "Edit student"}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">@{student.userName}</span>
+            <TcBadge tone={student.isActive ? "good" : "neutral"}>{student.isActive ? "Active" : "Deactivated"}</TcBadge>
+            {assignedClass?.className && <TcBadge tone="brand">{assignedClass.className}</TcBadge>}
+          </span>
+        }
+        icon={SquarePen}
+        back={{ to: "/admin/registration/student", label: "Students" }}
+      />
+
+      {saveError && (
+        <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">
+          <Info className="mt-0.5 size-4 shrink-0" />
+          <span className="flex-1">{saveError}</span>
+          <button type="button" onClick={() => setSaveError("")} aria-label="Dismiss" className="rounded p-0.5 hover:bg-rose-100">
+            <X className="size-4" />
           </button>
         </div>
+      )}
 
-        <div className="p-5 sm:p-6 space-y-5 bg-card">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-chestnut text-sm font-semibold">First Name</Label>
-              <Input value={form.firstName} onChange={(e) => setForm((prev) => ({ ...prev, firstName: e.target.value }))} />
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        {/* ── Profile ── */}
+        <section className="tc-card overflow-hidden" aria-labelledby="es-profile">
+          <header className="flex items-center justify-between gap-2 border-b border-[var(--tc-line)] px-5 py-4">
+            <div>
+              <h2 id="es-profile" className="text-[15px] font-semibold text-[var(--tc-ink)]">Profile</h2>
+              <p className="text-xs text-[var(--tc-subtle)]">Name, guardian and account access.</p>
             </div>
-            <div className="space-y-2">
-              <Label className="text-chestnut text-sm font-semibold">Last Name</Label>
-              <Input value={form.lastName} onChange={(e) => setForm((prev) => ({ ...prev, lastName: e.target.value }))} />
+            {profileDirty && dirtyChip}
+          </header>
+          <div className="space-y-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">First name</span>
+                <input value={form.firstName} onChange={(e) => setForm((prev) => ({ ...prev, firstName: e.target.value }))} className={tcInput} />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Last name</span>
+                <input value={form.lastName} onChange={(e) => setForm((prev) => ({ ...prev, lastName: e.target.value }))} className={tcInput} />
+              </label>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-chestnut text-sm font-semibold">Guardian Name</Label>
-              <Input value={form.guardianName} onChange={(e) => setForm((prev) => ({ ...prev, guardianName: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-chestnut text-sm font-semibold">Username</Label>
-              <Input value={student.userName} readOnly className="bg-muted text-muted-foreground" />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="text-chestnut text-sm font-semibold">Assigned Class</Label>
-            <Select value={selectedClassroomId || undefined} onValueChange={(value) => setSelectedClassroomId(value)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select classroom" />
-              </SelectTrigger>
-              <SelectContent>
-                {allClassrooms.map((classroom) => (
-                  <SelectItem key={classroom.id} value={classroom.id}>
-                    {classroom.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">Current class: {selectedClassName}</p>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="text-chestnut text-sm font-semibold">Minor Subjects</Label>
-            {availableMinorSubjects.length === 0 ? (
-              <p className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-                No minor subjects available for this class.
-              </p>
-            ) : (
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-card p-2 space-y-1">
-                {availableMinorSubjects.map((subject) => (
-                  <label
-                    key={subject.subjectId}
-                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-accent cursor-pointer"
-                  >
-                    <span className="text-sm text-foreground">{subject.subjectName}</span>
-                    <input
-                      type="checkbox"
-                      checked={selectedMinorSubjectIds.includes(subject.subjectId)}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setSelectedMinorSubjectIds((prev) =>
-                          checked
-                            ? Array.from(new Set([...prev, subject.subjectId]))
-                            : prev.filter((id) => id !== subject.subjectId),
-                        );
-                      }}
-                      className="accent-chestnut"
-                    />
-                  </label>
-                ))}
+            <label className="block space-y-1.5">
+              <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Guardian name</span>
+              <input value={form.guardianName} onChange={(e) => setForm((prev) => ({ ...prev, guardianName: e.target.value }))} placeholder="Parent or guardian" className={tcInput} />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Username</span>
+              <input value={student.userName} readOnly className={cn(tcInput, "bg-[var(--tc-sunken)] font-mono text-[var(--tc-muted)]")} />
+              <span className="block text-[11.5px] text-[var(--tc-subtle)]">Usernames can't be changed.</span>
+            </label>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-3">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--tc-ink)]">Account active</p>
+                <p className="text-[11.5px] text-[var(--tc-subtle)]">{form.isActive ? "The student can sign in." : "The student can't sign in until reactivated."}</p>
               </div>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Major subjects remain class-based. Only minor subjects are editable here.
-            </p>
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-sm text-foreground cursor-pointer">
-            <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((prev) => ({ ...prev, isActive: e.target.checked }))} className="accent-chestnut" />
-            Active Student
-          </label>
-
-          {errorMsg && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400">
-              {errorMsg}
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate("/admin/registration/student")}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Cancel
-            </button>
-            <div className="flex w-full sm:w-auto flex-col sm:flex-row items-center gap-2">
-              <Button
-                onClick={handleSaveProfile}
-                disabled={savingProfile || savingAssignment}
-                className="w-full sm:w-auto gap-2"
-              >
-                {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save Profile
-              </Button>
-              <Button
-                onClick={handleSaveAssignment}
-                disabled={savingAssignment || savingProfile}
-                variant="outline"
-                className="w-full sm:w-auto gap-2 border-chestnut/30 text-chestnut hover:bg-chestnut/10"
-              >
-                {savingAssignment ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save Classroom & Subjects
-              </Button>
+              <Switch checked={form.isActive} onCheckedChange={(v) => setForm((prev) => ({ ...prev, isActive: v }))} aria-label="Account active" />
             </div>
           </div>
-        </div>
+          <footer className="flex justify-end border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3">
+            <button type="button" onClick={handleSaveProfile} disabled={busy || !profileDirty} className={tcBtn.primary}>
+              {savingProfile ? <Loader2 className="animate-spin" /> : <Save />} Save profile
+            </button>
+          </footer>
+        </section>
+
+        {/* ── Class & subjects ── */}
+        <section className="tc-card overflow-hidden" aria-labelledby="es-class">
+          <header className="flex items-center justify-between gap-2 border-b border-[var(--tc-line)] px-5 py-4">
+            <div>
+              <h2 id="es-class" className="text-[15px] font-semibold text-[var(--tc-ink)]">Class & subjects</h2>
+              <p className="text-xs text-[var(--tc-subtle)]">Major subjects come with the class; pick minors here.</p>
+            </div>
+            {assignmentDirty && dirtyChip}
+          </header>
+          <div className="space-y-4 p-5">
+            <div className="space-y-1.5">
+              <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Assigned class</span>
+              <Select value={selectedClassroomId || undefined} onValueChange={(value) => setSelectedClassroomId(value)}>
+                <SelectTrigger className={cn(tcSelect, "w-full")} aria-label="Assigned class">
+                  <SelectValue placeholder="Select classroom" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allClassrooms.map((classroom) => (
+                    <SelectItem key={classroom.id} value={classroom.id}>
+                      {classroom.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedClassroomId !== initialClassroomId && (
+                <p className="text-[11.5px] font-medium text-amber-700">Moving to {selectedClassName} — save to apply.</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[12.5px] font-semibold text-[var(--tc-ink)]">Minor subjects</span>
+                {availableMinorSubjects.length > 0 && (
+                  <span className="tc-num text-[11.5px] text-[var(--tc-subtle)]">
+                    {selectedMinorSubjectIds.length} of {availableMinorSubjects.length} selected
+                  </span>
+                )}
+              </div>
+              {availableMinorSubjects.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[var(--tc-line-strong)] px-3 py-4 text-center text-[12.5px] text-[var(--tc-subtle)]">
+                  This class has no minor subjects.
+                </p>
+              ) : (
+                <ul className="max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-[var(--tc-line)] p-1.5">
+                  {availableMinorSubjects.map((subject) => {
+                    const checked = selectedMinorSubjectIds.includes(subject.subjectId);
+                    return (
+                      <li key={subject.subjectId}>
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={checked}
+                          onClick={() =>
+                            setSelectedMinorSubjectIds((prev) =>
+                              checked ? prev.filter((id) => id !== subject.subjectId) : Array.from(new Set([...prev, subject.subjectId])),
+                            )
+                          }
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-[var(--tc-brand-softer)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        >
+                          <span
+                            className={cn(
+                              "flex size-4 shrink-0 items-center justify-center rounded border-2",
+                              checked ? "border-[var(--tc-brand)] bg-[var(--tc-brand)]" : "border-[var(--tc-line-strong)]",
+                            )}
+                          >
+                            {checked && <Check className="size-3 text-white" />}
+                          </span>
+                          <span className={checked ? "font-semibold text-[var(--tc-brand)]" : "text-[var(--tc-ink)]"}>{subject.subjectName}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+          <footer className="flex justify-end border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3">
+            <button type="button" onClick={handleSaveAssignment} disabled={busy || !assignmentDirty} className={tcBtn.primary}>
+              {savingAssignment ? <Loader2 className="animate-spin" /> : <Save />} Save class & subjects
+            </button>
+          </footer>
+        </section>
+      </div>
+
+      <div className="mt-4">
+        <button type="button" onClick={() => navigate("/admin/registration/student")} className={tcBtn.ghost}>
+          <ArrowLeft /> Back to students
+        </button>
       </div>
     </div>
   );

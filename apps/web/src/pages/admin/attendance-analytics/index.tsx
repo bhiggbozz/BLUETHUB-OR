@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useOutletContext } from "react-router-dom";
+import { TcSkeletonRows, WorkspacePageHeader, tcBtn } from "@/pages/teacher/component/ui/primitives";
 import {
   DatePicker,
   Select,
@@ -23,7 +23,6 @@ import {
   ClipboardX,
   Filter,
   Loader2,
-  Menu,
   RefreshCw,
   School,
   TrendingUp,
@@ -130,7 +129,7 @@ function Kpi({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+    <div className="tc-card p-3 sm:p-4">
       <div className="flex items-center gap-1.5 text-muted-foreground">{icon}</div>
       <p className={`mt-2 text-xl sm:text-2xl font-bold leading-none ${valueClass ?? "text-foreground"}`}>{value}</p>
       <p className="mt-1 text-[11px] font-medium text-muted-foreground">{label}</p>
@@ -144,7 +143,7 @@ function PresentAbsentBar({ present, absent }: { present: number; absent: number
   if (total <= 0) return null;
   const pPct = round1((present / total) * 100);
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="tc-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">In school vs not in school</h3>
         <span className="text-[11px] text-muted-foreground">{total} students accounted for</span>
@@ -224,7 +223,7 @@ function TrendCard({ buckets }: { buckets: AttendanceAnalyticsBucket[] }) {
   const overallRate = overall.expected > 0 ? round1((overall.present / overall.expected) * 100) : 0;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="tc-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div>
           <h3 className="text-sm font-semibold text-foreground">Attendance trend</h3>
@@ -358,7 +357,6 @@ function ErrorBanner({ message }: { message: string }) {
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 const AttendanceAnalytics = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
 
   // ── Filters ──────────────────────────────────────────────────────────────
   const today = useMemo(() => toLocalDateKey(new Date()), []);
@@ -565,31 +563,25 @@ const AttendanceAnalytics = () => {
   const subjectName = subjects.find((s) => s.id === subjectId)?.name ?? "";
 
   return (
-    <div className="lg:py-1 lg:px-2 font-poppins">
-      <div className="border border-border/40 overflow-hidden bg-background/75 backdrop-blur-sm">
-        {/* ── Top bar ── */}
-        <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-30 bg-chestnut">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-            <BarChart3 className="w-5 h-5 hidden lg:inline text-white" />
-            <span className="text-white font-semibold text-sm truncate">Attendance Analytics</span>
-          </div>
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/25 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="Overview"
+        title="Attendance"
+        description="Who's in school and who isn't — by day, week or month, for the whole school or one class and subject."
+        icon={BarChart3}
+        actions={
+          <button type="button" onClick={refresh} disabled={loading} className={tcBtn.secondary}>
+            <RefreshCw className={loading ? "animate-spin" : ""} />
             Refresh
           </button>
-        </div>
-
-        <div className="p-4 sm:p-6 space-y-5">
+        }
+      />
+      <div>
+        <div className="space-y-5">
           {/* ── Filters ── */}
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="tc-card p-4">
             <div className="mb-3 flex items-center gap-2">
-              <Filter className="h-4 w-4 text-forestBlue-light" />
+              <Filter className="h-4 w-4 text-[var(--tc-brand)]" />
               <h3 className="text-sm font-semibold text-foreground">Report filters</h3>
             </div>
 
@@ -721,9 +713,15 @@ const AttendanceAnalytics = () => {
 
           {/* ── Loading ── */}
           {loading && (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-16">
-              <Loader2 className="h-6 w-6 animate-spin text-forestBlue-light" />
-              <p className="mt-3 text-sm text-muted-foreground">Loading attendance analytics…</p>
+            <div className="space-y-4" aria-busy="true" aria-label="Loading attendance analytics">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <div key={i} className="tc-skeleton h-[92px] rounded-[var(--tc-radius)]" />
+                ))}
+              </div>
+              <div className="tc-card p-5">
+                <TcSkeletonRows rows={4} />
+              </div>
             </div>
           )}
 
@@ -773,10 +771,10 @@ const AttendanceAnalytics = () => {
                   hint="Absent = expected − present"
                 />
                 <Kpi
-                  icon={<TrendingUp className="h-4 w-4 text-forestBlue-light" />}
+                  icon={<TrendingUp className="h-4 w-4 text-[var(--tc-brand)]" />}
                   label="Attendance rate"
                   value={`${round1(totals!.attendanceRate)}%`}
-                  valueClass="text-forestBlue-light"
+                  valueClass="text-[var(--tc-brand)]"
                 />
               </section>
 
@@ -788,7 +786,7 @@ const AttendanceAnalytics = () => {
 
               {/* ── By class / by subject ── */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <section className="rounded-xl border border-border bg-card p-4">
+                <section className="tc-card p-4">
                   <div className="mb-5 flex items-start gap-2">
                     <School className="mt-0.5 h-4 w-4 text-chestnut" />
                     <div>
@@ -802,7 +800,7 @@ const AttendanceAnalytics = () => {
                   <RateBarList items={byClass} emptyText="No class-level attendance captured for this period." />
                 </section>
 
-                <section className="rounded-xl border border-border bg-card p-4">
+                <section className="tc-card p-4">
                   <div className="mb-5 flex items-start gap-2">
                     <BookOpen className="mt-0.5 h-4 w-4 text-chestnut" />
                     <div>
@@ -818,7 +816,7 @@ const AttendanceAnalytics = () => {
               </div>
 
               {/* ── Students not in school ── */}
-              <section className="rounded-xl border border-border bg-card p-4">
+              <section className="tc-card p-4">
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <UserX className="h-4 w-4 text-rose-500" />
                   <h3 className="text-sm font-semibold text-foreground">Students not in school</h3>
@@ -836,7 +834,7 @@ const AttendanceAnalytics = () => {
                   </p>
                 ) : absentLoading ? (
                   <div className="flex flex-col items-center justify-center gap-3 py-10">
-                    <Loader2 className="h-6 w-6 animate-spin text-forestBlue-light" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--tc-brand)]" />
                     <p className="text-xs text-muted-foreground">Loading absent students…</p>
                   </div>
                 ) : absentError ? (
@@ -861,7 +859,7 @@ const AttendanceAnalytics = () => {
                         onClick={() =>
                           setSelectedStudent({ studentId: s.studentId, studentName: s.studentName })
                         }
-                        className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-forestBlue-light/40 hover:bg-forestBlue-light/[0.04]"
+                        className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-[var(--tc-brand)]/30 hover:bg-[var(--tc-brand-softer)]"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-foreground">{s.studentName}</p>
@@ -883,7 +881,7 @@ const AttendanceAnalytics = () => {
 
               {/* ── Period breakdown (monthly range) ── */}
               {data.buckets.length > 1 && (
-                <section className="rounded-xl border border-border bg-card p-4">
+                <section className="tc-card p-4">
                   <h3 className="mb-3 text-sm font-semibold text-foreground">Period breakdown</h3>
                   <MonthlyTable buckets={data.buckets} />
                 </section>

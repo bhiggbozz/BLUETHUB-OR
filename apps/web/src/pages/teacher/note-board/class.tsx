@@ -12,7 +12,6 @@ import {
 import {
     BOARD_ASPECT,
     BOARD_COORD_SPACE,
-    clampAspect,
     publishRecordingAspect,
     shouldSuggestRotate,
     ERASER_WIDTH_UNITS,
@@ -129,32 +128,22 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
     const stageW = dimensions.width;
     const stageH = dimensions.height;
 
-    /* ── Board shape: the teacher's own area, locked ─────────────────────────
-       The board takes the shape of the space this teacher actually has (kept
-       within 4:3..21:9), so there are no empty bars on their screen. The shape
-       may follow window resizes only while the board is still empty and not
-       recording; after that it is LOCKED, so nothing already drawn can move or
-       stretch (a later resize just letterboxes). The locked ratio is published
-       for the session, which stores it with the recording for replay. */
-    const [lockedAspect, setLockedAspect] = useState<number | null>(null);
+    /* ── Board shape: one shared 16:9 board ──────────────────────────────────
+       Every new board is BOARD_ASPECT (16:9) whatever device the teacher uses,
+       so viewers on laptops, tablets and TVs get a board that fills their
+       screen. The teacher's device only changes how BIG the board is drawn
+       (holding a phone sideways gives far more room). A resumed session keeps
+       the ratio it was recorded at, so its strokes still line up. The ratio is
+       published for the session, which stores it with the recording. */
+    const [lockedAspect, setLockedAspect] = useState<number>(BOARD_ASPECT);
     // Set when resuming a saved session: its stored ratio always wins.
     const aspectFixedRef = useRef(false);
-    const boardIsEmpty =
-        strokes.length === 0 && rectangles.length === 0 && circles.length === 0 &&
-        triangles.length === 0 && arrows.length === 0 && straightLines.length === 0;
 
     useEffect(() => {
-        if (stageW <= 0 || stageH <= 0 || aspectFixedRef.current) return;
-        if (lockedAspect !== null && (isRecording || !boardIsEmpty)) return;
-        const next = clampAspect(stageW, stageH);
-        if (next !== lockedAspect) setLockedAspect(next);
-    }, [stageW, stageH, isRecording, boardIsEmpty, lockedAspect]);
-
-    useEffect(() => {
-        if (lockedAspect !== null) publishRecordingAspect(lockedAspect);
+        publishRecordingAspect(lockedAspect);
     }, [lockedAspect]);
 
-    const aspect = lockedAspect ?? BOARD_ASPECT;
+    const aspect = lockedAspect;
 
     /* ── Board rectangle (resolution independence) ──────────────────────────
        The board is the largest rectangle of `aspect` that fits the stage,

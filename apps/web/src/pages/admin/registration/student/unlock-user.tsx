@@ -1,26 +1,31 @@
-import { useAuthContext } from "@/contexts/auth-context";
+import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
+import { KeyRound, Loader2, Lock, Unlock, UserCheck, Users } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@bluethub/ui-kit";
 import { adminService, type ResetStudentPasswordData } from "@/services/admin";
 import { authService } from "@/services/auth";
 import { moduleService } from "@/services/module";
 import { schoolService } from "@/services/school";
 import { localData } from "@/utils";
 import { UserRole } from "@/utils/validate";
+import { cn } from "@/lib/utils";
 import ResetPasswordDialog from "@/component/reset-password-dialog";
-import {
-  EllipsisVertical,
-  KeyRound,
-  LayoutGrid,
-  Loader2,
-  Lock,
-  Menu,
-  Search,
-  Unlock,
-  UserCheck,
-  Users,
-} from "lucide-react";
-import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
-import { useOutletContext } from "react-router-dom";
+import { TcBadge, TcEmpty, TcSkeletonRows, TcStat, WorkspacePageHeader, tcBtn, tcSelect } from "@/pages/teacher/component/ui/primitives";
+import { WsFilterPills, WsPager, WsPerson, WsSearch, WsToolbar, usePaged } from "@/component/shell/workspace-ui";
 
 type UnlockUserRow = {
   id: string;
@@ -81,8 +86,6 @@ const normalizeUser = (s: any): UnlockUserRow => {
 };
 
 const UnlockUser = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
-  const { user } = useAuthContext();
   const school = localData.retrieve("schoolInfo") as {
     schoolName?: string;
   } | null;
@@ -97,6 +100,8 @@ const UnlockUser = () => {
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [resetResult, setResetResult] = useState<ResetStudentPasswordData | null>(null);
+  const [confirmReset, setConfirmReset] = useState<UnlockUserRow | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"locked" | "active" | "all">("locked");
 
   const isStudentRole = selectedRole?.roleId === UserRole.Student;
 
@@ -230,264 +235,213 @@ const UnlockUser = () => {
 
   const visibleUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return users;
-    return users.filter((u) =>
-      [u.firstName, u.lastName, u.userName, u.emailAddress, u.className]
-        .join(" ")
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [search, users]);
+    return users.filter((u) => {
+      if (statusFilter === "locked" && u.isActive) return false;
+      if (statusFilter === "active" && !u.isActive) return false;
+      if (!query) return true;
+      return [u.firstName, u.lastName, u.userName, u.emailAddress, u.className].join(" ").toLowerCase().includes(query);
+    });
+  }, [search, users, statusFilter]);
 
   const lockedUsers = users.filter((u) => !u.isActive);
-  const selectedClassName =
-    classrooms.find((c) => c.id === selectedClassroomId)?.name ?? "";
+  const selectedClassName = classrooms.find((c) => c.id === selectedClassroomId)?.name ?? "";
+  const showList = selectedRole && (!isStudentRole || !!selectedClassroomId);
+  const paged = usePaged(visibleUsers, 20, `${search}|${statusFilter}|${selectedRole?.roleId}|${selectedClassroomId}`);
 
-  const showList =
-    selectedRole && (!isStudentRole || !!selectedClassroomId);
+  // When a fresh list arrives, start on "Locked" if anyone is locked — that's why you're here.
+  useEffect(() => {
+    if (!loadingUsers) setStatusFilter(users.some((u) => !u.isActive) ? "locked" : "all");
+  }, [loadingUsers, users]);
+
+  const rowActions = (u: UnlockUserRow) => (
+    <div className="flex flex-wrap items-center gap-1.5 md:justify-end">
+      {!u.isActive && (
+        <button
+          type="button"
+          onClick={() => handleUnlock(u.id)}
+          disabled={unlockingId === u.id}
+          className={cn(tcBtn.sm, tcBtn.primary, "bg-emerald-600 shadow-none hover:bg-emerald-700")}
+        >
+          {unlockingId === u.id ? <Loader2 className="animate-spin" /> : <Unlock />} Unlock
+        </button>
+      )}
+      {isStudentRole && (
+        <button
+          type="button"
+          onClick={() => setConfirmReset(u)}
+          disabled={resettingId === u.id}
+          className={cn(tcBtn.secondary, tcBtn.sm)}
+        >
+          {resettingId === u.id ? <Loader2 className="animate-spin" /> : <KeyRound />} Reset password
+        </button>
+      )}
+      {u.isActive && !isStudentRole && <span className="text-[12px] text-[var(--tc-subtle)]">No action needed</span>}
+    </div>
+  );
 
   return (
-    <div className="md:p-3 font-poppins">
-      <div className=" border border-white/20 overflow-hidden bg-white/75 backdrop-blur-sm min-h-screen">
-        <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-30 bg-chestnut">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-            <LayoutGrid className="w-5 h-5 hidden lg:inline text-white" />
-            <span className="text-white font-semibold text-sm truncate">
-              Unlock User
-            </span>
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader
+        eyebrow="Users"
+        title="Unlock accounts"
+        description={`${school?.schoolName ?? "Your school"} · restore sign-in for locked users and issue temporary student passwords.`}
+        icon={Unlock}
+        back={{ to: "/admin/registration/student", label: "Students" }}
+      />
+
+      {/* Step 1: who */}
+      <section className="tc-card mb-4 space-y-4 p-4 sm:p-5" aria-label="Choose users">
+        <div>
+          <p className="tc-eyebrow mb-2">1 · Role</p>
+          <div role="radiogroup" aria-label="Role" className="flex flex-wrap gap-1.5">
+            {roles.map((r) => {
+              const active = selectedRole?.roleId === r.roleId;
+              return (
+                <button
+                  key={r.roleId}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleRoleChange(r)}
+                  className={cn(
+                    "h-9 rounded-xl border px-3.5 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    active
+                      ? "border-[var(--tc-brand)] bg-[var(--tc-brand)] text-white"
+                      : "border-[var(--tc-line)] bg-[var(--tc-surface)] text-[var(--tc-muted)] hover:border-[var(--tc-brand)]/30 hover:text-[var(--tc-brand)]",
+                  )}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
           </div>
-          <EllipsisVertical className="text-white" />
         </div>
 
-        <div className="p-5 sm:p-6 space-y-4">
-          <div>
-            <h1 className="text-xl font-bold text-[#12122A]">
-              Unlock User Accounts
-            </h1>
-            <p className="text-sm text-slate-500">
-              {school?.schoolName ?? "School"} -{" "}
-              {user?.firstName ?? ""} {user?.lastName ?? ""}
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                Role
-              </label>
-              <select
-                value={selectedRole?.roleId ?? ""}
-                onChange={(e) => {
-                  const role = roles.find(
-                    (r) => String(r.roleId) === e.target.value,
-                  );
-                  if (role) handleRoleChange(role);
-                }}
-                className="w-full mt-1 text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
-              >
-                <option value="">Select a role...</option>
-                {roles.map((r) => (
-                  <option key={r.roleId} value={r.roleId}>
-                    {r.label}
-                  </option>
+        {isStudentRole && (
+          <div className="max-w-sm">
+            <p className="tc-eyebrow mb-2">2 · Class</p>
+            <Select value={selectedClassroomId || undefined} onValueChange={handleClassChange} disabled={loadingClasses}>
+              <SelectTrigger className={cn(tcSelect, "w-full")} aria-label="Class">
+                <SelectValue placeholder={loadingClasses ? "Loading classes…" : "Select a class"} />
+              </SelectTrigger>
+              <SelectContent>
+                {classrooms.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
                 ))}
-              </select>
-            </div>
-
-            {isStudentRole && (
-              <div className="flex-1">
-                <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                  Class
-                </label>
-                <select
-                  value={selectedClassroomId}
-                  onChange={(e) => handleClassChange(e.target.value)}
-                  className="w-full mt-1 text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
-                >
-                  <option value="">Select a class...</option>
-                  {loadingClasses ? (
-                    <option disabled>Loading classes...</option>
-                  ) : (
-                    classrooms.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            )}
-
-            {showList && (
-              <div className="flex-1">
-                <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                  Search
-                </label>
-                <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                  <Search className="h-4 w-4 text-slate-400" />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search user..."
-                    className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-                  />
-                </div>
-              </div>
-            )}
+              </SelectContent>
+            </Select>
           </div>
+        )}
+      </section>
 
-          {showList && (
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                {
-                  label: "Total Users",
-                  value: users.length,
-                  icon: <Users className="w-5 h-5 text-slate-500" />,
-                },
-                {
-                  label: "Active",
-                  value: users.length - lockedUsers.length,
-                  icon: <UserCheck className="w-5 h-5 text-emerald-600" />,
-                },
-                {
-                  label: "Locked",
-                  value: lockedUsers.length,
-                  icon: <Lock className="w-5 h-5 text-amber-600" />,
-                },
-              ].map(({ label, value, icon }) => (
-                <div
-                  key={label}
-                  className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3"
-                >
-                  {icon}
-                  <div>
-                    <p className="text-lg font-semibold text-[#12122A] leading-none">
-                      {value}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">{label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+      {showList && (
+        <div className="mb-4 grid grid-cols-3 gap-3">
+          <TcStat label={isStudentRole ? `In ${selectedClassName}` : "Users"} value={loadingUsers ? "—" : users.length} tone="brand" icon={Users} />
+          <TcStat label="Active" value={loadingUsers ? "—" : users.length - lockedUsers.length} tone="good" icon={UserCheck} />
+          <TcStat label="Locked" value={loadingUsers ? "—" : lockedUsers.length} tone={lockedUsers.length > 0 ? "warn" : "neutral"} icon={Lock} />
+        </div>
+      )}
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            {!selectedRole ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-2">
-                <Lock className="w-10 h-10 text-slate-300" />
-                <p className="text-sm text-slate-400 font-medium">
-                  Select a role to see its users
-                </p>
+      <section className="tc-card overflow-hidden" aria-label="Users">
+        {!selectedRole ? (
+          <TcEmpty icon={Lock} title="Choose a role to start" hint="Pick whose accounts you want to check — students are listed by class." />
+        ) : isStudentRole && !selectedClassroomId ? (
+          <TcEmpty icon={Lock} title="Choose a class" hint="Students are listed one class at a time." />
+        ) : (
+          <>
+            <WsToolbar>
+              <WsSearch value={search} onChange={setSearch} placeholder="Search name, username or email" label="Search users" className="lg:max-w-sm" />
+              <WsFilterPills
+                label="Account status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "locked", label: "Locked", count: lockedUsers.length },
+                  { value: "active", label: "Active", count: users.length - lockedUsers.length },
+                  { value: "all", label: "All", count: users.length },
+                ]}
+              />
+            </WsToolbar>
+
+            {loadingUsers ? (
+              <div className="p-5">
+                <TcSkeletonRows rows={5} />
               </div>
-            ) : isStudentRole && !selectedClassroomId ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-2">
-                <Lock className="w-10 h-10 text-slate-300" />
-                <p className="text-sm text-slate-400 font-medium">
-                  Select a class to see its students
-                </p>
-              </div>
-            ) : loadingUsers ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3">
-                <Loader2 className="w-7 h-7 animate-spin text-chestnut" />
-                <span className="text-sm text-slate-400">
-                  Loading users{isStudentRole ? ` for ${selectedClassName}` : ""}...
-                </span>
-              </div>
+            ) : visibleUsers.length === 0 ? (
+              <TcEmpty
+                icon={statusFilter === "locked" ? UserCheck : Users}
+                title={search ? "No users match your search" : statusFilter === "locked" ? "No locked accounts" : "No users found"}
+                hint={statusFilter === "locked" && !search ? "Everyone here can sign in." : undefined}
+              />
             ) : (
               <>
-                <div className="hidden md:grid grid-cols-[2fr_1.5fr_1fr_1fr_190px] gap-4 border-b border-slate-100 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <span>User</span>
-                  <span>Email</span>
-                  <span>Class</span>
-                  <span>Status</span>
-                  <span>Action</span>
+                <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_auto_minmax(0,auto)] items-center gap-4 border-b border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-2.5 md:grid">
+                  <span className="tc-eyebrow">User</span>
+                  <span className="tc-eyebrow">Email</span>
+                  <span className="tc-eyebrow">Class</span>
+                  <span className="tc-eyebrow w-24">Status</span>
+                  <span className="tc-eyebrow text-right">Actions</span>
                 </div>
-                <div className="divide-y divide-slate-100">
-                  {visibleUsers.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16 gap-2">
-                      <Users className="w-10 h-10 text-slate-300" />
-                      <p className="text-sm text-slate-400 font-medium">
-                        {search
-                          ? "No users match your search."
-                          : "No users found."}
-                      </p>
-                    </div>
-                  ) : (
-                    visibleUsers.map((u) => (
-                      <div
-                        key={u.id}
-                        className="flex flex-col gap-2 px-4 py-3 hover:bg-slate-50/80 transition-colors md:grid md:grid-cols-[2fr_1.5fr_1fr_1fr_190px] md:items-center md:gap-4"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-slate-800 truncate">
-                            {u.firstName} {u.lastName}
-                          </p>
-                          <p className="text-xs text-slate-500 truncate">
-                            @{u.userName}
-                          </p>
-                        </div>
-                        <p className="text-sm text-slate-600 truncate">
-                          <span className="md:hidden text-xs text-slate-400 mr-1">
-                            Email:
-                          </span>
-                          {u.emailAddress || "-"}
-                        </p>
-                        <p className="text-sm text-slate-600 truncate">
-                          <span className="md:hidden text-xs text-slate-400 mr-1">
-                            Class:
-                          </span>
-                          {u.className || selectedClassName || "-"}
-                        </p>
-                        <span
-                          className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            u.isActive
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {u.status}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleUnlock(u.id)}
-                            disabled={unlockingId === u.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/20 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 w-fit disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            {unlockingId === u.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Unlock className="h-3.5 w-3.5" />
-                            )}
-                            {u.isActive ? "Active" : "Unlock"}
-                          </button>
-                          {isStudentRole && (
-                            <button
-                              type="button"
-                              onClick={() => handleResetPassword(u.id)}
-                              disabled={resettingId === u.id}
-                              title="Generate a temporary password for this student"
-                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-600/20 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 w-fit disabled:opacity-60 disabled:cursor-not-allowed"
-                            >
-                              {resettingId === u.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <KeyRound className="h-3.5 w-3.5" />
-                              )}
-                              Reset PW
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <ul className="divide-y divide-[var(--tc-line)]">
+                  {paged.pageItems.map((u) => (
+                    <li
+                      key={u.id}
+                      className="flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-[var(--tc-brand-softer)] md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_auto_minmax(0,auto)] md:items-center md:gap-4"
+                    >
+                      <WsPerson name={`${u.firstName} ${u.lastName}`} sub={`@${u.userName}`} active={u.isActive} />
+                      <span className="truncate text-[13px] text-[var(--tc-muted)]">{u.emailAddress || "—"}</span>
+                      <span className="truncate text-[13px] text-[var(--tc-muted)]">{u.className || selectedClassName || "—"}</span>
+                      <span className="w-24">
+                        <TcBadge tone={u.isActive ? "good" : "warn"}>{u.isActive ? "Active" : "Locked"}</TcBadge>
+                      </span>
+                      {rowActions(u)}
+                    </li>
+                  ))}
+                </ul>
+                <WsPager
+                  className="border-t border-[var(--tc-line)] px-4 py-3"
+                  page={paged.page}
+                  totalPages={paged.totalPages}
+                  total={paged.total}
+                  pageSize={paged.pageSize}
+                  onPage={paged.setPage}
+                  noun="users"
+                />
               </>
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      </section>
+
+      <AlertDialog open={!!confirmReset} onOpenChange={(open) => !open && setConfirmReset(null)}>
+        <AlertDialogContent className="max-w-sm rounded-2xl">
+          <AlertDialogHeader>
+            <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <KeyRound className="size-5" />
+            </div>
+            <AlertDialogTitle>
+              Reset {confirmReset?.firstName} {confirmReset?.lastName}'s password?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              A new temporary password is generated and shown once so you can share it. Their current password stops working.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const target = confirmReset;
+                setConfirmReset(null);
+                if (target) void handleResetPassword(target.id);
+              }}
+            >
+              Generate password
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ResetPasswordDialog data={resetResult} onClose={() => setResetResult(null)} />
     </div>

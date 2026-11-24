@@ -1,24 +1,76 @@
-import { useEffect, useRef, useState } from "react";
-import { EllipsisVertical, Camera, Plus, CircleAlert, CalendarIcon, Loader2, Info, LayoutGrid, Menu, ArrowLeft } from "lucide-react";
-import { format } from "date-fns"
-import { Button, Calendar, Input, Label, Popover, PopoverContent, PopoverTrigger } from "@bluethub/ui-kit";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import { format } from "date-fns";
+import { motion } from "framer-motion";
+import toast from "react-hot-toast";
+import { ArrowRight, CalendarIcon, Check, Copy, Info, KeyRound, Plus, UserPlus, UsersRound } from "lucide-react";
+import { Calendar, Popover, PopoverContent, PopoverTrigger } from "@bluethub/ui-kit";
 import { cn } from "@/lib/utils";
 import { type IcreateUserRequest } from "@/services/auth";
+import type { SchoolInfo } from "@/services";
+import { Hashing, localData } from "@/utils";
+import type { Tuser } from "@/utils/decode";
+import { studentFormSchema, UserRole, type StudentFormValues } from "@/utils/validate";
+import { WorkspacePageHeader, tcBtn, tcInput } from "@/pages/teacher/component/ui/primitives";
+import ClassDialog from "./class-dialog";
 
+interface Registered {
+    name: string;
+    username: string;
+    className: string;
+}
+
+function Field({ label, error, required, hint, children }: { label: string; error?: string; required?: boolean; hint?: string; children: React.ReactNode }) {
+    return (
+        <div className="space-y-1.5">
+            <label className="flex items-center gap-1 text-[12.5px] font-semibold text-[var(--tc-ink)]">
+                {label}
+                {required && <span className="text-rose-500">*</span>}
+            </label>
+            {children}
+            {error ? (
+                <p role="alert" className="text-[11.5px] font-medium text-rose-600">{error}</p>
+            ) : hint ? (
+                <p className="text-[11.5px] text-[var(--tc-subtle)]">{hint}</p>
+            ) : null}
+        </div>
+    );
+}
+
+function Steps({ step }: { step: 1 | 2 | 3 }) {
+    const items = ["Student details", "Class & subjects", "Done"];
+    return (
+        <ol className="mb-4 flex items-center gap-2 text-[12px] font-semibold">
+            {items.map((label, i) => {
+                const n = i + 1;
+                const done = n < step;
+                const current = n === step;
+                return (
+                    <li key={label} className="flex items-center gap-2">
+                        <span
+                            className={cn(
+                                "flex size-6 items-center justify-center rounded-full text-[11px]",
+                                done ? "bg-emerald-500 text-white" : current ? "bg-[var(--tc-brand)] text-white" : "bg-[var(--tc-sunken)] text-[var(--tc-subtle)] ring-1 ring-[var(--tc-line)]",
+                            )}
+                        >
+                            {done ? <Check className="size-3.5" /> : n}
+                        </span>
+                        <span className={cn("hidden sm:inline", current ? "text-[var(--tc-ink)]" : "text-[var(--tc-subtle)]")}>{label}</span>
+                        {n < items.length && <span className="h-px w-6 bg-[var(--tc-line-strong)] sm:w-10" />}
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
 
 const Enrollment = () => {
-      const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
-    // const [fileName, setFileName] = useState<string | null>(null);
-    // const [dragActive, setDragActive] = useState(false);
+    const navigate = useNavigate();
     const [classDialogOpen, setClassDialogOpen] = useState(false);
-    const fileRef = useRef<HTMLInputElement>(null);
-    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-    const [successfully, setSuccessfully] = useState(false);
+    const [registered, setRegistered] = useState<Registered | null>(null);
     const [errorMsg, setErrorMsg] = useState("");
-    const [loading, setLoading] = useState(false);
-
-    const navigate = useNavigate()
-
 
     const {
         register,
@@ -30,421 +82,233 @@ const Enrollment = () => {
         formState: { errors },
     } = useForm<StudentFormValues>({
         resolver: yupResolver(studentFormSchema) as Resolver<StudentFormValues>,
-        defaultValues: {
-            firstName: '',
-            lastName: '',
-        },
+        defaultValues: { firstName: "", lastName: "" },
     });
 
     const firstName = watch("firstName");
     const lastName = watch("lastName");
+    const dob = watch("dateOfBirth");
     const studentName = `${firstName ?? ""} ${lastName ?? ""}`.trim();
     const username = `${firstName ?? ""}.${lastName ?? ""}`.toLowerCase().trim();
-    const TDob = watch("dateOfBirth")
 
-    // Auto-generate username whenever firstName or lastName changes
+    // The username (and first password) is derived from the name.
     useEffect(() => {
-        if (firstName || lastName) {
-            const generated = `${firstName ?? ''}.${lastName ?? ''}`.toLowerCase().trim();
-            setValue("username", generated);
-        }
+        if (firstName || lastName) setValue("username", `${firstName ?? ""}.${lastName ?? ""}`.toLowerCase().trim());
     }, [firstName, lastName, setValue]);
 
-
-    const handleClick = () => fileRef.current?.click();
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setPhotoPreview(URL.createObjectURL(file));
-    };
-
-    // const handleDrag = (e: React.DragEvent) => {
-    //     e.preventDefault();
-    //     e.stopPropagation();
-    //     setDragActive(e.type === "dragenter" || e.type === "dragover");
-    // };
-
-    // const handleDrop = (e: React.DragEvent) => {
-    //     e.preventDefault();
-    //     e.stopPropagation();
-    //     setDragActive(false);
-    //     if (e.dataTransfer.files?.[0]) {
-    //         setFileName(e.dataTransfer.files[0].name);
-    //     }
-
-    // };
-
-    const schoolId = localData.retrieve("schoolInfo") as SchoolInfo
-    const createdBy = localData.retrieve("user") as Tuser
+    const school = localData.retrieve("schoolInfo") as SchoolInfo;
+    const createdBy = localData.retrieve("user") as Tuser;
 
     const handleRegister = async (data: StudentFormValues) => {
-        if (!schoolId?.id) {
-            console.error("School info is missing. Cannot proceed.");
+        if (!school?.id) {
+            setErrorMsg("School details are missing. Sign out and back in, then try again.");
             return;
         }
-
-        const phassed = `${data.firstName.toLowerCase()}.${data.lastName.toLowerCase()}`.trim();
-        if (!phassed) return;
-
-        const hashPassword = await Hashing(phassed);
-
+        setErrorMsg("");
+        const userName = `${data.firstName.toLowerCase()}.${data.lastName.toLowerCase()}`.trim();
         const payload: IcreateUserRequest = {
             createdby: createdBy.id,
             firstName: data.firstName,
             lastName: data.lastName,
-            hashPassword,
-            emailAddress: '',
+            hashPassword: await Hashing(userName),
+            emailAddress: "",
             isActive: true,
             hasAccess: true,
-            userName: phassed,
-            schoolId: schoolId.id,
-            dob: format(new Date(data.dateOfBirth!), 'yyyy-MM-dd'),
+            userName,
+            schoolId: school.id,
+            dob: format(new Date(data.dateOfBirth!), "yyyy-MM-dd"),
             role: UserRole.Student,
         };
-
+        // Handed to step 2 (ClassDialog), which creates the account.
         localData.save("th_student", payload);
+        setClassDialogOpen(true);
+    };
 
+    const addAnother = () => {
+        reset();
+        setRegistered(null);
+    };
+
+    const copy = async (text: string) => {
         try {
-            setLoading(true);
-            // fake 3s loading before opening dialog
-            await new Promise(resolve => setTimeout(resolve, 3000));
-            setClassDialogOpen(true);
-        } catch (error) {
-            const msg =
-                error instanceof AxiosError
-                    ? error.response?.data?.responseMessage ??
-                    error.response?.data?.message ??
-                    error.message
-                    : (error as Error).message;
-            setErrorMsg(msg);
-        } finally {
-            setLoading(false);
+            await navigator.clipboard.writeText(text);
+            toast.success("Copied");
+        } catch {
+            toast.error("Couldn't copy — select and copy it manually");
         }
     };
 
-    const onReset = () => {
-        reset();
-        setSuccessfully(false)
-    }
-
     return (
-        <>
-            <div className="lg:p-3 font-poppins">
-                <div className="backdrop-blur-sm lg:rounded-2xl border border-border/40 overflow-hidden">
-                    <div
-                        className="flex items-center justify-between px-5 h-12 sticky top-0 z-30 bg-chestnut">
-                        <div className="flex items-center gap-2.5">
-                            <LayoutGrid className="w-5 h-5 text-white lg:inline hidden" />
-                            <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-                            <ArrowLeft  className="lg:hidden text-white"  onClick={() => navigate(-1)}/>
-                            <span className="text-white font-semibold text-sm">Register Student</span>
-                        </div>
-                        <EllipsisVertical className="text-white" />
+        <div className="font-poppins pb-6">
+            <WorkspacePageHeader
+                eyebrow="Users"
+                title="Register a student"
+                description="Add the student's details, then choose their class and subjects."
+                icon={UserPlus}
+                back={{ to: "/admin/registration/student", label: "Students" }}
+            />
+
+            <Steps step={registered ? 3 : classDialogOpen ? 2 : 1} />
+
+            {registered ? (
+                <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="tc-card mx-auto max-w-xl p-6 text-center sm:p-8">
+                    <motion.span
+                        initial={{ scale: 0.6, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                        className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"
+                    >
+                        <Check className="size-7" />
+                    </motion.span>
+                    <h2 className="tc-display text-xl font-semibold text-[var(--tc-ink)]">{registered.name} is registered</h2>
+                    <p className="mt-1 text-[13px] text-[var(--tc-muted)]">
+                        Added to <span className="font-semibold text-[var(--tc-ink)]">{registered.className || "their class"}</span>.
+                    </p>
+
+                    <div className="mt-5 space-y-2 rounded-2xl border border-[var(--tc-line)] bg-[var(--tc-sunken)] p-4 text-left">
+                        <p className="tc-eyebrow flex items-center gap-1.5">
+                            <KeyRound className="size-3.5" /> Sign-in details to share
+                        </p>
+                        {[
+                            { label: "Username", value: registered.username },
+                            { label: "First password", value: registered.username },
+                        ].map((row) => (
+                            <div key={row.label} className="flex items-center justify-between gap-3 rounded-xl bg-[var(--tc-surface)] px-3 py-2">
+                                <div className="min-w-0">
+                                    <p className="text-[11px] text-[var(--tc-subtle)]">{row.label}</p>
+                                    <p className="truncate font-mono text-[13.5px] font-semibold text-[var(--tc-ink)]">{row.value}</p>
+                                </div>
+                                <button type="button" onClick={() => copy(row.value)} aria-label={`Copy ${row.label.toLowerCase()}`} className={cn(tcBtn.ghost, tcBtn.sm)}>
+                                    <Copy /> Copy
+                                </button>
+                            </div>
+                        ))}
+                        <p className="text-[11.5px] text-[var(--tc-subtle)]">The first password is the same as the username. Ask the student to change it after signing in.</p>
                     </div>
 
-                    {successfully ? (
-                        <StudentRegisteredSuccessfully firstName={firstName} lastName={lastName} setSuccessfully={setSuccessfully} onReset={onReset} />
-                    ) : (
-                        <div className="bg-background/70 backdrop-blur-sm px-8 pb-8 pt-6">
-
-                            {/* Step badge */}
-                            <div className="inline-flex items-center gap-2 bg-chestnut/8 rounded-full pl-1.5 pr-3 py-1 mb-5">
-                                <span className="w-5 h-5 rounded-full bg-chestnut text-white text-[10px] font-bold flex items-center justify-center">
-                                    1
-                                </span>
-                                <span className="text-[11px] font-bold text-chestnut tracking-wide uppercase">
-                                    Personal Information
-                                </span>
+                    <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                        <button type="button" onClick={addAnother} className={cn(tcBtn.secondary, "flex-1")}>
+                            <Plus /> Add another student
+                        </button>
+                        <button type="button" onClick={() => navigate("/admin/registration/student")} className={cn(tcBtn.primary, "flex-1")}>
+                            <UsersRound /> View all students
+                        </button>
+                    </div>
+                    <p className="mt-3 text-[11.5px] text-[var(--tc-subtle)]">
+                        To record a guardian, open the student from <Link to="/admin/registration/student" className="font-semibold text-[var(--tc-brand)] hover:underline">Students</Link> and choose Edit.
+                    </p>
+                </motion.section>
+            ) : (
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+                    <form onSubmit={handleSubmit(handleRegister)} className="tc-card space-y-5 p-5 sm:p-6" noValidate>
+                        {errorMsg && (
+                            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700">
+                                <Info className="mt-0.5 size-4 shrink-0" />
+                                <span>{errorMsg}</span>
                             </div>
+                        )}
 
-                            {/* ── Avatar ──────────────────────────────────────────── */}
-                            <div className="flex items-center gap-4 pb-5 border-b border-chestnut/10 mb-6">
-                                <div
-                                    onClick={handleClick}
-                                    className="relative w-[72px] h-[72px] rounded-full border-[2.5px] border-chestnut bg-chestnut/5 flex items-center justify-center cursor-pointer group overflow-hidden flex-shrink-0"
-                                >
-                                    {photoPreview ? (
-                                        <img src={photoPreview} alt="preview" className="w-full h-full object-cover" />
-                                    ) : (
-                                        <svg className="w-7 h-7 text-chestnut/40" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                                        </svg>
-                                    )}
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        <Camera className="text-white w-5 h-5" />
-                                    </div>
-                                </div>
-                                <div>
-                                    <h3 className="text-sm font-bold text-chestnut mb-0.5">Profile Picture</h3>
-                                    <p className="text-xs text-muted-foreground">JPG or PNG · max 2MB · passport-style photo</p>
-                                    <span className="mt-1.5 inline-block text-[10px] font-bold text-chestnut bg-chestnut/8 border border-chestnut/20 rounded-full px-3 py-0.5 tracking-wide uppercase">
-                                        Click to upload
-                                    </span>
-                                </div>
-                                <input
-                                    type="file"
-                                    ref={fileRef}
-                                    accept="image/png, image/jpeg"
-                                    className="hidden"
-                                    onChange={handleFileChange}
-                                />
-                            </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field label="First name" required error={errors.firstName?.message}>
+                                <input {...register("firstName")} placeholder="e.g. Amaka" autoComplete="off" aria-invalid={!!errors.firstName} className={cn(tcInput, errors.firstName && "border-rose-300")} />
+                            </Field>
+                            <Field label="Last name" required error={errors.lastName?.message}>
+                                <input {...register("lastName")} placeholder="e.g. Okafor" autoComplete="off" aria-invalid={!!errors.lastName} className={cn(tcInput, errors.lastName && "border-rose-300")} />
+                            </Field>
+                        </div>
 
-                            <form onSubmit={handleSubmit(handleRegister)} className="lg:w-[766px] mx-auto space-y-2.5 mt-[50px]">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field label="Username" hint="Created from the name — also their first password.">
+                                <input readOnly placeholder="firstname.lastname" {...register("username")} className={cn(tcInput, "bg-[var(--tc-sunken)] font-mono")} />
+                            </Field>
 
-                                {errorMsg && (
-                                    <div
-                                        role="alert"
-                                        className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-lg px-4 py-3 text-sm mb-5 dark:bg-red-950 dark:border-red-900 dark:text-red-400"
-                                    >
-                                        <Info className="w-4 h-4 mt-0.5 shrink-0 text-red-500 dark:text-red-400" />
-                                        <span>{errorMsg}</span>
-                                    </div>
+                            <Controller
+                                name="dateOfBirth"
+                                control={control}
+                                render={({ field }) => (
+                                    <Field label="Date of birth" required error={errors.dateOfBirth?.message}>
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    aria-invalid={!!errors.dateOfBirth}
+                                                    className={cn(tcInput, "flex items-center gap-2 text-left", !field.value && "text-[var(--tc-subtle)]", errors.dateOfBirth && "border-rose-300")}
+                                                >
+                                                    <CalendarIcon className="size-4 shrink-0 text-[var(--tc-subtle)]" />
+                                                    {field.value ? format(new Date(field.value), "dd MMM yyyy") : "Select date of birth"}
+                                                </button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto rounded-xl p-0" align="start">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={field.value}
+                                                    onSelect={field.onChange}
+                                                    initialFocus
+                                                    captionLayout="dropdown"
+                                                    fromYear={1990}
+                                                    toYear={new Date().getFullYear()}
+                                                />
+                                            </PopoverContent>
+                                        </Popover>
+                                    </Field>
                                 )}
+                            />
+                        </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-chestnut text-sm font-semibold">First Name</Label>
-                                        <Input {...register("firstName")} placeholder="student name" />
-                                        {errors.firstName && (
-                                            <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.firstName.message}</p>
-                                        )}
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-chestnut text-sm font-semibold">Last  Name</Label>
-                                        <Input {...register("lastName")} placeholder="student last name" />
-                                        {errors.lastName && (
-                                            <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.lastName.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label className="text-chestnut text-sm font-semibold">Middle Name </Label>
-                                    <Input {...register("middleName")} placeholder="student middle name" />
-                                    {errors.middleName && (
-                                        <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.middleName.message}</p>
-                                    )}
-                                </div>
+                        <div className="flex flex-col-reverse gap-3 border-t border-[var(--tc-line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="flex items-center gap-1.5 text-[12px] text-[var(--tc-subtle)]">
+                                <Info className="size-3.5 shrink-0" /> You can register several students one after another.
+                            </p>
+                            <button type="submit" className={tcBtn.primary}>
+                                Continue to class & subjects <ArrowRight />
+                            </button>
+                        </div>
+                    </form>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 items-center gap-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-chestnut text-sm font-semibold">Username</Label>
-                                        <Input readOnly placeholder="Auto-generated" {...register("username")} />
-                                        {errors.username && (
-                                            <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.username.message}</p>
-                                        )}
-                                    </div>
-
-                                    <Controller
-                                        name="dateOfBirth"
-                                        control={control}
-                                        rules={{ required: "Date of birth is required" }}
-                                        render={({ field }) => (
-                                            <div className="space-y-1.5 mt-1.5">
-                                                <Label className="text-chestnut text-xs font-bold">
-                                                    Date of Birth
-                                                </Label>
-
-                                                <Popover>
-                                                    <PopoverTrigger asChild>
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            className={cn(
-                                                                "w-full justify-start gap-2 font-normal",
-                                                                !field.value && "text-muted-foreground"
-                                                            )}
-                                                        >
-                                                            <CalendarIcon className="w-4 h-4 shrink-0" />
-                                                            {field.value
-                                                                ? format(new Date(field.value), "dd MMM yyyy")  // ← wrap in new Date() to be safe
-                                                                : "Select date of birth"}
-                                                        </Button>
-                                                    </PopoverTrigger>
-
-                                                    <PopoverContent className="w-auto p-0" align="start">
-                                                        <Calendar
-                                                            mode="single"
-                                                            selected={field.value}
-                                                            onSelect={field.onChange}
-                                                            initialFocus
-                                                            captionLayout="dropdown"
-                                                            fromYear={1990}
-                                                            toYear={new Date().getFullYear()}
-                                                        />
-                                                    </PopoverContent>
-                                                </Popover>
-                                                {errors.dateOfBirth && (
-                                                    <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.dateOfBirth.message}</p>
-                                                )}
-                                            </div>
-                                        )}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label className="text-chestnut text-sm font-semibold">Guardian  Name (optional)</Label>
-                                    <Input {...register("guardianName")} placeholder="student Guardian name" />
-                                    {errors.guardianName && (
-                                        <p className="text-red-500 dark:text-red-400 text-xs mt-1 pl-2">{errors.guardianName.message}</p>
-                                    )}
-                                </div>
-
-                                <div className="mt-7 flex items-center justify-center flex-col">
-                                    {/* Register button */}
-                                    <Button
-                                        type="submit"
-                                        disabled={loading}
-                                        className="w-full md:w-auto gap-2 px-8 py-3 mb-3"
-                                    >
-                                        {loading ? (
-                                            <>
-                                                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                                                <span>Creating...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Plus className="size-4" aria-hidden="true" />
-                                                <span>Continue</span>
-                                            </>
-                                        )}
-                                    </Button>
-
-                                    {/* Hint */}
-                                    <div className="flex items-center gap-1.5">
-                                        <CircleAlert className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                                        <span className="text-[11px] text-muted-foreground">
-                                            You can add multiple student one after another
-                                        </span>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>)}
+                    {/* Live preview */}
+                    <aside className="tc-card p-5 lg:sticky lg:top-20" aria-label="Account preview">
+                        <p className="tc-eyebrow mb-3">Account preview</p>
+                        <div className="flex items-center gap-3">
+                            <span className="flex size-12 items-center justify-center rounded-full bg-[var(--tc-brand)] text-sm font-bold text-white">
+                                {(firstName?.[0] ?? "").toUpperCase()}
+                                {(lastName?.[0] ?? "").toUpperCase() || (firstName ? "" : "?")}
+                            </span>
+                            <div className="min-w-0">
+                                <p className="truncate text-[14px] font-semibold text-[var(--tc-ink)]">{studentName || "New student"}</p>
+                                <p className="truncate font-mono text-[12px] text-[var(--tc-subtle)]">@{username !== "." ? username : "firstname.lastname"}</p>
+                            </div>
+                        </div>
+                        <dl className="mt-4 space-y-2 text-[12.5px]">
+                            <div className="flex justify-between gap-2">
+                                <dt className="text-[var(--tc-subtle)]">Date of birth</dt>
+                                <dd className="font-medium text-[var(--tc-ink)]">{dob ? format(new Date(dob), "dd MMM yyyy") : "—"}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                                <dt className="text-[var(--tc-subtle)]">School</dt>
+                                <dd className="truncate font-medium text-[var(--tc-ink)]">{school?.schoolName ?? "—"}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                                <dt className="text-[var(--tc-subtle)]">Class</dt>
+                                <dd className="font-medium text-[var(--tc-ink)]">Chosen next</dd>
+                            </div>
+                        </dl>
+                    </aside>
                 </div>
-            </div>
+            )}
 
             <ClassDialog
                 open={classDialogOpen}
                 onOpenChange={setClassDialogOpen}
                 studentName={studentName}
                 studentUsername={username}
-                studentDob={TDob ? format(new Date(TDob), 'dd MMM yyyy') : "—"}
-                onSave={(data) => {
-                    setSuccessfully(true)
-                    data // { assignedClass, levels, subjects }
+                studentDob={dob ? format(new Date(dob), "dd MMM yyyy") : "—"}
+                onSave={(payload, info) => {
+                    setRegistered({ name: studentName, username: payload.userName, className: info.className });
+                    toast.success(`${studentName} registered`);
                 }}
             />
-        </>
-    )
-};
-export default Enrollment;
-
-
-import { motion } from "framer-motion";
-import ClassDialog from "./class-dialog";
-import { useNavigate, useOutletContext } from "react-router-dom";
-import { yupResolver } from "@hookform/resolvers/yup";
-import { Controller, useForm, type Resolver } from "react-hook-form";
-import { studentFormSchema, UserRole, type StudentFormValues } from "@/utils/validate";
-import { AxiosError } from "axios";
-import { Hashing, localData } from "@/utils";
-import type { Tuser } from "@/utils/decode";
-import type { SchoolInfo } from "@/services";
-
-const AnimatedSuccessIcon = () => {
-    return (
-        <motion.div
-            initial={{ scale: 0.6, opacity: 0, filter: "blur(6px)" }}
-            animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }}
-            transition={{
-                type: "spring",
-                stiffness: 200,
-                damping: 12,
-            }}
-            className="relative flex items-center justify-center"
-        >
-            {/* Glow */}
-            <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{
-                    scale: [1, 1.4],
-                    opacity: [0.3, 0],
-                }}
-                transition={{
-                    duration: 1,
-                    ease: "easeOut",
-                }}
-                className="absolute w-28 h-28 rounded-full bg-green-400/30"
-            />
-
-            {/* Circle */}
-            <div className="w-20 h-20 rounded-full bg-green-500 flex items-center justify-center">
-                <svg viewBox="0 0 52 52" className="w-10 h-10" fill="none">
-                    <motion.path
-                        d="M14 27 L22 35 L38 19"
-                        stroke="white"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        initial={{ pathLength: 0 }}
-                        animate={{
-                            pathLength: 1,
-                            rotate: [0, 10, -10, 0],
-                        }}
-                        transition={{
-                            duration: 0.5,
-                            ease: "easeInOut",
-                            delay: 0.2,
-                        }}
-                    />
-                </svg>
-            </div>
-        </motion.div>
-    );
-};
-
-const StudentRegisteredSuccessfully = ({ onReset, firstName, lastName }: {firstName: string, lastName: string, setSuccessfully: (boolean: false) => void; onReset: () => void }) => {
-    const navigate = useNavigate()
-    return (
-        <div className="min-h-[80vh] bg-background/70 backdrop-blur-sm flex items-center justify-center px-4">
-            <div className="w-full max-w-md text-center space-y-6">
-
-                {/* 🔥 Animated Success Icon */}
-                <AnimatedSuccessIcon />
-
-                {/* TEXT */}
-                <div className="space-y-2">
-                    <h3 className="text-foreground font-semibold text-xl">
-                        Student registered successfully!
-                    </h3>
-
-                    <p className="text-muted-foreground text-sm leading-relaxed">
-                        {firstName} {lastName} has been added to{" "}
-                        <span className="font-medium text-foreground">
-                            JSS 1A Section
-                        </span>{" "}
-                        for the{" "}
-                        <span className="font-medium text-foreground">
-                            2026 / 2027
-                        </span>{" "}
-                        session.
-                    </p>
-                </div>
-
-                {/* ACTIONS */}
-                <div className="space-y-3 pt-2">
-                    <Button variant="outline" onClick={() => { onReset(); }} className="w-full gap-2.5 py-3 rounded-xl">
-                        <Plus className="w-4 h-4" />
-                        Add Another Student
-                    </Button>
-
-                    <Button onClick={() => navigate("/admin/registration/student")} className="w-full py-3 rounded-xl">
-                        View All Students
-                    </Button>
-                </div>
-            </div>
         </div>
     );
 };
 
+export default Enrollment;
