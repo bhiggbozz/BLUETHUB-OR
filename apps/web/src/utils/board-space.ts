@@ -16,10 +16,9 @@
  */
 
 /**
- * The shared board shape (a ratio, never a size). Every new board — recorded
- * and live — is 16:9 whatever device the teacher uses, so viewers' screens are
- * filled; the teacher's device only changes how big the board is drawn.
- * Older recordings made at another ratio keep their stored one.
+ * Fallback board shape (a ratio, never a size). New recordings normally use
+ * the teacher's own board area shape, locked when the class starts and kept
+ * within MIN_ASPECT..MAX_ASPECT; this is only used when that can't be measured.
  */
 export const BOARD_ASPECT = 16 / 9;
 /**
