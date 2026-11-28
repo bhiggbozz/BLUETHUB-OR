@@ -275,9 +275,9 @@ export default function LessonMediaPanel({
     <>
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setActive(null); }}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" title="Lesson media" className="relative gap-1.5">
+        <Button size="sm" variant="outline" title="Lesson media" aria-label="Lesson media" className="relative h-8 shrink-0 gap-1.5 px-2.5">
           <FolderOpen className="size-4" />
-          Media{media.length > 0 ? ` (${media.length})` : ""}
+          <span className="hidden sm:inline">Media{media.length > 0 ? ` (${media.length})` : ""}</span>
           {!isTeacher && presentedMediaId && !open && (
             <span className="absolute -right-1 -top-1 flex size-2.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-75" />
@@ -286,7 +286,7 @@ export default function LessonMediaPanel({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" className="w-80 overflow-hidden rounded-lg border border-gray-200 p-0 shadow-lg">
+      <PopoverContent side="bottom" align="end" className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-gray-200 p-0 shadow-lg">
         <div className="flex items-center justify-between bg-gradient-to-r from-blue-500 to-blue-600 p-3">
           <h4 className="flex items-center gap-2 text-sm font-semibold text-white">
             <FolderOpen className="size-4" /> Lesson media

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-export function useResponsiveStage(minWidth = 400, minHeight = 400) {
+/** `inset` is subtracted from the measured size on each axis (legacy callers
+ * relied on 14px of breathing room inside a padded wrapper). */
+export function useResponsiveStage(minWidth = 400, minHeight = 400, inset = 14) {
   const parentRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({
     width: minWidth,
@@ -14,8 +16,8 @@ export function useResponsiveStage(minWidth = 400, minHeight = 400) {
     const updateDimensions = () => {
       const rect = element.getBoundingClientRect();
       setDimensions({
-        width: Math.max(rect.width - 14, minWidth),
-        height: Math.max(rect.height - 14, minHeight),
+        width: Math.max(Math.floor(rect.width - inset), minWidth),
+        height: Math.max(Math.floor(rect.height - inset), minHeight),
       });
     };
 
@@ -27,7 +29,7 @@ export function useResponsiveStage(minWidth = 400, minHeight = 400) {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [minWidth, minHeight]);
+  }, [minWidth, minHeight, inset]);
 
   return { parentRef, dimensions };
 }

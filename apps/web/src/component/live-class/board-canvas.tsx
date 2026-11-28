@@ -35,6 +35,9 @@ const PX_TO_WIDTH_UNITS = WIDTH_UNITS / 1000;
 /** Normalized points keep 4 decimals (≈0.4px on a 4000px board). */
 const NORMALIZED_DECIMALS = 4;
 
+/** Gap (px) kept between the board sheet and the stage edge, room for its shadow. */
+const BOARD_MARGIN = 4;
+
 export interface BoardCanvasHandle {
   /** Removes the local user's most recently completed stroke (all of its
    * live-transport segments) and reports the removed ids via `onUndoSegments`. */
@@ -101,7 +104,9 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
   ref
 ) {
   const widthUnits = tool === "eraser" ? ERASER_WIDTH_UNITS : Math.round(width * PX_TO_WIDTH_UNITS);
-  const { parentRef, dimensions } = useResponsiveStage(minWidth, minHeight);
+  // The stage fills its container exactly; the board sheet inside it keeps a
+  // small margin (BOARD_MARGIN) so its shadow isn't clipped.
+  const { parentRef, dimensions } = useResponsiveStage(minWidth, minHeight, 0);
   const stageW = dimensions.width;
   const stageH = dimensions.height;
 
@@ -119,8 +124,13 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
   }, [strokes]);
   const aspect = strokesAspect ?? BOARD_ASPECT;
 
-  // Largest rectangle of `aspect` that fits, centred; the rest is letterbox.
-  const board = useMemo(() => fitBoard(stageW, stageH, aspect), [stageW, stageH, aspect]);
+  // Largest rectangle of `aspect` that fits, centred; the rest is letterbox
+  // (left transparent, so the page background shows and the board reads as a
+  // sheet floating on the page rather than a small box inside a big card).
+  const board = useMemo(() => {
+    const fit = fitBoard(stageW - BOARD_MARGIN * 2, stageH - BOARD_MARGIN * 2, aspect);
+    return { ...fit, x: fit.x + BOARD_MARGIN, y: fit.y + BOARD_MARGIN };
+  }, [stageW, stageH, aspect]);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Position>({ x: 0, y: 0 });
@@ -348,12 +358,16 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
   );
 
   return (
-    <div className="h-full w-full rounded-xl bg-slate-100 p-1.5">
-    <div ref={parentRef} className="relative h-full w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.15)]">
-      {viewOnlyLabel && (
-        <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
-          <Eye className="size-3.5" />
-          {viewOnlyLabel}
+    <div ref={parentRef} className="relative h-full w-full overflow-hidden">
+      {/* Anchored to the board's own top-left corner, not the container's —
+          otherwise it floats out in the letterbox beside a narrow board. */}
+      {viewOnlyLabel && board.width > 0 && (
+        <div
+          className="pointer-events-none absolute z-10 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-slate-900/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs"
+          style={{ left: board.x + 8, top: board.y + 8, maxWidth: Math.max(120, board.width - 16) }}
+        >
+          <Eye className="size-3.5 shrink-0" />
+          <span className="truncate">{viewOnlyLabel}</span>
         </div>
       )}
       {/* Wide board on an upright phone: suggest rotating for a bigger board. */}
@@ -378,7 +392,20 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
         {/* White board on its own layer, so the eraser's destination-out only
             clears ink and never punches through to the letterbox colour. */}
         <Layer listening={false}>
-          <Rect x={board.x} y={board.y} width={board.width} height={board.height} fill="#ffffff" />
+          <Rect
+            x={board.x}
+            y={board.y}
+            width={board.width}
+            height={board.height}
+            fill="#ffffff"
+            stroke="#e2e8f0"
+            strokeWidth={1}
+            cornerRadius={6}
+            shadowColor="#0f172a"
+            shadowOpacity={0.12}
+            shadowBlur={12}
+            shadowOffsetY={3}
+          />
         </Layer>
         <Layer>
           {/* Board group: (0,0) is the board's top-left, children use board pixels. */}
@@ -414,7 +441,6 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
           </Group>
         </Layer>
       </Stage>
-    </div>
     </div>
   );
 });

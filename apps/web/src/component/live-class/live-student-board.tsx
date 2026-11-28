@@ -34,6 +34,8 @@ interface LiveStudentBoardProps {
   initialSnapshot?: { strokes: HubStroke[]; currentBoard: number } | null;
   viewOnlyLabel?: string;
   className?: string;
+  /** Class is over: visible, but no more drawing/clearing/switching. */
+  locked?: boolean;
 }
 
 /**
@@ -53,6 +55,7 @@ export default function LiveStudentBoard({
   initialSnapshot,
   viewOnlyLabel,
   className,
+  locked = false,
 }: LiveStudentBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
@@ -118,16 +121,21 @@ export default function LiveStudentBoard({
     isOwnBoard ? hub.removeMyStroke(id) : hub.removeStudentBoardStroke(studentId, id);
   const clear = () => (isOwnBoard ? hub.clearMyBoard() : hub.clearStudentBoard(studentId));
 
-  const handleUndo = () => canvasRef.current?.undoLastStroke();
+  const handleUndo = () => {
+    if (!locked) canvasRef.current?.undoLastStroke();
+  };
   const handleClear = () => {
+    if (locked) return;
     board.clearBoard();
     void clear();
   };
   const handleSwitchBoard = (boardIndex: number) => {
+    if (locked) return;
     board.switchBoard(boardIndex);
     void hub.switchMyBoard(boardIndex);
   };
   const handleAddBoard = () => {
+    if (locked) return;
     const next = board.addBoard();
     void hub.switchMyBoard(next);
   };
@@ -135,7 +143,8 @@ export default function LiveStudentBoard({
   return (
     <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
       {canDraw && (
-        <div className={`flex items-center gap-2 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] ${isOwnBoard ? "justify-between" : "justify-end"}`}>
+        // Narrow screens only — on md+ these move into the side panel.
+        <div className={`flex items-center gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden ${isOwnBoard ? "justify-between" : "justify-end"}`}>
           {isOwnBoard && (
             <BoardPageNav
               currentBoard={board.currentBoard}
@@ -158,14 +167,21 @@ export default function LiveStudentBoard({
               fixedColor={TEACHER_INK_COLOR}
               fixedColorLabel="Teacher's ink"
             />
-            <Button size="sm" variant="outline" onClick={handleClear} title="Clear this board">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleClear}
+              title="Clear this board"
+              aria-label="Clear this board"
+              className="h-8"
+            >
               <Trash2 className="size-4" />
             </Button>
           </div>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
         {canDraw && (
           <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
         )}
@@ -173,7 +189,7 @@ export default function LiveStudentBoard({
           <BoardCanvas
             ref={canvasRef}
             strokes={board.strokes}
-            canDraw={canDraw && loaded}
+            canDraw={canDraw && loaded && !locked}
             color={color}
             width={width}
             tool={tool}
@@ -191,6 +207,18 @@ export default function LiveStudentBoard({
         </div>
         {canDraw && (
           <BoardPropertiesPanel
+            boardNav={
+              isOwnBoard ? (
+                <BoardPageNav
+                  currentBoard={board.currentBoard}
+                  availableBoards={board.availableBoards}
+                  onSwitch={handleSwitchBoard}
+                  onAdd={handleAddBoard}
+                  className="flex-wrap overflow-visible"
+                />
+              ) : undefined
+            }
+            onClear={handleClear}
             tool={tool}
             width={width}
             onWidthChange={setWidth}

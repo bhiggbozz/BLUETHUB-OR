@@ -59,6 +59,9 @@ interface LiveBoardProps {
   /** `(server time) - (local Date.now())` at join — corrects the local
    * clock to the server's for stamping outgoing strokes. */
   serverOffsetMs: number;
+  /** Class is over: the board stays visible but nothing can be drawn,
+   * cleared, or switched (none of it would be saved any more). */
+  locked?: boolean;
 }
 
 /**
@@ -85,6 +88,7 @@ export default function LiveBoard({
   teacherId,
   startedAtMs,
   serverOffsetMs,
+  locked = false,
 }: LiveBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
@@ -174,6 +178,7 @@ export default function LiveBoard({
   }, [canDraw, dataChannel.onBoardData, dataChannel.onReconnected, hub, teacherId, startedAtMs]);
 
   const handleSwitchBoard = (boardIndex: number) => {
+    if (locked) return;
     onLocalBoardSwitch?.(board.currentBoard, boardIndex);
     board.switchBoard(boardIndex);
     void hub.switchBoard(boardIndex);
@@ -181,6 +186,7 @@ export default function LiveBoard({
   };
 
   const handleAddBoard = () => {
+    if (locked) return;
     const from = board.currentBoard;
     const next = board.addBoard();
     onLocalBoardSwitch?.(from, next);
@@ -188,9 +194,12 @@ export default function LiveBoard({
     dataChannel.sendBoardData(encodeBoardMessage({ t: "switch", b: next }));
   };
 
-  const handleUndo = () => canvasRef.current?.undoLastStroke();
+  const handleUndo = () => {
+    if (!locked) canvasRef.current?.undoLastStroke();
+  };
 
   const handleClear = () => {
+    if (locked) return;
     board.clearBoard();
     void hub.clearBoard();
     dataChannel.sendBoardData(encodeBoardMessage({ t: "clear", b: board.currentBoard }));
@@ -198,8 +207,10 @@ export default function LiveBoard({
 
   return (
     <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
+      {/* Narrow screens only — on md+ the board switcher and Clear live in the
+          side panel instead, so this row's height goes to the board. */}
       {canDraw && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)]">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden">
           <BoardPageNav
             currentBoard={board.currentBoard}
             availableBoards={board.availableBoards}
@@ -218,7 +229,14 @@ export default function LiveBoard({
               onColorChange={setColor}
               palette={PALETTE}
             />
-            <Button size="sm" variant="outline" onClick={handleClear} title="Clear this board">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleClear}
+              title="Clear this board"
+              aria-label="Clear this board"
+              className="h-8"
+            >
               <Trash2 className="size-4" />
             </Button>
           </div>
@@ -231,7 +249,7 @@ export default function LiveBoard({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
         {canDraw && (
           <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
         )}
@@ -239,7 +257,7 @@ export default function LiveBoard({
           <BoardCanvas
             ref={canvasRef}
             strokes={board.strokes}
-            canDraw={canDraw}
+            canDraw={canDraw && !locked}
             color={color}
             width={width}
             tool={tool}
@@ -264,6 +282,16 @@ export default function LiveBoard({
         </div>
         {canDraw && (
           <BoardPropertiesPanel
+            boardNav={
+              <BoardPageNav
+                currentBoard={board.currentBoard}
+                availableBoards={board.availableBoards}
+                onSwitch={handleSwitchBoard}
+                onAdd={handleAddBoard}
+                className="flex-wrap overflow-visible"
+              />
+            }
+            onClear={handleClear}
             tool={tool}
             width={width}
             onWidthChange={setWidth}

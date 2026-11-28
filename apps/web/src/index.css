@@ -15,6 +15,11 @@
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
+/* A phone turned sideways: little vertical room, so the live-class rooms fold
+   their header rows together and drop secondary text to give the board the
+   height back. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 32rem));
+
 
 @theme {
   --animate-spin-slow: spin 3s linear infinite;
