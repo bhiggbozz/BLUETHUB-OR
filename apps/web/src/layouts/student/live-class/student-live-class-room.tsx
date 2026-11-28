@@ -24,6 +24,8 @@ import ConnectionPill from "@/component/live-class/connection-pill";
 import CountdownBanner from "@/component/live-class/countdown-banner";
 import LessonMediaPanel from "@/component/live-class/lesson-media-panel";
 import { RaiseHandButton, RaisedHandsPanel } from "@/component/live-class/raised-hands";
+import ClassEndedOverlay from "@/component/live-class/class-ended-overlay";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import { getErrorMessage } from "@/utils/errors";
 import { withTimeout } from "@/utils/with-timeout";
 import { warmLiveClassMediaCache } from "@/utils/lesson-media-cache";
@@ -58,7 +60,14 @@ export default function StudentLiveClassRoom() {
   const [canSpeak, setCanSpeak] = useState(false);
   const [micEnabled, setMicEnabledUi] = useState(false);
   const [handQueue, setHandQueue] = useState<HandQueueEntry[]>([]);
+  /** Countdown hit zero — the class is over even before the server's
+   * ClassEnded lands, so the student's own board locks right away. */
+  const [classOver, setClassOver] = useState(false);
   const joiningRef = useRef(false);
+
+  // Keep the screen awake from the waiting room onwards — a phone that dims
+  // and locks mid-class drops the board and audio connections.
+  useWakeLock(status === "priming" || status === "joining" || status === "ready");
 
   // Memoized against the fixed `join.serverTime`/`liveClass.startedAt`
   // rather than recomputed from `Date.now()` on every re-render of this
@@ -155,6 +164,11 @@ export default function StudentLiveClassRoom() {
       joiningRef.current = false;
     }
   };
+
+  const handleTimeUp = useCallback(() => {
+    setClassOver(true);
+    toast("Time's up — the class has ended.", { id: "class-time-up", icon: "🔒" });
+  }, []);
 
   const handleClassEnded = useCallback(
     (reason: string) => {
@@ -344,93 +358,109 @@ export default function StudentLiveClassRoom() {
   // ── Ready — the actual room ───────────────────────────────────────────────
 
   const hasSharedBoard = !!sharedStudentId && sharedStudentId !== user?.id;
+  const tabs: { key: BoardTab; label: string; shortLabel: string }[] = [
+    { key: "teacher", label: "Teacher's board", shortLabel: "Teacher" },
+    { key: "mine", label: "My board", shortLabel: "Mine" },
+    ...(hasSharedBoard ? [{ key: "shared" as const, label: "Shared board", shortLabel: "Shared" }] : []),
+  ];
 
   return (
     <div className="flex h-dvh flex-col bg-slate-100 font-poppins">
       <div className="h-[3px] shrink-0 bg-chestnut" />
-      <div className="flex flex-wrap items-center gap-3 border-b bg-white px-4 py-2.5">
-        <div className="min-w-0 flex-1">
+
+      {/* Header: title + controls on the first row, board tabs + hand/mic on
+          the second. A phone turned sideways (`short:`) folds both rows into
+          one so the board gets the height back. */}
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b bg-white px-3 pt-2 sm:px-4 short:flex-nowrap short:py-1.5">
+        <div className="order-1 min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-800">{liveClass.title || "Live class"}</p>
-          <p className="truncate text-xs text-slate-400">with {liveClass.teacherName}</p>
+          <p className="truncate text-xs text-slate-400 short:hidden">with {liveClass.teacherName}</p>
         </div>
-        <ConnectionPill ok={hubStatus === "connected"} label="Board" />
-        <ConnectionPill ok={audio.status === "connected"} label="Audio" />
-        <RaisedHandsPanel
-          queue={handQueue}
-          selfId={user?.id}
-          isTeacher={false}
-          onLowerSelf={handleToggleHand}
-        />
-        <LessonMediaPanel
-          media={join.media}
-          liveClassId={liveClass.id}
-          teacherId={liveClass.teacherId}
-          mediaChannel={audio}
-        />
-        {audio.activeSpeakerIds.size > 0 && (
-          <span className="flex items-center gap-1 rounded-full bg-forestBlue/10 px-2 py-1 text-[11px] font-medium text-forestBlue-strong">
-            <Volume2 className="size-3" /> Someone's talking
-          </span>
-        )}
-        <CountdownBanner endsAt={join.endsAt} serverOffsetMs={serverOffsetMs} />
-        <Button variant="outline" size="sm" onClick={handleLeave} className="gap-1.5 text-slate-600">
-          <LogOut className="size-3.5" /> Leave
-        </Button>
-      </div>
 
-      <div className="flex items-center gap-2 border-b bg-white px-4 py-2">
-        <button
-          onClick={() => setActiveTab("teacher")}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-            activeTab === "teacher" ? "bg-chestnut text-white" : "text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          Teacher's board
-        </button>
-        <button
-          onClick={() => setActiveTab("mine")}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-            activeTab === "mine" ? "bg-chestnut text-white" : "text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          My board
-        </button>
-        {hasSharedBoard && (
-          <button
-            onClick={() => setActiveTab("shared")}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "shared" ? "bg-chestnut text-white" : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            Shared board
-          </button>
-        )}
-
-        <div className="ml-auto flex items-center gap-2">
-          <RaiseHandButton
-            raised={handRaised}
-            order={handRaised ? myHandIndex + 1 : null}
-            onToggle={handleToggleHand}
-          />
-          {!canSpeak ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-500">
-              <MicOff className="size-3.5" /> Waiting for your teacher to let you speak
-            </span>
-          ) : (
-            <button
-              onClick={handleToggleMic}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                micEnabled ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"
-              }`}
+        <div className="order-2 flex shrink-0 items-center gap-1.5 sm:gap-2 short:order-3">
+          <ConnectionPill board={hubStatus === "connected"} audio={audio.status === "connected"} />
+          {audio.activeSpeakerIds.size > 0 && (
+            <span
+              title="Someone's talking"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-forestBlue/10 px-2 text-[11px] font-medium text-forestBlue-strong"
             >
-              {micEnabled ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
-              {micEnabled ? "You can speak" : "Tap to speak"}
-            </button>
+              <Volume2 className="size-3.5" />
+              <span className="hidden lg:inline">Someone's talking</span>
+            </span>
           )}
+          <RaisedHandsPanel queue={handQueue} selfId={user?.id} isTeacher={false} onLowerSelf={handleToggleHand} />
+          <LessonMediaPanel
+            media={join.media}
+            liveClassId={liveClass.id}
+            teacherId={liveClass.teacherId}
+            mediaChannel={audio}
+          />
+          <CountdownBanner endsAt={join.endsAt} serverOffsetMs={serverOffsetMs} onEnded={handleTimeUp} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleLeave}
+            className="h-8 shrink-0 gap-1.5 px-2.5 text-slate-600"
+            title="Leave class"
+            aria-label="Leave class"
+          >
+            <LogOut className="size-3.5" />
+            <span className="hidden sm:inline">Leave</span>
+          </Button>
         </div>
-      </div>
 
-      <div className="min-h-0 flex-1 p-3">
+        <div className="order-3 flex w-full items-center gap-2 py-2 short:order-2 short:w-auto short:shrink-0 short:py-0">
+          <div role="tablist" aria-label="Boards" className="flex shrink-0 items-center rounded-full bg-slate-100 p-0.5">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`h-7 rounded-full px-3 text-xs font-semibold transition-colors ${
+                  activeTab === tab.key ? "bg-chestnut text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <span className="sm:hidden short:inline!">{tab.shortLabel}</span>
+                <span className="hidden sm:inline short:hidden!">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            <RaiseHandButton
+              raised={handRaised}
+              order={handRaised ? myHandIndex + 1 : null}
+              onToggle={handleToggleHand}
+            />
+            {!canSpeak ? (
+              <span
+                title="Waiting for your teacher to let you speak"
+                aria-label="Mic locked — waiting for your teacher to let you speak"
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-xs font-medium text-slate-500"
+              >
+                <MicOff className="size-3.5" />
+                <span className="hidden xl:inline">Waiting for your teacher to let you speak</span>
+                <span className="hidden sm:inline xl:hidden short:hidden!">Mic locked</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleToggleMic}
+                aria-pressed={micEnabled}
+                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors ${
+                  micEnabled ? "bg-green-100 text-green-700" : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                }`}
+              >
+                {micEnabled ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
+                {micEnabled ? "Speaking" : "Tap to speak"}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="relative min-h-0 flex-1 p-2 sm:p-3 short:p-1.5">
         {/* Kept mounted (just hidden) across tab switches rather than conditionally
             rendered in/out — each board owns its own live stroke cache and "current
             board" state fed by the data channel/hub in real time, so unmounting on
@@ -454,6 +484,7 @@ export default function StudentLiveClassRoom() {
               hub={hub}
               studentId={user.id}
               canDraw
+              locked={classOver}
               isOwnBoard
               initialSnapshot={boardSnapshot?.myBoard ?? null}
               className="h-full"
@@ -472,7 +503,15 @@ export default function StudentLiveClassRoom() {
             />
           </div>
         )}
-      </div>
+
+        {classOver && (
+          <ClassEndedOverlay
+            message="Your board is locked — anything you draw now won't be saved."
+            actionLabel="Leave class"
+            onAction={handleLeave}
+          />
+        )}
+      </main>
     </div>
   );
 }

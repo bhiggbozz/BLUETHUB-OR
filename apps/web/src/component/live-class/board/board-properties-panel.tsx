@@ -1,5 +1,6 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@bluethub/ui-kit";
-import { SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
+import { SlidersHorizontal, Trash2 } from "lucide-react";
 import BoardSectionLabel from "./board-section-label";
 
 interface BoardPropertiesPanelProps {
@@ -103,16 +104,48 @@ function PropertiesSections({
   );
 }
 
+interface BoardSidePanelExtras {
+  /** Board switcher, shown at the top of the panel. On `md`+ this replaces
+   * the full-width toolbar row above the canvas, which gives the board the
+   * row's height back — what matters most on a landscape tablet/phone. */
+  boardNav?: ReactNode;
+  /** Clear-board action, shown at the bottom of the panel on `md`+. */
+  onClear?: () => void;
+}
+
 /** Desktop-persistent properties panel — sits to the right of the canvas.
  * Hidden below `md` regardless of its position in document order (see
- * `live-board.tsx`'s layout note), so it never affects the mobile layout. */
-export function BoardPropertiesPanel(props: BoardPropertiesPanelProps) {
-  const { className, ...sectionProps } = props;
+ * `live-board.tsx`'s layout note), so it never affects the mobile layout.
+ * Scrolls on its own when the screen is too short to show it all. */
+export function BoardPropertiesPanel(props: BoardPropertiesPanelProps & BoardSidePanelExtras) {
+  const { className, boardNav, onClear, ...sectionProps } = props;
   return (
     <div
-      className={`hidden flex-col gap-3.5 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:flex md:w-56 md:self-start ${className ?? ""}`}
+      className={`hidden flex-col gap-3.5 overflow-y-auto rounded-2xl border border-slate-100 bg-white p-3.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] short:gap-2.5 short:p-2.5 md:flex md:max-h-full md:w-52 md:self-start lg:w-56 ${className ?? ""}`}
     >
+      {boardNav && (
+        <>
+          <div>
+            <BoardSectionLabel>Boards</BoardSectionLabel>
+            <div className="mt-2.5">{boardNav}</div>
+          </div>
+          <div className="h-px shrink-0 bg-slate-100" />
+        </>
+      )}
       <PropertiesSections {...sectionProps} />
+      {onClear && (
+        <>
+          <div className="h-px shrink-0 bg-slate-100" />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onClear}
+            className="w-full gap-1.5 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash2 className="size-4" /> Clear this board
+          </Button>
+        </>
+      )}
     </div>
   );
 }
@@ -124,11 +157,11 @@ export function BoardPropertiesTrigger(props: BoardPropertiesPanelProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" className={`md:hidden ${className ?? ""}`} title="Pen settings">
+        <Button size="sm" variant="outline" className={`h-8 md:hidden ${className ?? ""}`} title="Pen settings" aria-label="Pen settings">
           <SlidersHorizontal className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" className="w-64 space-y-4 p-3">
+      <PopoverContent side="bottom" align="end" className="w-[min(16rem,calc(100vw-1.5rem))] space-y-4 p-3">
         <PropertiesSections {...sectionProps} />
       </PopoverContent>
     </Popover>

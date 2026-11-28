@@ -43,6 +43,7 @@ export function useLiveClassAudio() {
   const reconnectedListenersRef = useRef<Set<() => void>>(new Set());
   const mediaListenersRef = useRef<Set<(payload: Uint8Array, senderId: string) => void>>(new Set());
   const participantConnectedListenersRef = useRef<Set<(identity: string) => void>>(new Set());
+  const participantDisconnectedListenersRef = useRef<Set<(identity: string) => void>>(new Set());
 
   const [status, setStatusState] = useState<LiveClassAudioStatus>("disconnected");
   const [canPublishMic, setCanPublishMicState] = useState(false);
@@ -146,6 +147,9 @@ export function useLiveClassAudio() {
       });
       room.on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
         participantConnectedListenersRef.current.forEach((handler) => handler(participant.identity));
+      });
+      room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
+        participantDisconnectedListenersRef.current.forEach((handler) => handler(participant.identity));
       });
       // The actual missing piece for hearing anyone: LiveKit hands you the
       // subscribed track, but never attaches it to anything playable itself.
@@ -281,6 +285,20 @@ export function useLiveClassAudio() {
     return () => participantConnectedListenersRef.current.delete(handler);
   }, []);
 
+  /** Fires when another participant leaves the room (tab closed, Leave
+   * pressed, or LiveKit gave up on their connection). */
+  const onParticipantDisconnected = useCallback((handler: (identity: string) => void) => {
+    participantDisconnectedListenersRef.current.add(handler);
+    return () => participantDisconnectedListenersRef.current.delete(handler);
+  }, []);
+
+  /** Identities of everyone else currently in the audio room — used to seed
+   * presence for whoever was already here before the local user connected. */
+  const getRemoteParticipantIds = useCallback(
+    (): string[] => Array.from(roomRef.current?.remoteParticipants.values() ?? [], (p) => p.identity),
+    []
+  );
+
   return {
     status,
     canPublishMic,
@@ -298,5 +316,7 @@ export function useLiveClassAudio() {
     sendMediaData,
     onMediaData,
     onParticipantConnected,
+    onParticipantDisconnected,
+    getRemoteParticipantIds,
   };
 }

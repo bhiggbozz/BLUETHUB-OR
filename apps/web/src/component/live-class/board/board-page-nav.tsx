@@ -23,7 +23,7 @@ export default function BoardPageNav({ currentBoard, availableBoards, onSwitch, 
           onClick={() => onSwitch(n)}
           title={`Switch to board B${n}`}
           aria-label={`Switch to board B${n}`}
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold leading-none transition-all ${
+          className={`flex size-9 shrink-0 items-center short:size-8 justify-center rounded-full text-xs font-bold leading-none transition-all ${
             currentBoard === n
               ? "bg-chestnut text-white shadow-[0_2px_8px_-2px_rgba(41,35,130,0.5)]"
               : "border border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
@@ -36,7 +36,7 @@ export default function BoardPageNav({ currentBoard, availableBoards, onSwitch, 
         size="sm"
         variant="outline"
         onClick={onAdd}
-        className="size-9 shrink-0 rounded-full border-dashed p-0 text-slate-500 hover:border-chestnut hover:text-chestnut"
+        className="size-9 shrink-0 rounded-full border-dashed short:size-8 p-0 text-slate-500 hover:border-chestnut hover:text-chestnut"
         title="Create new board"
         aria-label="Create new board"
       >

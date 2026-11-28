@@ -24,14 +24,21 @@ export const RaiseHandButton = ({
   onToggle: () => void;
 }) => (
   <button
+    type="button"
     onClick={onToggle}
-    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-      raised ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 text-slate-600 hover:bg-slate-100"
+    aria-pressed={raised}
+    aria-label={raised ? "Lower your hand" : "Raise your hand"}
+    className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ${
+      raised ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
     }`}
     title={raised ? "Lower your hand" : "Raise your hand"}
   >
     <Hand className="size-3.5" />
-    {raised ? (order ? `Raised · #${order}` : "Raised") : "Raise hand"}
+    {raised ? (
+      <span>{order ? `#${order}` : ""}<span className="hidden sm:inline">{order ? " · Raised" : "Raised"}</span></span>
+    ) : (
+      <span className="hidden sm:inline">Raise hand</span>
+    )}
   </button>
 );
 
@@ -62,13 +69,14 @@ export const RaisedHandsPanel = ({
         <Button
           size="sm"
           variant="outline"
-          className="gap-1.5 border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+          title="Raised hands"
+          className="h-8 shrink-0 gap-1.5 border-amber-200 bg-amber-50 px-2.5 text-amber-700 hover:bg-amber-100"
         >
           <Hand className="size-3.5" />
           {queue.length}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-2">
+      <PopoverContent align="end" className="w-[min(16rem,calc(100vw-1.5rem))] p-2">
         <BoardSectionLabel className="px-1.5 pb-1.5">Raised hands</BoardSectionLabel>
         <div className="space-y-1">
           {queue.map((entry, i) => (
