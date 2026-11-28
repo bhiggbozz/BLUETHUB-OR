@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import type { LiveBoardHubClient } from "@/services/live-board-hub";
 import type { LiveClassStudent } from "@/services/live-class";
 import type { useLiveClassAudio } from "@/hooks/useLiveClassAudio";
+import { playNotificationSound } from "@/utils/notification-sound";
 
 /** `in` = in the room right now (green), `left` = was here and left (red),
  * `notJoined` = hasn't come in yet this class (grey). */
@@ -88,6 +89,7 @@ export function useClassPresence({ hub, audio, students, enabled }: UseClassPres
       if (previous === "in") return;
       commit(studentId, { state: "in", at: Date.now() });
       if (!silent) {
+        playNotificationSound("join");
         toast(`${nameOf(studentId)} ${previous === "left" ? "rejoined" : "joined"} the class`, {
           icon: "🟢",
           id: `presence-${studentId}`,
