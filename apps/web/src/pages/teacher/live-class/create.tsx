@@ -511,9 +511,16 @@ const CreateLiveClass = () => {
                 min={MIN_DURATION}
                 max={MAX_DURATION}
                 value={durationMinutes}
-                onChange={(e) =>
-                  setDurationMinutes(Math.min(MAX_DURATION, Math.max(MIN_DURATION, Number(e.target.value) || DEFAULT_DURATION)))
-                }
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    setDurationMinutes(0);
+                    return;
+                  }
+                  const n = Number(raw);
+                  if (!Number.isNaN(n)) setDurationMinutes(Math.min(MAX_DURATION, n));
+                }}
+                onBlur={() => setDurationMinutes((d) => Math.min(MAX_DURATION, Math.max(MIN_DURATION, d || DEFAULT_DURATION)))}
               />
             </div>
           </div>

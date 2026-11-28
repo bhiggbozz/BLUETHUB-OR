@@ -2,10 +2,13 @@ import {
   BadgeCheck,
   BookOpenText,
   CalendarDays,
+  CheckCheck,
   CirclePlay,
   ClipboardCheck,
+  ClipboardList,
   FileClock,
   FileQuestion,
+  IdCard,
   LayoutDashboard,
   Library,
   ListChecks,
@@ -120,6 +123,14 @@ export const TEACHER_NAV: TeacherNavGroup[] = [
           { name: "Exam Focus", path: "/teacher/assessment/exam-focus" },
         ],
       },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { name: "Subject Scores", icon: ClipboardList, path: "/teacher/reports/subject-scores", roles: ["HeadTeacher", "ClassTeacher"], keywords: ["report card", "grades", "ca", "exam"] },
+      { name: "Class Cards", icon: IdCard, path: "/teacher/reports/class-cards", roles: ["HeadTeacher", "ClassTeacher"], keywords: ["report card", "remarks", "behaviour"] },
+      { name: "Report Approvals", icon: CheckCheck, path: "/teacher/reports/approvals", roles: ["HeadTeacher"], keywords: ["report card", "publish", "review"] },
     ],
   },
   {

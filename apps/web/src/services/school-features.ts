@@ -2,6 +2,7 @@ import { getTenantFromUrl } from "@/utils/subdomain";
 import { API, type TResponse } from ".";
 
 export const LIVE_CLASS_FEATURE_KEY = "live_class";
+export const REPORT_CARD_FEATURE_KEY = "report_card";
 
 export interface SchoolFeatureCheckResponse {
   isEnabled: boolean;
