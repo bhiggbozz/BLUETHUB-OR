@@ -132,6 +132,14 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
     return { ...fit, x: fit.x + BOARD_MARGIN, y: fit.y + BOARD_MARGIN };
   }, [stageW, stageH, aspect]);
 
+  // A board on a hidden tab (display:none — e.g. a student's "My board" while
+  // they watch the teacher's, or every student board the teacher isn't
+  // focused on) measures 0×0. Konva can't draw into a zero-size canvas:
+  // drawImage throws InvalidStateError and the whole room drops into the
+  // error boundary. So no stage is rendered until the board has a real size;
+  // strokes live in props, so nothing is lost while it's hidden.
+  const hasSize = stageW >= 1 && stageH >= 1 && board.width >= 1 && board.height >= 1;
+
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Position>({ x: 0, y: 0 });
   const pinchRef = useRef<{ dist: number; center: Position } | null>(null);
@@ -372,75 +380,81 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
       )}
       {/* Wide board on an upright phone: suggest rotating for a bigger board. */}
       <RotateHint show={shouldSuggestRotate(aspect, stageW, stageH)} />
-      <Stage
-        width={stageW}
-        height={stageH}
-        scaleX={zoom}
-        scaleY={zoom}
-        x={pan.x}
-        y={pan.y}
-        style={{ cursor: canDraw ? "crosshair" : "default", touchAction: "none" }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onWheel={handleWheel}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* White board on its own layer, so the eraser's destination-out only
-            clears ink and never punches through to the letterbox colour. */}
-        <Layer listening={false}>
-          <Rect
-            x={board.x}
-            y={board.y}
-            width={board.width}
-            height={board.height}
-            fill="#ffffff"
-            stroke="#e2e8f0"
-            strokeWidth={1}
-            cornerRadius={6}
-            shadowColor="#0f172a"
-            shadowOpacity={0.12}
-            shadowBlur={12}
-            shadowOffsetY={3}
-          />
-        </Layer>
-        <Layer>
-          {/* Board group: (0,0) is the board's top-left, children use board pixels. */}
-          <Group x={board.x} y={board.y} clipX={0} clipY={0} clipWidth={board.width} clipHeight={board.height}>
-            {rendered.map((stroke) => (
+      {hasSize && (
+        <Stage
+          width={stageW}
+          height={stageH}
+          scaleX={zoom}
+          scaleY={zoom}
+          x={pan.x}
+          y={pan.y}
+          style={{ cursor: canDraw ? "crosshair" : "default", touchAction: "none" }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onWheel={handleWheel}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          {/* White board on its own layer, so the eraser's destination-out only
+              clears ink and never punches through to the letterbox colour. */}
+          <Layer listening={false}>
+            <Rect
+              x={board.x}
+              y={board.y}
+              width={board.width}
+              height={board.height}
+              fill="#ffffff"
+              stroke="#e2e8f0"
+              strokeWidth={1}
+              cornerRadius={6}
+              shadowColor="#0f172a"
+              shadowOpacity={0.12}
+              shadowBlur={12}
+              shadowOffsetY={3}
+              // Fill + stroke + shadow would otherwise be composited through a
+              // stage-sized buffer canvas (the drawImage that crashed at 0×0);
+              // a plain white sheet doesn't need that precision.
+              perfectDrawEnabled={false}
+            />
+          </Layer>
+          <Layer>
+            {/* Board group: (0,0) is the board's top-left, children use board pixels. */}
+            <Group x={board.x} y={board.y} clipX={0} clipY={0} clipWidth={board.width} clipHeight={board.height}>
+              {rendered.map((stroke) => (
+                <Line
+                  key={stroke.id}
+                  points={stroke.points}
+                  stroke={stroke.color}
+                  strokeWidth={stroke.strokeWidth}
+                  lineCap="round"
+                  lineJoin="round"
+                  tension={0.4}
+                  listening={false}
+                  globalCompositeOperation={stroke.eraser ? "destination-out" : "source-over"}
+                />
+              ))}
+              {/* Live preview while still drawing — rendered as a faint line,
+               * not a real erase, until the segment actually commits into the
+               * strokes above (every ~130ms) and punches through via
+               * destination-out. No preview at all for the eraser, by request —
+               * the erased result just appears in short bursts as it commits. */}
               <Line
-                key={stroke.id}
-                points={stroke.points}
-                stroke={stroke.color}
-                strokeWidth={stroke.strokeWidth}
+                ref={activeLineRef}
+                points={[]}
+                stroke={color}
+                strokeWidth={widthToPx(widthUnits, board)}
                 lineCap="round"
                 lineJoin="round"
                 tension={0.4}
-                listening={false}
-                globalCompositeOperation={stroke.eraser ? "destination-out" : "source-over"}
+                opacity={tool === "eraser" ? 0 : 1}
               />
-            ))}
-            {/* Live preview while still drawing — rendered as a faint line,
-             * not a real erase, until the segment actually commits into the
-             * strokes above (every ~130ms) and punches through via
-             * destination-out. No preview at all for the eraser, by request —
-             * the erased result just appears in short bursts as it commits. */}
-            <Line
-              ref={activeLineRef}
-              points={[]}
-              stroke={color}
-              strokeWidth={widthToPx(widthUnits, board)}
-              lineCap="round"
-              lineJoin="round"
-              tension={0.4}
-              opacity={tool === "eraser" ? 0 : 1}
-            />
-          </Group>
-        </Layer>
-      </Stage>
+            </Group>
+          </Layer>
+        </Stage>
+      )}
     </div>
   );
 });

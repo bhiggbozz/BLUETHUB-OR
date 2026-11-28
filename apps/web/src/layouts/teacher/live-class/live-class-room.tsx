@@ -29,6 +29,7 @@ import { useClassPresence } from "@/hooks/useClassPresence";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { getErrorMessage } from "@/utils/errors";
 import { withTimeout } from "@/utils/with-timeout";
+import { playNotificationSound, primeNotificationSounds } from "@/utils/notification-sound";
 import {
   setLiveClass,
   setJoinResponse,
@@ -69,6 +70,9 @@ export default function TeacherLiveClassRoom() {
   const [sharedStudentId, setSharedStudentIdState] = useState<string | null>(null);
   const [canSpeakMap, setCanSpeakMap] = useState<Record<string, boolean>>({});
   const [handQueue, setHandQueue] = useState<HandQueueEntry[]>([]);
+  /** Last queue we've seen — what a HandQueueChanged is diffed against to
+   * find who just raised their hand. */
+  const handQueueRef = useRef<HandQueueEntry[]>([]);
   const [studentBoardNumbers, setStudentBoardNumbers] = useState<Record<string, number>>({});
   const [endDialogOpen, setEndDialogOpen] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -85,6 +89,9 @@ export default function TeacherLiveClassRoom() {
   // Never let the screen dim/lock mid-class — a sleeping device drops the
   // board and audio connections.
   useWakeLock(status !== "error");
+
+  // Join / raised-hand chimes need an unlocked audio context.
+  useEffect(() => primeNotificationSounds(), []);
 
   const { presence, inCount } = useClassPresence({
     hub,
@@ -143,7 +150,8 @@ export default function TeacherLiveClassRoom() {
         if (cancelled) return;
         setBoardSnapshot(snapshot);
         setSharedStudentIdState(snapshot.sharedStudentId);
-        setHandQueue(snapshot.handQueue ?? []);
+        handQueueRef.current = snapshot.handQueue ?? [];
+        setHandQueue(handQueueRef.current);
         setStudentBoardNumbers(boardsToMap(snapshot.studentBoards));
 
         await withTimeout(
@@ -244,20 +252,26 @@ export default function TeacherLiveClassRoom() {
       );
     });
     const unsubHandQueue = hub.on("HandQueueChanged", ({ queue }) => {
-      setHandQueue((prev) => {
-        const prevIds = new Set(prev.map((e) => e.studentId));
-        queue
-          .filter((entry) => !prevIds.has(entry.studentId))
-          .forEach((entry) => toast(`${entry.studentName} raised their hand`, { icon: "✋" }));
-        return queue;
-      });
+      // Diff against the ref, not inside a setState updater — updaters may
+      // run twice (StrictMode), which would double every toast and chime.
+      const prevIds = new Set(handQueueRef.current.map((e) => e.studentId));
+      const newlyRaised = queue.filter((entry) => !prevIds.has(entry.studentId));
+      handQueueRef.current = queue;
+      setHandQueue(queue);
+      if (newlyRaised.length > 0) playNotificationSound("hand");
+      newlyRaised.forEach((entry) =>
+        toast(`${entry.studentName} raised their hand`, { icon: "✋", id: `hand-${entry.studentId}` })
+      );
     });
     const unsubStudentBoardChanged = hub.on("StudentBoardChanged", ({ studentId, board }) => {
       setStudentBoardNumbers((prev) => ({ ...prev, [studentId]: board }));
     });
     const unsubEnded = hub.on("ClassEnded", ({ reason }) => handleClassEnded(reason));
     const unsubSnapshot = hub.onSnapshot((snapshot) => {
-      setHandQueue(snapshot.handQueue ?? []);
+      // A reconnect snapshot just resyncs the queue — no chime for hands
+      // that were already up.
+      handQueueRef.current = snapshot.handQueue ?? [];
+      setHandQueue(handQueueRef.current);
       setStudentBoardNumbers(boardsToMap(snapshot.studentBoards));
     });
 
@@ -311,7 +325,8 @@ export default function TeacherLiveClassRoom() {
   const handleLowerStudentHand = (studentId: string) => {
     // Optimistic — the server's HandQueueChanged broadcast reconciles right
     // after, same as the rest of the hub's fire-and-forget invokes.
-    setHandQueue((prev) => prev.filter((entry) => entry.studentId !== studentId));
+    handQueueRef.current = handQueueRef.current.filter((entry) => entry.studentId !== studentId);
+    setHandQueue(handQueueRef.current);
     void hub.lowerStudentHand(studentId);
   };
 
