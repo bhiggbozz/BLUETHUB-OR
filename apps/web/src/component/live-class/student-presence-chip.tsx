@@ -40,6 +40,7 @@ interface StudentPresenceChipProps {
   focused: boolean;
   onFocus: () => void;
   onToggleSpeak: (allow: boolean) => void | Promise<void>;
+  className?: string;
 }
 
 /**
@@ -58,6 +59,7 @@ export default function StudentPresenceChip({
   focused,
   onFocus,
   onToggleSpeak,
+  className,
 }: StudentPresenceChipProps) {
   const state = presence?.state ?? "notJoined";
   const status = presenceText(presence);
@@ -70,7 +72,7 @@ export default function StudentPresenceChip({
           : state === "left"
             ? "border-red-200 bg-red-50/60"
             : "border-slate-200 bg-white"
-      }`}
+      } ${className ?? ""}`}
     >
       <button
         type="button"
@@ -78,13 +80,13 @@ export default function StudentPresenceChip({
         title={`${name} — ${status}. Open their board.`}
         aria-label={`${name}, ${status}. Open their board (currently on board ${boardNumber}).`}
         aria-pressed={focused}
-        className={`flex min-w-0 items-center gap-1.5 rounded-full py-1 pl-1.5 pr-1 text-xs font-semibold ${
+        className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-full py-1 pl-1.5 pr-1 text-left text-xs font-semibold ${
           focused ? "" : state === "notJoined" ? "text-slate-400" : "text-slate-700"
         }`}
       >
         {handOrder !== null && <HandOrderBadge order={handOrder} />}
         <PresenceDot entry={presence} speaking={isSpeaking} />
-        <span className="max-w-[8.5rem] truncate">{name}</span>
+        <span className="min-w-0 max-w-[8.5rem] flex-1 truncate">{name}</span>
         <span
           className={`rounded-full px-1.5 py-px text-[10px] font-bold ${
             focused ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"

@@ -367,19 +367,20 @@ const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function Boa
 
   return (
     <div ref={parentRef} className="relative h-full w-full overflow-hidden">
-      {/* Anchored to the board's own top-left corner, not the container's —
-          otherwise it floats out in the letterbox beside a narrow board. */}
+      {/* Anchored to the board's own bottom-left corner, not the container's —
+          otherwise it floats out in the letterbox beside a narrow board. The
+          top is left to the room's floating title/controls. */}
       {viewOnlyLabel && board.width > 0 && (
         <div
-          className="pointer-events-none absolute z-10 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-slate-900/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs"
-          style={{ left: board.x + 8, top: board.y + 8, maxWidth: Math.max(120, board.width - 16) }}
+          className="pointer-events-none absolute z-10 flex max-w-[calc(100%-1rem)] -translate-y-full items-center gap-1.5 rounded-full bg-slate-900/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs"
+          style={{ left: board.x + 8, top: board.y + board.height - 8, maxWidth: Math.max(120, board.width - 16) }}
         >
           <Eye className="size-3.5 shrink-0" />
           <span className="truncate">{viewOnlyLabel}</span>
         </div>
       )}
       {/* Wide board on an upright phone: suggest rotating for a bigger board. */}
-      <RotateHint show={shouldSuggestRotate(aspect, stageW, stageH)} />
+      <RotateHint show={shouldSuggestRotate(aspect, stageW, stageH)} placement="bottom" />
       {hasSize && (
         <Stage
           width={stageW}

@@ -11,6 +11,9 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
   Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@bluethub/ui-kit";
 import { ArrowLeft, Loader2, LogOut, Mic, MicOff, Users } from "lucide-react";
 import { liveClassService, type LiveClassDto, type LiveClassJoinResponse } from "@/services/live-class";
@@ -25,6 +28,12 @@ import LessonMediaPanel from "@/component/live-class/lesson-media-panel";
 import { RaisedHandsPanel } from "@/component/live-class/raised-hands";
 import StudentPresenceChip from "@/component/live-class/student-presence-chip";
 import ClassEndedOverlay from "@/component/live-class/class-ended-overlay";
+import {
+  FloatingBar,
+  FloatingLauncher,
+  FullscreenButton,
+  useExitFullscreenOnUnmount,
+} from "@/component/live-class/room/floating";
 import { useClassPresence } from "@/hooks/useClassPresence";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { getErrorMessage } from "@/utils/errors";
@@ -75,6 +84,9 @@ export default function TeacherLiveClassRoom() {
   const handQueueRef = useRef<HandQueueEntry[]>([]);
   const [studentBoardNumbers, setStudentBoardNumbers] = useState<Record<string, number>>({});
   const [endDialogOpen, setEndDialogOpen] = useState(false);
+  const [participantsOpen, setParticipantsOpen] = useState(false);
+  /** Board the teacher's own (shared) board is on — shown in the title chip. */
+  const [teacherBoard, setTeacherBoard] = useState(1);
   const [ending, setEnding] = useState(false);
   /** Time ran out or the class was ended — boards lock from this moment on. */
   const [classOver, setClassOver] = useState(false);
@@ -89,6 +101,9 @@ export default function TeacherLiveClassRoom() {
   // Never let the screen dim/lock mid-class — a sleeping device drops the
   // board and audio connections.
   useWakeLock(status !== "error");
+
+  // The class page owns full screen; leaving it (end, back) drops out of it.
+  useExitFullscreenOnUnmount();
 
   // Join / raised-hand chimes need an unlocked audio context.
   useEffect(() => primeNotificationSounds(), []);
@@ -388,24 +403,77 @@ export default function TeacherLiveClassRoom() {
   const focusedStudent = focusedStudentId ? students.find((s) => s.studentId === focusedStudentId) : undefined;
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-100 font-poppins">
-      <div className="h-[3px] shrink-0 bg-chestnut" />
-
-      {/* Top bar — one row on tablets/desktop; on phones the title takes its
-          own line and the controls go icon-only beneath it. */}
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b bg-white px-3 py-2 sm:flex-nowrap sm:px-4 short:py-1.5">
-        <div className="min-w-0 flex-1 max-sm:basis-full">
-          <p className="truncate text-sm font-semibold text-slate-800">{liveClass.title || "Live class"}</p>
-          <p className="truncate text-xs text-slate-400 short:hidden">
-            {liveClass.subjectName} · {liveClass.classroomName}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 max-sm:w-full max-sm:justify-end sm:gap-2">
-          <ConnectionPill
-            board={hubStatus === "connected"}
-            audio={audio.status === "connected"}
-            className="max-sm:mr-auto"
+    // Full-viewport classroom: the board fills the screen and every control
+    // floats above it — no header rows, no page padding.
+    <div className="fixed inset-0 overflow-hidden bg-slate-100 font-poppins">
+      <main className="absolute inset-0">
+        <div className={focusedStudentId === null ? "h-full" : "hidden"}>
+          <LiveBoard
+            hub={hub}
+            canDraw
+            locked={classOver}
+            initialSnapshot={boardSnapshot}
+            className="h-full"
+            onLocalSegment={recorder.recordStroke}
+            onLocalBoardSwitch={recorder.recordBoardSwitch}
+            dataChannel={audio}
+            teacherId={liveClass.teacherId}
+            startedAtMs={startedAtMs}
+            serverOffsetMs={serverOffsetMs}
+            onCurrentBoardChange={setTeacherBoard}
           />
+        </div>
+
+        {/* Every student's board is mounted once, for the whole class, and only
+            ever hidden/shown via CSS — never unmounted on focus changes. Each
+            instance owns its own live stroke cache fed by the hub in real time
+            (see LiveStudentBoard); tearing it down and remounting it on every
+            focus click threw that cache away and forced a fresh fetch, which is
+            what made a student's board appear to "lose" everything the moment
+            the teacher looked away and back. */}
+        {students.map((student) => (
+          <div key={student.studentId} className={focusedStudentId === student.studentId ? "h-full" : "hidden"}>
+            <LiveStudentBoard
+              hub={hub}
+              studentId={student.studentId}
+              canDraw={focusedStudentId === student.studentId}
+              locked={classOver}
+              isOwnBoard={false}
+              className="h-full"
+            />
+          </div>
+        ))}
+
+        {classOver && !ending && (
+          <ClassEndedOverlay
+            message={ENDED_MESSAGE}
+            saving={savingRecording}
+            actionLabel="Finish & save recording"
+            onAction={() => void handleClassEnded("TimeUp")}
+          />
+        )}
+      </main>
+
+      {/* ── Top: title chip (left) + class controls (right) ── */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-2 p-2 sm:p-3 short:p-1.5">
+        <FloatingBar className="min-w-0 pr-3">
+          <ConnectionPill board={hubStatus === "connected"} audio={audio.status === "connected"} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight text-slate-800">
+              {liveClass.title || "Live class"}
+            </p>
+            <p className="truncate text-[11px] leading-tight text-slate-400">
+              {focusedStudent ? `${focusedStudent.name}'s board` : "Your board"} · B
+              {focusedStudent ? (studentBoardNumbers[focusedStudent.studentId] ?? 1) : teacherBoard}
+              <span className="hidden md:inline">
+                {" "}
+                · {liveClass.subjectName} · {liveClass.classroomName}
+              </span>
+            </p>
+          </div>
+        </FloatingBar>
+
+        <FloatingBar className="shrink-0">
           <RaisedHandsPanel queue={handQueue} isTeacher onLowerStudent={handleLowerStudentHand} />
           <LessonMediaPanel
             lessonId={liveClass.lessonId}
@@ -435,125 +503,93 @@ export default function TeacherLiveClassRoom() {
             aria-label="End class"
           >
             <LogOut className="size-4" />
-            <span className="hidden sm:inline">End class</span>
+            <span className="hidden lg:inline">End class</span>
           </Button>
-        </div>
-      </header>
-
-      {/* Student strip — who's in (green), who left (red), who hasn't come
-          yet (grey); compact so the board keeps as much height as possible. */}
-      <div className="flex shrink-0 items-center gap-2 border-b bg-white px-3 py-1.5 sm:px-4">
-        <span
-          className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600"
-          title={`${inCount} of ${students.length} students in class`}
-        >
-          <Users className="size-3.5" />
-          {inCount}/{students.length}
-          <span className="hidden md:inline">in class</span>
-        </span>
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
-          {students.map((student) => {
-            const handOrder = handQueue.findIndex((entry) => entry.studentId === student.studentId);
-            return (
-              <StudentPresenceChip
-                key={student.studentId}
-                name={student.name}
-                presence={presence[student.studentId]}
-                boardNumber={studentBoardNumbers[student.studentId] ?? 1}
-                handOrder={handOrder >= 0 ? handOrder + 1 : null}
-                canSpeak={canSpeakMap[student.studentId] ?? student.canSpeak}
-                isSpeaking={audio.activeSpeakerIds.has(student.studentId)}
-                focused={focusedStudentId === student.studentId}
-                onFocus={() =>
-                  setFocusedStudentId((prev) => (prev === student.studentId ? null : student.studentId))
-                }
-                onToggleSpeak={(allow) => handleSetSpeak(student.studentId, allow)}
-              />
-            );
-          })}
-        </div>
+        </FloatingBar>
       </div>
 
-      {/* Main board */}
-      <main className="relative min-h-0 flex-1 p-2 sm:p-3 short:p-1.5">
-        <div className={focusedStudentId === null ? "h-full" : "hidden"}>
-          <LiveBoard
-            hub={hub}
-            canDraw
-            locked={classOver}
-            initialSnapshot={boardSnapshot}
-            className="h-full"
-            onLocalSegment={recorder.recordStroke}
-            onLocalBoardSwitch={recorder.recordBoardSwitch}
-            dataChannel={audio}
-            teacherId={liveClass.teacherId}
-            startedAtMs={startedAtMs}
-            serverOffsetMs={serverOffsetMs}
-          />
-        </div>
-
-        {/* Every student's board is mounted once, for the whole class, and only
-            ever hidden/shown via CSS — never unmounted on focus changes. Each
-            instance owns its own live stroke cache fed by the hub in real time
-            (see LiveStudentBoard); tearing it down and remounting it on every
-            focus click threw that cache away and forced a fresh fetch, which is
-            what made a student's board appear to "lose" everything the moment
-            the teacher looked away and back. */}
-        <div className={focusedStudentId !== null ? "flex h-full flex-col gap-2" : "hidden"}>
-          <div className="flex items-center gap-2">
+      {/* Viewing a student's board: way back + share, just under the top bar. */}
+      {focusedStudent && (
+        <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-2 sm:top-16 short:top-12">
+          <FloatingBar>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => setFocusedStudentId(null)}
               className="h-8 shrink-0 gap-1.5 px-2.5"
-              title="Back to the shared board"
+              title="Back to your board"
             >
               <ArrowLeft className="size-4" />
-              <span className="hidden sm:inline">Shared board</span>
+              <span className="hidden sm:inline">Your board</span>
             </Button>
-            {focusedStudent && (
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-chestnut sm:text-sm">
-                {focusedStudent.name}&apos;s board · B{studentBoardNumbers[focusedStudent.studentId] ?? 1}
-              </span>
-            )}
-            {focusedStudentId && (
-              <Button
-                size="sm"
-                className="h-8 shrink-0"
-                variant={sharedStudentId === focusedStudentId ? "default" : "outline"}
-                onClick={() => handleToggleShare(focusedStudentId)}
-              >
-                {sharedStudentId === focusedStudentId ? "Stop showing" : "Show to class"}
-              </Button>
-            )}
-          </div>
-          {students.map((student) => (
-            <div
-              key={student.studentId}
-              className={focusedStudentId === student.studentId ? "min-h-0 flex-1" : "hidden"}
+            <span className="max-w-[10rem] truncate px-1 text-xs font-semibold text-chestnut sm:max-w-[14rem]">
+              {focusedStudent.name}
+            </span>
+            <Button
+              size="sm"
+              className="h-8 shrink-0"
+              variant={sharedStudentId === focusedStudent.studentId ? "default" : "outline"}
+              onClick={() => handleToggleShare(focusedStudent.studentId)}
             >
-              <LiveStudentBoard
-                hub={hub}
-                studentId={student.studentId}
-                canDraw={focusedStudentId === student.studentId}
-                locked={classOver}
-                isOwnBoard={false}
-                viewOnlyLabel={`${student.name}'s board · B${studentBoardNumbers[student.studentId] ?? 1}`}
-                className="h-full"
-              />
-            </div>
-          ))}
+              {sharedStudentId === focusedStudent.studentId ? "Stop showing" : "Show to class"}
+            </Button>
+          </FloatingBar>
         </div>
+      )}
 
-        {classOver && !ending && (
-          <ClassEndedOverlay
-            message={ENDED_MESSAGE}
-            saving={savingRecording}
-            actionLabel="Finish & save recording"
-            onAction={() => void handleClassEnded("TimeUp")}
-          />
-        )}
-      </main>
+      {/* ── Bottom-left: participants launcher (chat-widget style) ── */}
+      <div className="pointer-events-none absolute bottom-0 left-0 z-40 p-3 short:p-2">
+        <Popover open={participantsOpen} onOpenChange={setParticipantsOpen}>
+          <PopoverTrigger asChild>
+            <FloatingLauncher
+              title={`${inCount} of ${students.length} students in class`}
+              aria-label={`Students: ${inCount} of ${students.length} in class`}
+              badge={`${inCount}/${students.length}`}
+              active={handQueue.length > 0}
+            >
+              <Users className="size-5" />
+            </FloatingLauncher>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="start"
+            sideOffset={10}
+            className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl p-2"
+          >
+            <p className="px-1.5 pb-2 pt-1 text-xs font-semibold text-slate-500">
+              {inCount} of {students.length} in class · tap a name to open their board
+            </p>
+            <div className="flex max-h-[min(22rem,60dvh)] flex-col gap-1.5 overflow-y-auto">
+              {students.map((student) => {
+                const handOrder = handQueue.findIndex((entry) => entry.studentId === student.studentId);
+                return (
+                  <StudentPresenceChip
+                    key={student.studentId}
+                    className="w-full"
+                    name={student.name}
+                    presence={presence[student.studentId]}
+                    boardNumber={studentBoardNumbers[student.studentId] ?? 1}
+                    handOrder={handOrder >= 0 ? handOrder + 1 : null}
+                    canSpeak={canSpeakMap[student.studentId] ?? student.canSpeak}
+                    isSpeaking={audio.activeSpeakerIds.has(student.studentId)}
+                    focused={focusedStudentId === student.studentId}
+                    onFocus={() => {
+                      setFocusedStudentId((prev) => (prev === student.studentId ? null : student.studentId));
+                      setParticipantsOpen(false);
+                    }}
+                    onToggleSpeak={(allow) => handleSetSpeak(student.studentId, allow)}
+                  />
+                );
+              })}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* ── Bottom-right: full screen ── */}
+      <div className="pointer-events-none absolute bottom-0 right-0 z-40 p-3 short:p-2">
+        <FullscreenButton />
+      </div>
 
       <AlertDialog open={endDialogOpen} onOpenChange={(open) => !ending && setEndDialogOpen(open)}>
         <AlertDialogContent>

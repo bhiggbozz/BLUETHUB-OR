@@ -113,15 +113,13 @@ interface BoardSidePanelExtras {
   onClear?: () => void;
 }
 
-/** Desktop-persistent properties panel — sits to the right of the canvas.
- * Hidden below `md` regardless of its position in document order (see
- * `live-board.tsx`'s layout note), so it never affects the mobile layout.
- * Scrolls on its own when the screen is too short to show it all. */
+/** The board properties panel — the content of the slide-in drawer at the
+ * board's right edge (see `BoardStage`), on every screen size. */
 export function BoardPropertiesPanel(props: BoardPropertiesPanelProps & BoardSidePanelExtras) {
   const { className, boardNav, onClear, ...sectionProps } = props;
   return (
     <div
-      className={`hidden flex-col gap-3.5 overflow-y-auto rounded-2xl border border-slate-100 bg-white p-3.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] short:gap-2.5 short:p-2.5 md:flex md:max-h-full md:w-52 md:self-start lg:w-56 ${className ?? ""}`}
+      className={`flex w-56 flex-col gap-3.5 rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.25)] backdrop-blur short:gap-2.5 short:p-2.5 ${className ?? ""}`}
     >
       {boardNav && (
         <>

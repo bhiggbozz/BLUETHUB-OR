@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@bluethub/ui-kit";
-import { Trash2 } from "lucide-react";
 import BoardCanvas, { type BoardCanvasHandle } from "./board-canvas";
 import BoardToolRail from "./board/board-tool-rail";
 import BoardPageNav from "./board/board-page-nav";
-import { BoardPropertiesPanel, BoardPropertiesTrigger } from "./board/board-properties-panel";
+import BoardStage from "./board/board-stage";
+import { BoardPropertiesPanel } from "./board/board-properties-panel";
 import { useLiveBoardStrokes } from "@/hooks/useLiveBoardStrokes";
 import type { LiveBoardHubClient, HubStroke } from "@/services/live-board-hub";
 
@@ -36,6 +35,8 @@ interface LiveStudentBoardProps {
   className?: string;
   /** Class is over: visible, but no more drawing/clearing/switching. */
   locked?: boolean;
+  /** Fired whenever the board on screen changes (B1, B2, …). */
+  onCurrentBoardChange?: (board: number) => void;
 }
 
 /**
@@ -56,6 +57,7 @@ export default function LiveStudentBoard({
   viewOnlyLabel,
   className,
   locked = false,
+  onCurrentBoardChange,
 }: LiveStudentBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
@@ -137,75 +139,40 @@ export default function LiveStudentBoard({
   const handleAddBoard = () => {
     if (locked) return;
     const next = board.addBoard();
-    void hub.switchMyBoard(next);
+    if (next !== null) void hub.switchMyBoard(next);
   };
 
-  return (
-    <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
-      {canDraw && (
-        // Narrow screens only — on md+ these move into the side panel.
-        <div className={`flex items-center gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden ${isOwnBoard ? "justify-between" : "justify-end"}`}>
-          {isOwnBoard && (
-            <BoardPageNav
-              currentBoard={board.currentBoard}
-              availableBoards={board.availableBoards}
-              onSwitch={handleSwitchBoard}
-              onAdd={handleAddBoard}
-            />
-          )}
-          <div className="flex shrink-0 items-center gap-2">
-            <BoardPropertiesTrigger
-              tool={tool}
-              width={width}
-              onWidthChange={setWidth}
-              widths={WIDTHS}
-              eraserWidth={30}
-              colorMode={isOwnBoard ? "palette" : "fixed"}
-              color={color}
-              onColorChange={setColor}
-              palette={PALETTE}
-              fixedColor={TEACHER_INK_COLOR}
-              fixedColorLabel="Teacher's ink"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleClear}
-              title="Clear this board"
-              aria-label="Clear this board"
-              className="h-8"
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+  useEffect(() => {
+    onCurrentBoardChange?.(board.currentBoard);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.currentBoard]);
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
-        {canDraw && (
-          <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
-        )}
-        <div className="order-1 min-h-0 flex-1 md:order-none">
-          <BoardCanvas
-            ref={canvasRef}
-            strokes={board.strokes}
-            canDraw={canDraw && loaded && !locked}
-            color={color}
-            width={width}
-            tool={tool}
-            currentBoard={board.currentBoard}
-            onSegment={(segment) => {
-              board.addStroke(segment); // optimistic local echo — no server echo for the author
-              void sendStroke(segment);
-            }}
-            onUndoSegments={(ids) => {
-              board.removeStrokes(ids);
-              ids.forEach((id) => void removeStroke(id));
-            }}
-            viewOnlyLabel={canDraw && !loaded ? "Loading board…" : viewOnlyLabel}
-          />
-        </div>
-        {canDraw && (
+  return (
+    <BoardStage
+      className={className}
+      canvas={
+        <BoardCanvas
+          ref={canvasRef}
+          strokes={board.strokes}
+          canDraw={canDraw && loaded && !locked}
+          color={color}
+          width={width}
+          tool={tool}
+          currentBoard={board.currentBoard}
+          onSegment={(segment) => {
+            board.addStroke(segment); // optimistic local echo — no server echo for the author
+            void sendStroke(segment);
+          }}
+          onUndoSegments={(ids) => {
+            board.removeStrokes(ids);
+            ids.forEach((id) => void removeStroke(id));
+          }}
+          viewOnlyLabel={canDraw && !loaded ? "Loading board…" : viewOnlyLabel}
+        />
+      }
+      toolRail={canDraw ? <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} /> : undefined}
+      panel={
+        canDraw ? (
           <BoardPropertiesPanel
             boardNav={
               isOwnBoard ? (
@@ -214,7 +181,7 @@ export default function LiveStudentBoard({
                   availableBoards={board.availableBoards}
                   onSwitch={handleSwitchBoard}
                   onAdd={handleAddBoard}
-                  className="flex-wrap overflow-visible"
+                  layout="grid"
                 />
               ) : undefined
             }
@@ -231,8 +198,8 @@ export default function LiveStudentBoard({
             fixedColor={TEACHER_INK_COLOR}
             fixedColorLabel="Teacher's ink"
           />
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    />
   );
 }
