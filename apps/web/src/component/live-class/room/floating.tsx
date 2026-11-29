@@ -79,6 +79,33 @@ export function FullscreenButton({ className }: { className?: string }) {
   );
 }
 
+/** Yellow frame around a board that's being presented to the class. Sits
+ * over the board (pointer-events-none) so drawing still works underneath. */
+export function PresentingFrame() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-20 border-4 border-amber-400 shadow-[inset_0_0_0_1px_rgba(251,191,36,0.6)] short:border-[3px]"
+    />
+  );
+}
+
+/** "Tobi is presenting" pill, under the top bar. */
+export function PresentingBanner({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      role="status"
+      className={`pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border border-amber-300 bg-amber-50/95 py-1 pl-3 pr-1 text-xs font-semibold text-amber-800 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.25)] backdrop-blur ${className ?? ""}`}
+    >
+      <span className="relative flex size-2 shrink-0">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-75" />
+        <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+      </span>
+      {children}
+    </div>
+  );
+}
+
 let mountedRooms = 0;
 
 /** Leave full screen when the classroom closes (end, leave, back). The exit

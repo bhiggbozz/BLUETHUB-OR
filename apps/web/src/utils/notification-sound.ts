@@ -1,8 +1,9 @@
 /**
  * Short in-class notification chimes, synthesized with Web Audio so there are
- * no sound files to ship or cache. Two distinct sounds so the teacher can tell
+ * no sound files to ship or cache. Three distinct sounds so the teacher can tell
  * them apart without looking:
  *  - "join"  — soft two-note rise (a student came into the class);
+ *  - "leave" — the same two notes falling (a student left the class);
  *  - "hand"  — brighter three-note ping (a student raised their hand).
  *
  * Browsers only let audio start after the user has interacted with the page.
@@ -11,13 +12,17 @@
  * tap/keypress in case it was created suspended.
  */
 
-export type NotificationSound = "join" | "hand";
+export type NotificationSound = "join" | "leave" | "hand";
 
 /** Notes as [frequency Hz, start offset s, duration s]. */
 const SOUNDS: Record<NotificationSound, Array<[number, number, number]>> = {
   join: [
     [659.25, 0, 0.18], // E5
     [987.77, 0.12, 0.28], // B5
+  ],
+  leave: [
+    [987.77, 0, 0.18], // B5
+    [659.25, 0.12, 0.3], // E5
   ],
   hand: [
     [880, 0, 0.12], // A5

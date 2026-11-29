@@ -32,8 +32,11 @@ import {
   FloatingBar,
   FloatingLauncher,
   FullscreenButton,
+  PresentingBanner,
+  PresentingFrame,
   useExitFullscreenOnUnmount,
 } from "@/component/live-class/room/floating";
+import { encodeMediaMessage, type MediaDataMessage } from "@/utils/live-media-data-channel";
 import { useClassPresence } from "@/hooks/useClassPresence";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { getErrorMessage } from "@/utils/errors";
@@ -302,6 +305,30 @@ export default function TeacherLiveClassRoom() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hub, handleClassEnded]);
 
+  // Tell the class whose board is up, by name — the hub's BoardShared only
+  // carries the id and students have no roster. Re-sent once the audio room
+  // connects, and to each late joiner.
+  const sharedStudentName = sharedStudentId
+    ? (liveClass?.students.find((s) => s.studentId === sharedStudentId)?.name ?? null)
+    : null;
+  const presenterMsgRef = useRef<MediaDataMessage>({ t: "presenter", studentId: null, name: null });
+  const { sendMediaData, onParticipantConnected } = audio;
+  useEffect(() => {
+    const msg: MediaDataMessage = { t: "presenter", studentId: sharedStudentId, name: sharedStudentName };
+    presenterMsgRef.current = msg;
+    if (audio.status === "connected") sendMediaData(encodeMediaMessage(msg));
+  }, [sharedStudentId, sharedStudentName, audio.status, sendMediaData]);
+  useEffect(() => {
+    const off = onParticipantConnected((identity) => {
+      if (presenterMsgRef.current.t === "presenter" && presenterMsgRef.current.studentId) {
+        sendMediaData(encodeMediaMessage(presenterMsgRef.current), [identity]);
+      }
+    });
+    return () => {
+      off();
+    };
+  }, [onParticipantConnected, sendMediaData]);
+
   // Warn before an accidental tab close/refresh while the class is live —
   // mirrors the existing recorder's EndClass guard.
   useEffect(() => {
@@ -401,6 +428,7 @@ export default function TeacherLiveClassRoom() {
 
   const students = liveClass.students;
   const focusedStudent = focusedStudentId ? students.find((s) => s.studentId === focusedStudentId) : undefined;
+  const focusedIsPresenting = !!focusedStudent && sharedStudentId === focusedStudent.studentId;
 
   return (
     // Full-viewport classroom: the board fills the screen and every control
@@ -432,7 +460,11 @@ export default function TeacherLiveClassRoom() {
             what made a student's board appear to "lose" everything the moment
             the teacher looked away and back. */}
         {students.map((student) => (
-          <div key={student.studentId} className={focusedStudentId === student.studentId ? "h-full" : "hidden"}>
+          <div
+            key={student.studentId}
+            className={focusedStudentId === student.studentId ? "relative h-full" : "hidden"}
+          >
+            {sharedStudentId === student.studentId && <PresentingFrame />}
             <LiveStudentBoard
               hub={hub}
               studentId={student.studentId}
@@ -476,6 +508,8 @@ export default function TeacherLiveClassRoom() {
         <FloatingBar className="shrink-0">
           <RaisedHandsPanel queue={handQueue} isTeacher onLowerStudent={handleLowerStudentHand} />
           <LessonMediaPanel
+            media={join.media ?? liveClass.media}
+            liveClassId={liveClass.id}
             lessonId={liveClass.lessonId}
             isTeacher
             teacherId={liveClass.teacherId}
@@ -525,15 +559,43 @@ export default function TeacherLiveClassRoom() {
             <span className="max-w-[10rem] truncate px-1 text-xs font-semibold text-chestnut sm:max-w-[14rem]">
               {focusedStudent.name}
             </span>
+            {focusedIsPresenting && (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                Presenting
+              </span>
+            )}
             <Button
               size="sm"
               className="h-8 shrink-0"
-              variant={sharedStudentId === focusedStudent.studentId ? "default" : "outline"}
+              variant={focusedIsPresenting ? "default" : "outline"}
               onClick={() => handleToggleShare(focusedStudent.studentId)}
             >
-              {sharedStudentId === focusedStudent.studentId ? "Stop showing" : "Show to class"}
+              {focusedIsPresenting ? "Stop showing" : "Show to class"}
             </Button>
           </FloatingBar>
+        </div>
+      )}
+
+      {/* Showing a student's board to the class while looking at something else. */}
+      {sharedStudentId && sharedStudentId !== focusedStudentId && (
+        <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-2 sm:top-16 short:top-12">
+          <PresentingBanner>
+            <span className="min-w-0 truncate">{sharedStudentName ?? "A student"} is presenting to the class</span>
+            <button
+              type="button"
+              onClick={() => setFocusedStudentId(sharedStudentId)}
+              className="shrink-0 rounded-full px-2 py-1 text-amber-900 hover:bg-amber-100"
+            >
+              View
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleShare(sharedStudentId)}
+              className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-white hover:bg-amber-600"
+            >
+              Stop
+            </button>
+          </PresentingBanner>
         </div>
       )}
 

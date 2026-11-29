@@ -26,7 +26,15 @@ import CountdownBanner from "@/component/live-class/countdown-banner";
 import LessonMediaPanel from "@/component/live-class/lesson-media-panel";
 import { RaisedHandsPanel } from "@/component/live-class/raised-hands";
 import ClassEndedOverlay from "@/component/live-class/class-ended-overlay";
-import { FloatingBar, FloatingLauncher, FullscreenButton, useExitFullscreenOnUnmount } from "@/component/live-class/room/floating";
+import {
+  FloatingBar,
+  FloatingLauncher,
+  FullscreenButton,
+  PresentingBanner,
+  PresentingFrame,
+  useExitFullscreenOnUnmount,
+} from "@/component/live-class/room/floating";
+import { decodeMediaMessage } from "@/utils/live-media-data-channel";
 import { enterFullscreenOnTouch } from "@/utils/fullscreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { getErrorMessage } from "@/utils/errors";
@@ -70,6 +78,13 @@ export default function StudentLiveClassRoom() {
   /** Board numbers on screen — shown in the floating title chip. */
   const [teacherBoard, setTeacherBoard] = useState(1);
   const [myBoard, setMyBoard] = useState(1);
+  /** Name of the student whose board the teacher is showing — sent by the
+   * teacher over the data channel (the hub event only carries the id). */
+  const [presenter, setPresenter] = useState<{ studentId: string; name: string } | null>(null);
+  const sharedStudentIdRef = useRef<string | null>(null);
+  sharedStudentIdRef.current = sharedStudentId;
+  const presenterRef = useRef(presenter);
+  presenterRef.current = presenter;
 
   // Leaving the class page (leave, end, back) drops out of full screen.
   useExitFullscreenOnUnmount();
@@ -194,9 +209,23 @@ export default function StudentLiveClassRoom() {
   useEffect(() => {
     if (status !== "ready" && status !== "joining") return;
     const unsubShared = hub.on("BoardShared", ({ studentId }) => {
+      const previous = sharedStudentIdRef.current;
       setSharedStudentIdState(studentId);
       dispatch(setSharedStudentId(studentId));
-      if (studentId === null && activeTab === "shared") setActiveTab("teacher");
+      if (studentId === null) {
+        setActiveTab((tab) => (tab === "shared" ? "teacher" : tab));
+        toast.dismiss("presenting");
+        return;
+      }
+      if (studentId === previous) return;
+      if (studentId === user?.id) {
+        // My board is up — look at it, so I see what the class sees.
+        setActiveTab("mine");
+        toast("Your teacher is showing your board to the class", { id: "presenting", icon: "📣" });
+      } else {
+        setActiveTab("shared");
+        toast(`${presenterNameFor(studentId)} is presenting`, { id: "presenting", icon: "📣" });
+      }
     });
     const unsubSpeak = hub.on("SpeakChanged", ({ studentId, canSpeak: allow }) => {
       if (studentId === user?.id) {
@@ -223,6 +252,28 @@ export default function StudentLiveClassRoom() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hub, status, user?.id, activeTab, handleClassEnded]);
 
+  // Who's presenting, by name — straight from the teacher.
+  const { onMediaData } = audio;
+  const teacherId = liveClass?.teacherId;
+  useEffect(() => {
+    if (!teacherId) return;
+    const off = onMediaData((payload, senderId) => {
+      if (senderId !== teacherId) return;
+      const msg = decodeMediaMessage(payload);
+      if (msg?.t !== "presenter") return;
+      const next = msg.studentId && msg.name ? { studentId: msg.studentId, name: msg.name } : null;
+      setPresenter(next);
+      // The hub's BoardShared may have beaten this here and announced
+      // "A classmate" — put the real name on that toast.
+      if (next && next.studentId === sharedStudentIdRef.current && next.studentId !== user?.id) {
+        toast(`${next.name} is presenting`, { id: "presenting", icon: "📣" });
+      }
+    });
+    return () => {
+      off();
+    };
+  }, [onMediaData, teacherId, user?.id]);
+
   useEffect(() => {
     if (status !== "ready") return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -245,6 +296,17 @@ export default function StudentLiveClassRoom() {
     await audio.setMicEnabled(next);
     setMicEnabledUi(next && audio.canPublishMic);
   };
+
+  /** Best name we have for a student: the teacher's message, the class
+   * roster, or the raised-hand queue. */
+  function presenterNameFor(studentId: string): string {
+    if (presenterRef.current?.studentId === studentId) return presenterRef.current.name;
+    return (
+      liveClass?.students?.find((s) => s.studentId === studentId)?.name ??
+      handQueue.find((entry) => entry.studentId === studentId)?.studentName ??
+      "A classmate"
+    );
+  }
 
   const myHandIndex = handQueue.findIndex((entry) => entry.studentId === user?.id);
   const handRaised = myHandIndex >= 0;
@@ -370,10 +432,13 @@ export default function StudentLiveClassRoom() {
   // ── Ready — the actual room ───────────────────────────────────────────────
 
   const hasSharedBoard = !!sharedStudentId && sharedStudentId !== user?.id;
+  const iAmPresenting = !!sharedStudentId && sharedStudentId === user?.id;
   const tabs: { key: BoardTab; label: string; shortLabel: string }[] = [
     { key: "teacher", label: "Teacher's board", shortLabel: "Teacher" },
     { key: "mine", label: "My board", shortLabel: "Mine" },
-    ...(hasSharedBoard ? [{ key: "shared" as const, label: "Shared board", shortLabel: "Shared" }] : []),
+    ...(hasSharedBoard
+      ? [{ key: "shared" as const, label: `${presenterNameFor(sharedStudentId)}'s board`, shortLabel: "Presenting" }]
+      : []),
   ];
 
   const boardLabel =
@@ -381,7 +446,7 @@ export default function StudentLiveClassRoom() {
       ? `Teacher's board · B${teacherBoard}`
       : activeTab === "mine"
         ? `My board · B${myBoard}`
-        : "Shared by your teacher";
+        : `${sharedStudentId ? presenterNameFor(sharedStudentId) : "A classmate"} is presenting`;
 
   return (
     // Full-viewport classroom: the board fills the screen and every control
@@ -408,7 +473,8 @@ export default function StudentLiveClassRoom() {
           />
         </div>
         {user && (
-          <div className={activeTab === "mine" ? "h-full" : "hidden"}>
+          <div className={activeTab === "mine" ? "relative h-full" : "hidden"}>
+            {iAmPresenting && <PresentingFrame />}
             <LiveStudentBoard
               hub={hub}
               studentId={user.id}
@@ -422,7 +488,8 @@ export default function StudentLiveClassRoom() {
           </div>
         )}
         {hasSharedBoard && sharedStudentId && (
-          <div className={activeTab === "shared" ? "h-full" : "hidden"}>
+          <div className={activeTab === "shared" ? "relative h-full" : "hidden"}>
+            <PresentingFrame />
             <LiveStudentBoard
               hub={hub}
               studentId={sharedStudentId}
@@ -464,12 +531,6 @@ export default function StudentLiveClassRoom() {
 
         <FloatingBar className="shrink-0">
           <RaisedHandsPanel queue={handQueue} selfId={user?.id} isTeacher={false} onLowerSelf={handleToggleHand} />
-          <LessonMediaPanel
-            media={join.media}
-            liveClassId={liveClass.id}
-            teacherId={liveClass.teacherId}
-            mediaChannel={audio}
-          />
           <CountdownBanner endsAt={join.endsAt} serverOffsetMs={serverOffsetMs} onEnded={handleTimeUp} />
           <Button
             variant="outline"
@@ -484,6 +545,44 @@ export default function StudentLiveClassRoom() {
           </Button>
         </FloatingBar>
       </div>
+
+      {/* Media the teacher is showing — view only: no button, opens and closes
+          with the teacher. */}
+      <LessonMediaPanel
+        media={join.media}
+        liveClassId={liveClass.id}
+        teacherId={liveClass.teacherId}
+        mediaChannel={audio}
+      />
+
+      {/* ── Someone's board is being shown to the class ── */}
+      {sharedStudentId && (
+        <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-2 sm:top-16 short:top-12">
+          <PresentingBanner className={iAmPresenting || activeTab === "shared" ? "pr-3" : ""}>
+            <span className="min-w-0 truncate">
+              {iAmPresenting ? "Your board is being shown to the class" : `${presenterNameFor(sharedStudentId)} is presenting`}
+            </span>
+            {!iAmPresenting && activeTab !== "shared" && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("shared")}
+                className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-white hover:bg-amber-600"
+              >
+                View
+              </button>
+            )}
+            {iAmPresenting && activeTab !== "mine" && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("mine")}
+                className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-white hover:bg-amber-600"
+              >
+                View
+              </button>
+            )}
+          </PresentingBanner>
+        </div>
+      )}
 
       {/* ── Bottom-left: raise hand (chat-widget style) + mic ── */}
       <div className="pointer-events-none absolute bottom-0 left-0 z-40 flex items-center gap-2 p-3 short:p-2">
