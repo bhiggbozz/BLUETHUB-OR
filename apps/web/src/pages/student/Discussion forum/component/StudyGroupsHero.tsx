@@ -61,7 +61,7 @@ function StudyGroupsHero({
       {/* CTA */}
       <button
         onClick={onCreateForum}
-        className="flex items-center gap-2 bg-white text-[#4F61E8] font-semibold text-sm px-5 py-3 rounded-full hover:bg-indigo-50 transition-colors"
+        className="flex items-center gap-2 bg-white text-[var(--st-brand-fg)] font-semibold text-sm px-5 py-3 rounded-full hover:bg-indigo-50 transition-colors"
       >
         <Plus size={16} />
         Create New Discussion Forum

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams, useOutletContext } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { assessmentService, type AssessmentDetail } from "@/services/assessment";
 import { moduleService, type ModuleStudent } from "@/services/module";
 import {
-  ArrowLeft,
   Search,
   Loader2,
   Users,
@@ -20,11 +19,13 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button, Label } from "@bluethub/ui-kit";
+import { FormSelect } from "@/component/shared/form-select";
+import { TcBadge, TeacherPageHeader } from "../component/ui/primitives";
+import { UserPlus } from "lucide-react";
 
 const AssignAssessmentToStudent = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
 
   const initialCode = searchParams.get("code") ?? "";
 
@@ -201,40 +202,34 @@ const AssignAssessmentToStudent = () => {
   };
 
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="backdrop-blur-sm  border border-white/20 overflow-hidden bg-white/70">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-chestnut to-chestnut/90 px-4 sm:px-6 py-4 sm:py-5  flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="lg:hidden">
-              <button onClick={openMobileNav} className="text-white">
-                {/* hamburger handled by parent layout, but icon shown here for consistency */}
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-              </button>
-            </div>
-            <button onClick={() => navigate(-1)} className="p-1.5 hidden sm:block">
-              <ArrowLeft size={16} className="text-white" />
-            </button>
-            <h2 className="font-semibold text-base text-white leading-none">Assign Assessment</h2>
-          </div>
-          {selectedStudentIds.size > 0 && (
-            <span className="text-xs font-semibold text-white bg-white/20 px-3 py-1.5 rounded-full">
-              {selectedStudentIds.size} selected
-            </span>
-          )}
-        </div>
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Assessments"
+          title="Assign to students"
+          description="Find an assessment by code, then send it to a whole class or the students you pick."
+          icon={UserPlus}
+          back={{ label: "Back", onClick: () => navigate(-1) }}
+          actions={
+            selectedStudentIds.size > 0 ? (
+              <TcBadge tone="brand" className="px-3 py-1.5 text-xs">
+                {selectedStudentIds.size} selected
+              </TcBadge>
+            ) : undefined
+          }
+        />
 
-        <div className="p-2 sm:px-2 max-w-5xl mx-auto space-y-6">
+        <div className="space-y-5">
           {/* ── Assessment Lookup ────────────────────────────────────────────── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 sm:px-5 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center gap-2">
+          <div className="tc-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 bg-[var(--tc-sunken)]/80 border-b border-[var(--tc-line)] flex items-center gap-2">
               <Search className="w-4 h-4 text-chestnut" />
-              <span className="text-sm font-bold text-slate-800">Find Assessment</span>
+              <span className="text-sm font-bold text-[var(--tc-ink)]">Find Assessment</span>
             </div>
             <div className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="flex-1">
-                  <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5 block">
+                  <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest mb-1.5 block">
                     Assessment Code
                   </Label>
                   <input
@@ -242,7 +237,7 @@ const AssignAssessmentToStudent = () => {
                     value={assessmentCodeInput}
                     onChange={(e) => setAssessmentCodeInput(e.target.value)}
                     placeholder="Paste assessment code here (e.g. MID-MATH-2025)"
-                    className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
+                    className="h-11 w-full rounded-md border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
                   />
                 </div>
                 <div className="flex items-end">
@@ -277,8 +272,8 @@ const AssignAssessmentToStudent = () => {
                         <ClipboardCopy className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <h3 className="text-sm font-bold text-slate-800 truncate">{assessment.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <h3 className="text-sm font-bold text-[var(--tc-ink)] truncate">{assessment.title}</h3>
+                    <p className="text-xs text-[var(--tc-subtle)] mt-0.5">
                       {assessment.questionCount} questions · {assessment.timeLimitMinutes} min · {assessment.totalMarks} marks · Pass {assessment.passMarkPercent}%
                     </p>
                   </div>
@@ -293,7 +288,7 @@ const AssignAssessmentToStudent = () => {
                         setAssessmentError(null);
                         setAssessmentCodeInput("");
                       }}
-                      className="text-xs font-semibold text-slate-400 hover:text-slate-600 px-2 py-1"
+                      className="text-xs font-semibold text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] px-2 py-1"
                     >
                       Change
                     </button>
@@ -304,18 +299,18 @@ const AssignAssessmentToStudent = () => {
           </div>
 
           {/* ── Student Selection ────────────────────────────────────────────── */}
-          <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 sm:px-5 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+          <div className="tc-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 bg-[var(--tc-sunken)]/80 border-b border-[var(--tc-line)] flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-chestnut" />
-                <span className="text-sm font-bold text-slate-800">Select Students</span>
+                <span className="text-sm font-bold text-[var(--tc-ink)]">Select Students</span>
               </div>
               <div className="flex items-center gap-2">
                 {filteredStudents.length > 0 && (
                   <button
                     type="button"
                     onClick={toggleSelectAll}
-                    className="text-slate-500 hover:text-chestnut transition-colors flex items-center gap-1.5 text-xs font-semibold"
+                    className="text-[var(--tc-subtle)] hover:text-chestnut transition-colors flex items-center gap-1.5 text-xs font-semibold"
                   >
                     {allSelected ? (
                       <CheckSquare className="w-4 h-4 text-chestnut" />
@@ -340,63 +335,58 @@ const AssignAssessmentToStudent = () => {
             </div>
 
             {/* Filters */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+            <div className="p-4 sm:p-5 border-b border-[var(--tc-line)] space-y-3">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search by name, username, email or class…"
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
+                    className="h-10 w-full rounded-xl border border-[var(--tc-line)] bg-white pl-10 pr-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
                   />
                 </div>
                 <div className="relative">
-                  <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <select
+                  <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
+                  <FormSelect
                     value={classFilter}
-                    onChange={(e) => setClassFilter(e.target.value)}
-                    className="h-10 rounded-xl border border-slate-200 bg-white pl-10 pr-8 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut appearance-none cursor-pointer"
-                  >
-                    <option value="all">All Classes</option>
-                    {classOptions.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setClassFilter}
+                    aria-label="Filter by class"
+                    options={[{ value: "all", label: "All Classes" }, ...classOptions.map((c) => ({ value: c, label: c }))]}
+                    className="h-10 min-w-44 pl-10 focus:border-chestnut focus:ring-2 focus:ring-chestnut/15"
+                  />
                 </div>
                 <button
                   onClick={() => void loadStudents()}
                   disabled={loadingStudents}
-                  className="h-10 px-4 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50 flex items-center gap-2"
+                  className="h-10 px-4 rounded-xl border border-[var(--tc-line)] text-[var(--tc-muted)] text-sm font-semibold hover:bg-[var(--tc-sunken)] transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
                   <RefreshCw className={`w-4 h-4 ${loadingStudents ? "animate-spin" : ""}`} />
                   Refresh
                 </button>
               </div>
               {filteredStudents.length > 0 && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--tc-subtle)]">
                   Showing {filteredStudents.length} of {students.length} students
                 </p>
               )}
             </div>
 
             {/* Student List */}
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {loadingStudents ? (
-                <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
+                <div className="flex items-center justify-center gap-2 py-16 text-[var(--tc-subtle)]">
                   <Loader2 className="w-5 h-5 animate-spin" />
                   <span className="text-sm">Loading students…</span>
                 </div>
               ) : filteredStudents.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <Users className="w-10 h-10 text-slate-300 mb-3" />
-                  <p className="text-sm font-semibold text-slate-500">
+                  <p className="text-sm font-semibold text-[var(--tc-subtle)]">
                     {students.length === 0 ? "No students found" : "No students match your filter"}
                   </p>
-                  <p className="text-xs text-slate-400 mt-1 max-w-xs">
+                  <p className="text-xs text-[var(--tc-subtle)] mt-1 max-w-xs">
                     {students.length === 0
                       ? "Students from your classrooms will appear here."
                       : "Try adjusting your search or class filter."}
@@ -413,40 +403,46 @@ const AssignAssessmentToStudent = () => {
                       type="button"
                       onClick={() => toggleStudent(student.id)}
                       className={`w-full text-left px-4 sm:px-5 py-3.5 transition-colors flex items-center gap-3 sm:gap-4 ${
-                        isSelected ? "bg-chestnut/5" : "hover:bg-slate-50"
+                        isSelected ? "bg-chestnut/5" : "hover:bg-[var(--tc-sunken)]"
                       }`}
                     >
                       <span className="shrink-0 text-chestnut mt-0.5">
                         {isSelected ? (
                           <CheckSquare className="w-5 h-5" />
                         ) : (
-                          <Square className="w-5 h-5 text-slate-300" />
+                          <Square className="w-5 h-5 text-[var(--tc-line-strong)]" />
                         )}
                       </span>
 
                       {/* Avatar */}
-                      <div className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center shrink-0 border border-indigo-100">
-                        <span className="text-xs font-bold text-indigo-600">{initials || "—"}</span>
+                      <div className="w-9 h-9 rounded-full bg-[var(--tc-brand-soft)] flex items-center justify-center shrink-0">
+                        <span className="text-xs font-bold text-[var(--tc-brand)]">{initials || "—"}</span>
                       </div>
 
                       {/* Info */}
                       <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-4">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-slate-800 truncate">
+                          <p className="text-sm font-semibold text-[var(--tc-ink)] truncate">
                             {student.firstName} {student.lastName}
                           </p>
-                          <p className="text-xs text-slate-400 truncate">@{student.userName}</p>
+                          <p className="text-xs text-[var(--tc-subtle)] truncate">@{student.userName}</p>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="flex items-center gap-1 text-xs text-slate-500">
-                            <School className="w-3 h-3 text-slate-400" />
-                            {student.className || "—"}
-                          </span>
-                          <span className="hidden sm:flex items-center gap-1 text-xs text-slate-400">
-                            <Mail className="w-3 h-3" />
-                            {student.emailAddress}
-                          </span>
-                        </div>
+                        {(student.className || student.emailAddress) && (
+                          <div className="flex items-center gap-3 shrink-0">
+                            {student.className && (
+                              <span className="flex items-center gap-1 text-xs text-[var(--tc-subtle)]">
+                                <School className="w-3 h-3" />
+                                {student.className}
+                              </span>
+                            )}
+                            {student.emailAddress && (
+                              <span className="hidden sm:flex items-center gap-1 text-xs text-[var(--tc-subtle)]">
+                                <Mail className="w-3 h-3" />
+                                {student.emailAddress}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </button>
                   );
@@ -457,20 +453,20 @@ const AssignAssessmentToStudent = () => {
 
           {/* ── Bottom Action Bar ────────────────────────────────────────────── */}
           <div className="sticky bottom-4 z-10">
-            <div className="rounded-md border border-slate-200 bg-white shadow-[0_8px_30px_-8px_rgba(0,0,0,0.12)] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="rounded-md border border-[var(--tc-line)] bg-white shadow-[0_8px_30px_-8px_rgba(0,0,0,0.12)] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800">
+                <p className="text-sm font-semibold text-[var(--tc-ink)]">
                   {selectedStudentIds.size > 0 ? (
                     <>
                       {selectedStudentIds.size} student{selectedStudentIds.size !== 1 ? "s" : ""} selected
                     </>
                   ) : (
-                    <span className="text-slate-400">No students selected</span>
+                    <span className="text-[var(--tc-subtle)]">No students selected</span>
                   )}
                 </p>
                 {assessment && (
-                  <p className="text-xs text-slate-500 truncate">
-                    Assigning <span className="font-semibold text-slate-700">{assessment.title}</span>
+                  <p className="text-xs text-[var(--tc-subtle)] truncate">
+                    Assigning <span className="font-semibold text-[var(--tc-muted)]">{assessment.title}</span>
                   </p>
                 )}
               </div>
@@ -498,18 +494,18 @@ const AssignAssessmentToStudent = () => {
       {showSuccess && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-              <h3 className="text-base font-semibold text-slate-800">Assignment Complete</h3>
+            <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+              <h3 className="text-base font-semibold text-[var(--tc-ink)]">Assignment Complete</h3>
             </div>
             <div className="p-5 text-center space-y-4">
               <div className="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7 text-emerald-500" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-slate-800">
+                <p className="text-sm font-semibold text-[var(--tc-ink)]">
                   Assessment assigned successfully!
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-[var(--tc-subtle)] mt-1">
                   {assignedCount} student{assignedCount !== 1 ? "s" : ""} will see this assessment in their list.
                 </p>
               </div>
@@ -525,7 +521,7 @@ const AssignAssessmentToStudent = () => {
                     setShowSuccess(false);
                     setSelectedStudentIds(new Set());
                   }}
-                  className="w-full text-center text-sm text-slate-500 hover:text-slate-700 py-2"
+                  className="w-full text-center text-sm text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] py-2"
                 >
                   Assign to More Students
                 </button>

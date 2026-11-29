@@ -24,6 +24,7 @@ import {
   getStrokeBatchesBySession,
 } from "@/utils/db";
 import type { LocalSession, IActiveMedia } from "@/utils/constant";
+import { BOARD_COORD_SPACE, manifestBoardDimensions, manifestCoordFields, readRecordingAspect } from "@/utils/board-space";
 
 type ModalState = "closed" | "confirm" | "discard-confirm" | "uploading" | "complete" | "error" | "draft-saved";
 
@@ -198,6 +199,8 @@ const EndClass = () => {
           deviceType: "desktop",
           screenWidth: window.innerWidth,
           screenHeight: window.innerHeight,
+          coordSpace: BOARD_COORD_SPACE,
+          boardAspectRatio: readRecordingAspect(),
         },
         totalAudioChunks: 0,
         totalStrokeBatches: 0,
@@ -438,6 +441,8 @@ const EndClass = () => {
 
     return {
       version: "2.0",
+      // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+      ...manifestCoordFields(session.recording),
       session: {
         id: session.id,
         lessonId: session.lessonId,
@@ -502,7 +507,7 @@ const EndClass = () => {
       })(),
       boards: Array.from(boardIndices).sort().map(index => ({
         index,
-        dimensions: { width: session.recording.screenWidth, height: session.recording.screenHeight },
+        dimensions: manifestBoardDimensions(session.recording),
         strokeCount: allStrokeBatches.flatMap(b => b.strokes).filter(s => s.currentBoard === index).length,
       })),
       chapters: session.adjustments.chapters.map((c) => ({

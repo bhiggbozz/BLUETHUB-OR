@@ -156,7 +156,7 @@ const SelectQuestionsModal = ({
         {/* Search */}
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
             <Input
               ref={searchRef}
               placeholder="Search questions..."
@@ -173,23 +173,23 @@ const SelectQuestionsModal = ({
         <div className="flex-1 overflow-y-auto min-h-0 border rounded-xl">
           {loading ? (
             <div className="flex items-center justify-center py-20">
-              <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--tc-subtle)]" />
             </div>
           ) : questions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+            <div className="flex flex-col items-center justify-center py-16 text-[var(--tc-subtle)]">
               <Search className="w-10 h-10 mb-3 opacity-30" />
               <p className="text-sm font-medium">No questions found</p>
               <p className="text-xs mt-1">Try adjusting your search or filters</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {questions.map((q) => {
                 const isSelected = selected.has(q.id);
                 return (
                   <div
                     key={q.id}
                     className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                      isSelected ? "bg-indigo-50/70" : "hover:bg-slate-50"
+                      isSelected ? "bg-indigo-50/70" : "hover:bg-[var(--tc-sunken)]"
                     }`}
                     onClick={() => toggleSelect(q.id)}
                   >
@@ -200,7 +200,7 @@ const SelectQuestionsModal = ({
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium text-slate-800 truncate max-w-md">
+                        <span className="text-sm font-medium text-[var(--tc-ink)] truncate max-w-md">
                           {q.title || "Untitled"}
                         </span>
                         <Badge variant="outline" className="text-[11px] px-2 py-0.5 font-normal">
@@ -215,9 +215,9 @@ const SelectQuestionsModal = ({
                         {q.difficultyLevel > 0 && (
                           <span
                             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                              DIFFICULTY_META[q.difficultyLevel - 1]?.color ?? "text-slate-400"
+                              DIFFICULTY_META[q.difficultyLevel - 1]?.color ?? "text-[var(--tc-subtle)]"
                             } ${
-                              DIFFICULTY_META[q.difficultyLevel - 1]?.bg ?? "bg-slate-50"
+                              DIFFICULTY_META[q.difficultyLevel - 1]?.bg ?? "bg-[var(--tc-sunken)]"
                             }`}
                           >
                             {DIFFICULTY_META[q.difficultyLevel - 1]?.label ?? "?"}
@@ -225,7 +225,7 @@ const SelectQuestionsModal = ({
                         )}
                       </div>
                       {q.topicName && (
-                        <p className="text-xs text-slate-400 mt-0.5 truncate">
+                        <p className="text-xs text-[var(--tc-subtle)] mt-0.5 truncate">
                           {q.topicName}{q.subTopicName ? ` / ${q.subTopicName}` : ""}
                         </p>
                       )}
@@ -242,7 +242,7 @@ const SelectQuestionsModal = ({
                       </div>
                     </div>
                     {(q.imageUrl || q.boardSnapshotUrl) && (
-                      <div className="shrink-0 w-12 h-12 rounded-lg border border-slate-100 overflow-hidden bg-slate-50">
+                      <div className="shrink-0 w-12 h-12 rounded-lg border border-[var(--tc-line)] overflow-hidden bg-[var(--tc-sunken)]">
                         <img
                           src={q.imageUrl || q.boardSnapshotUrl || ""}
                           alt=""
@@ -260,7 +260,7 @@ const SelectQuestionsModal = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[var(--tc-subtle)]">
             {totalCount > 0
               ? `${selected.size} of ${totalCount} selected`
               : ""}
@@ -275,7 +275,7 @@ const SelectQuestionsModal = ({
             >
               <ChevronLeft className="w-4 h-4" />
             </Button>
-            <span className="text-xs text-slate-500 min-w-[4rem] text-center font-medium">
+            <span className="text-xs text-[var(--tc-subtle)] min-w-[4rem] text-center font-medium">
               {totalCount > 0 ? `${page} / ${totalPages}` : "—"}
             </span>
             <Button

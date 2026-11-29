@@ -19,6 +19,7 @@ export const AdminPermissionFlags = {
   ManageSubjects: 64,
   CreateUsers: 128,
   ManageCalendar: 256,
+  ManageReportCards: 512,
 } as const;
 
 export type AdminPermissionKey = keyof typeof AdminPermissionFlags;
@@ -100,6 +101,7 @@ export const getPermissionName = (flag: number): string => {
     64: "Manage Subjects",
     128: "Create Users",
     256: "Manage Calendar",
+    512: "Manage Report Cards",
   };
   return names[flag] ?? `Unknown (${flag})`;
 };
@@ -116,5 +118,6 @@ export const getAllPermissionFlags = (): Array<{ flag: number; name: string }> =
     { flag: 64, name: "Manage Subjects" },
     { flag: 128, name: "Create Users" },
     { flag: 256, name: "Manage Calendar" },
+    { flag: 512, name: "Manage Report Cards" },
   ];
 };

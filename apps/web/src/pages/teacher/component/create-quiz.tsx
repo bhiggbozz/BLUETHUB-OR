@@ -1,27 +1,27 @@
-import TitleBar from "@/shared/title-bar";
 import QuizBoard, { type BoardQuestionResult } from "./quiz-board";
 import SelectQuestionsModal from "./select-questions-modal";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  Badge,
   Button,
+  Card,
+  Checkbox,
   Label,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Textarea,
 } from "@bluethub/ui-kit";
 import {
   Check,
-  ChevronDown,
   ImagePlus,
   Library,
   Loader2,
   Lock,
   PenTool,
   Plus,
-  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -38,6 +38,7 @@ import { schoolService } from "@/services/school";
 import { lessonService, LessonMediaType } from "@/services/lesson";
 import { useAuthContext } from "@/contexts/auth-context";
 import { authService } from "@/services/auth";
+import { TeacherPageHeader, tcBtn } from "./ui/primitives";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type QuestionType = "Multiple Choice" | "Single Choice" | "True/False" | "Short Answer" | "Essay";
@@ -117,7 +118,7 @@ const createDraft = (): QuestionDraft => ({
   isAdminOnly: false,
 });
 
-// ── SelectDropdown ─────────────────────────────────────────────────────────
+// ── SelectDropdown (fixed list of strings) ─────────────────────────────────
 const SelectDropdown = ({
   value,
   options,
@@ -130,53 +131,22 @@ const SelectDropdown = ({
   placeholder: string;
   onSelect: (v: string) => void;
   className?: string;
-}) => {
-  const [open, setOpen] = useState(false);
-  return (
-    <DropdownMenu onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          className={`w-full justify-between font-Poppins text-sm font-medium py-5 px-4 rounded-lg border border-black/20 hover:border-chestnut transition-all duration-200 ${value ? "text-chestnut" : "text-[#9A9A9A]"
-            } ${className}`}
-        >
-          <span className="truncate">{value || placeholder}</span>
-          <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 ml-2 transition-transform duration-300 ${open ? "rotate-180" : ""
-              }`}
-          />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        className="w-[--radix-dropdown-menu-trigger-width] rounded-lg border border-black/10 shadow-lg bg-white/95 backdrop-blur-sm p-1.5"
-        align="start"
-        sideOffset={6}
-      >
-        <DropdownMenuGroup className="space-y-0.5">
-          {options.map((opt) => (
-            <DropdownMenuItem
-              key={opt}
-              className={`font-Poppins text-sm font-medium py-2.5 px-3.5 rounded-md cursor-pointer transition-all duration-150 ${value === opt
-                  ? "bg-indigo-50 text-indigo-500"
-                  : "text-slate-600 hover:bg-slate-50"
-                }`}
-              onClick={() => onSelect(opt)}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span>{opt}</span>
-                {value === opt && (
-                  <Check className="w-3.5 h-3.5 ml-2 text-emerald-600" />
-                )}
-              </div>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+}) => (
+  <Select value={value ?? ""} onValueChange={onSelect}>
+    <SelectTrigger className={`w-full ${className}`}>
+      <SelectValue placeholder={placeholder} />
+    </SelectTrigger>
+    <SelectContent>
+      {options.map((opt) => (
+        <SelectItem key={opt} value={opt}>
+          {opt}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
 
-// ── ApiDropdown ────────────────────────────────────────────────────────────
+// ── ApiDropdown (id/name items from the API) ───────────────────────────────
 const ApiDropdown = ({
   value,
   items,
@@ -193,124 +163,61 @@ const ApiDropdown = ({
   loading?: boolean;
   disabled?: boolean;
   className?: string;
-}) => {
-  const [open, setOpen] = useState(false);
-  const selected = items.find((i) => i.id === value);
+}) => (
+  <Select
+    value={value ?? ""}
+    onValueChange={(id) => {
+      const item = items.find((i) => i.id === id);
+      if (item) onSelect(item);
+    }}
+    disabled={disabled || loading}
+  >
+    <SelectTrigger className={`w-full ${className}`}>
+      <SelectValue placeholder={loading ? "Loading…" : items.length === 0 && !disabled ? "Nothing to choose yet" : placeholder} />
+    </SelectTrigger>
+    <SelectContent>
+      {items.map((item) => (
+        <SelectItem key={item.id} value={item.id}>
+          {item.name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
 
-  return (
-    <DropdownMenu onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild disabled={disabled || loading}>
-        <Button
-          variant="outline"
-          className={`w-full justify-between font-Poppins text-sm font-medium py-5 px-4 rounded-lg border border-black/20 hover:border-chestnut transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${selected ? "text-chestnut" : "text-[#9A9A9A]"
-            } ${className}`}
-        >
-          {loading ? (
-            <span className="flex items-center gap-2 text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Loading...
-            </span>
-          ) : (
-            <span className="truncate">{selected?.name || placeholder}</span>
-          )}
-          <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 ml-2 transition-transform duration-300 ${open ? "rotate-180" : ""
-              }`}
-          />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        className="w-[--radix-dropdown-menu-trigger-width] max-h-60 overflow-y-auto rounded-lg border border-black/10 shadow-lg bg-white/95 backdrop-blur-sm p-1.5"
-        align="start"
-        sideOffset={6}
-      >
-        <DropdownMenuGroup className="space-y-0.5">
-          {items.length === 0 ? (
-            <div className="py-4 text-center text-sm text-slate-400 font-Poppins">
-              No options available
-            </div>
-          ) : (
-            items.map((item) => (
-              <DropdownMenuItem
-                key={item.id}
-                className={`font-Poppins text-sm font-medium py-2.5 px-3.5 rounded-md cursor-pointer transition-all duration-150 ${value === item.id
-                    ? "bg-indigo-50 text-indigo-500"
-                    : "text-slate-600 hover:bg-slate-50"
-                  }`}
-                onClick={() => onSelect(item)}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span>{item.name}</span>
-                  {value === item.id && (
-                    <Check className="w-3.5 h-3.5 ml-2 text-emerald-600" />
-                  )}
-                </div>
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
-// ── StarPicker ─────────────────────────────────────────────────────────────
-const StarPicker = ({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (level: number) => void;
-}) => {
-  const [hovered, setHovered] = useState(0);
-  const active = hovered || value;
-  const meta = active ? DIFFICULTY_META[active - 1] : null;
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Label className="text-sm font-medium text-chestnut">Difficulty Level:</Label>
-      <div className="flex items-center gap-4">
-        <div
-          className="flex items-center gap-1"
-          onMouseLeave={() => setHovered(0)}
-        >
-          {[1, 2, 3, 4].map((level) => {
-            const lit = level <= active;
-            const levelMeta = DIFFICULTY_META[level - 1];
-            return (
-              <button
-                key={level}
-                type="button"
-                onClick={() => onChange(level)}
-                onMouseEnter={() => setHovered(level)}
-                title={levelMeta.label}
-                className="cursor-pointer transition-transform duration-100 hover:scale-110 active:scale-95 p-0.5"
-              >
-                <Star
-                  size={28}
-                  strokeWidth={1.5}
-                  fill={lit ? levelMeta.fill : "none"}
-                  color={lit ? levelMeta.fill : "#cbd5e1"}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Label pill */}
-        <span
-          className={`text-sm font-semibold px-3 py-1 rounded-full transition-all duration-200 ${meta
-              ? `${meta.color} bg-current/10`
-              : "text-slate-300"
+// ── Difficulty picker (backend levels 1-4) ─────────────────────────────────
+const StarPicker = ({ value, onChange }: { value: number; onChange: (level: number) => void }) => (
+  <div className="space-y-1.5">
+    <Label className="text-[11px] font-semibold text-muted-foreground">
+      Difficulty <span className="text-destructive">*</span>
+    </Label>
+    <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Difficulty">
+      {DIFFICULTY_META.map((meta, i) => {
+        const level = i + 1;
+        const active = value === level;
+        return (
+          <button
+            key={meta.label}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(level)}
+            className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
+              active ? "border-chestnut bg-chestnut/5 text-chestnut" : "border-border text-muted-foreground hover:border-chestnut/30"
             }`}
-          style={meta ? { backgroundColor: `${meta.fill}18` } : {}}
-        >
-          {meta ? meta.label : "Select difficulty"}
-        </span>
-      </div>
+          >
+            <span className="flex gap-0.5" aria-hidden>
+              {[1, 2, 3, 4].map((n) => (
+                <span key={n} className="h-2 w-1 rounded-sm" style={{ background: n <= level ? meta.fill : "var(--color-muted)" }} />
+              ))}
+            </span>
+            {meta.label}
+          </button>
+        );
+      })}
     </div>
-  );
-};
+  </div>
+);
 
 // ── QuestionCard ───────────────────────────────────────────────────────────
 const QuestionCard = ({
@@ -374,295 +281,198 @@ const QuestionCard = ({
     });
 
   const isExisting = !!draft.existingQuestionId;
+  const removeButton = (
+    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={onDelete}>
+      <X /> <span className="hidden sm:inline">Remove</span>
+    </Button>
+  );
 
   return (
-    <div
-      className={`border rounded-2xl overflow-hidden transition-all duration-300 ${isExisting
-          ? "border-indigo-200 bg-indigo-50/20"
+    <Card
+      className={`gap-0 overflow-hidden py-0 ${
+        isExisting
+          ? "border-chestnut/25 bg-chestnut/[0.03]"
           : draft.isPublished
-            ? "border-emerald-300 bg-emerald-50/30"
-            : "border-[#29238280]"
-        }`}
+            ? "border-emerald-300 dark:border-emerald-800"
+            : ""
+      }`}
     >
-      {/* Card Header */}
-      <div className="flex items-center justify-between px-4 sm:px-6 pt-4 pb-3 border-b border-[#D9D9D9] bg-white/60">
-        <div className="flex items-center gap-3">
-          {isExisting ? (
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold shrink-0 bg-indigo-500 text-white">
-              <Check className="w-3.5 h-3.5" strokeWidth={3} />
-            </span>
-          ) : (
-            <span
-              className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold shrink-0 ${draft.isPublished
+      {/* Card header */}
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              isExisting
+                ? "bg-chestnut text-white"
+                : draft.isPublished
                   ? "bg-emerald-500 text-white"
                   : "bg-chestnut/10 text-chestnut"
-                }`}
-            >
-              {draft.isPublished ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : index + 1}
-            </span>
-          )}
-          <div>
-            <h2 className="font-semibold text-chestnut text-sm sm:text-base tracking-tight">
-              {isExisting ? "From Question Bank" : draft.isPublished ? "Published" : `Question ${index + 1}`}
+            }`}
+          >
+            {isExisting || draft.isPublished ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-foreground">
+              {isExisting ? "From the question bank" : draft.isPublished ? "Saved" : `Question ${index + 1}`}
             </h2>
-            {isExisting && draft.question && (
-              <p className="text-xs text-slate-500 mt-0.5 truncate max-w-sm">{draft.question}</p>
+            {(isExisting || draft.isPublished) && draft.question && (
+              <p className="mt-0.5 max-w-md truncate text-xs text-muted-foreground">{draft.question}</p>
             )}
           </div>
         </div>
-
-        {/* Header actions */}
-        {isExisting && canDelete && (
-          <button
-            onClick={onDelete}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-rose-50"
-          >
-            <X size={14} />
-            <span className="hidden sm:inline">Remove</span>
-          </button>
-        )}
-        {isExisting && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-indigo-600 bg-indigo-100 px-2.5 py-1 rounded-full flex items-center gap-1">
-              <Library size={11} />
-              Existing
-            </span>
-            <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
-              ID: {draft.existingQuestionId?.slice(0, 8)}…
-            </span>
-          </div>
-        )}
-        {!isExisting && !draft.isPublished && canDelete && (
-          <button
-            onClick={onDelete}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-rose-50"
-          >
-            <X size={14} />
-            <span className="hidden sm:inline">Remove</span>
-          </button>
-        )}
-        {!isExisting && draft.isPublished && (
-          <span className="text-xs font-semibold text-emerald-600 bg-emerald-100 px-2.5 py-1 rounded-full">
-            ✓ Saved
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {isExisting && (
+            <Badge variant="outline" className="gap-1">
+              <Library className="h-3 w-3" /> Existing
+            </Badge>
+          )}
+          {!isExisting && draft.isPublished && <Badge variant="success">Saved</Badge>}
+          {canDelete && (isExisting || !draft.isPublished) && removeButton}
+        </div>
       </div>
 
-      {/* Card Body */}
+      {/* Card body */}
       {!draft.isPublished && (
-        <div className="flex flex-col gap-5 p-4 sm:p-6">
-          {/* Question Type */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-            <Label className="font-medium text-sm text-chestnut whitespace-nowrap sm:w-32 shrink-0">
-              Question Type:
-            </Label>
-            <div className="w-full sm:w-52">
+        <div className="space-y-5 p-4 sm:p-5">
+          <div className="grid gap-4 sm:grid-cols-[13rem_minmax(0,1fr)]">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold text-muted-foreground">Question type</Label>
               <SelectDropdown
                 value={draft.questionType}
                 options={QUESTION_TYPES}
-                placeholder="Select type"
-                onSelect={(v) =>
-                  onUpdate({ questionType: v as QuestionType, correctAnswers: [] })
-                }
+                placeholder="Choose a type"
+                onSelect={(v) => onUpdate({ questionType: v as QuestionType, correctAnswers: [] })}
               />
             </div>
+            <StarPicker value={draft.difficultyLevel} onChange={(level) => onUpdate({ difficultyLevel: level })} />
           </div>
 
-          {/* Question Text */}
-          <div className="flex flex-col gap-2">
-            <Label className="text-sm font-medium text-chestnut">Question:</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor={`q-${draft.id}`} className="text-[11px] font-semibold text-muted-foreground">
+              Question <span className="text-destructive">*</span>
+            </Label>
             <Textarea
+              id={`q-${draft.id}`}
               value={draft.question}
               onChange={(e) => onUpdate({ question: e.target.value })}
-              placeholder="Type your question here..."
+              placeholder="Type the question, or attach an image of it below"
               rows={3}
-              className="w-full px-4 py-3 text-sm text-slate-700 font-medium placeholder:text-slate-300 bg-white border border-black/15 rounded-xl resize-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50 transition-all duration-200"
             />
           </div>
 
-          {/* ── Image upload (optional) ── */}
-          <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-indigo-100">
-              <div className="flex items-center gap-2">
-                <ImagePlus size={14} className="text-indigo-400 shrink-0" />
-                <span className="text-sm font-semibold text-indigo-600">
-                  Attach Image
-                </span>
-                <span className="text-[11px] text-indigo-300 font-medium">optional</span>
-              </div>
+          {/* Image (optional) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-[11px] font-semibold text-muted-foreground">
+                Image <span className="font-normal">· optional</span>
+              </Label>
               {draft.imagePreview && (
                 <button
                   type="button"
                   onClick={() => onUpdate({ imagePreview: null, imageFile: null })}
-                  className="text-xs font-semibold text-rose-400 hover:text-rose-600 cursor-pointer flex items-center gap-1 transition-colors"
+                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-destructive"
                 >
-                  <X size={12} /> Remove
+                  <X className="h-3 w-3" /> Remove image
                 </button>
               )}
             </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageChange}
-            />
-
-            <div className="p-3">
-              {draft.imagePreview ? (
-                <div
-                  className="w-full rounded-lg bg-white border border-slate-100 flex items-center justify-center overflow-hidden"
-                  style={{ height: 200 }}
-                >
-                  <img
-                    src={draft.imagePreview}
-                    alt="Uploaded"
-                    style={{ maxWidth: "100%", maxHeight: 200, objectFit: "contain", display: "block" }}
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-2 w-full py-6 rounded-lg border-2 border-dashed border-indigo-200 bg-white hover:border-indigo-400 hover:bg-indigo-50 transition-all duration-200 cursor-pointer"
-                >
-                  <ImagePlus size={28} className="text-indigo-300" />
-                  <span className="text-sm font-semibold text-indigo-400">
-                    Click to upload an image
-                  </span>
-                  <span className="text-xs text-slate-400">PNG, JPG, GIF up to 10MB</span>
-                </button>
-              )}
-            </div>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+            {draft.imagePreview ? (
+              <div className="flex h-52 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40 p-2">
+                <img src={draft.imagePreview} alt="Question attachment" className="max-h-full max-w-full object-contain" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-chestnut/25 px-4 py-4 text-sm font-medium text-muted-foreground transition-colors hover:border-chestnut/50 hover:bg-chestnut/[0.03] hover:text-chestnut"
+              >
+                <ImagePlus className="h-4 w-4" /> Attach an image (PNG, JPG or GIF, up to 10MB)
+              </button>
+            )}
           </div>
 
-          {/* Difficulty */}
-          <StarPicker
-            value={draft.difficultyLevel}
-            onChange={(level) => onUpdate({ difficultyLevel: level })}
-          />
-
-          {/* Admin-only tier — visible only to Administrator/SuperAdministrator.
-              Teachers never see this control; the server also enforces the
-              same rule independently, so this is purely UI gating. */}
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onUpdate({ isAdminOnly: !draft.isAdminOnly })}
-              className={`flex items-center gap-2 self-start rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-150 ${
-                draft.isAdminOnly
-                  ? "border-indigo-400 bg-indigo-50 text-indigo-600"
-                  : "border-black/10 bg-white text-slate-500 hover:border-indigo-300"
-              }`}
-            >
-              <span
-                className={`flex h-4 w-4 items-center justify-center rounded border-2 ${
-                  draft.isAdminOnly ? "border-indigo-500 bg-indigo-500" : "border-slate-300 bg-white"
-                }`}
-              >
-                {draft.isAdminOnly && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-              </span>
-              <Lock className="h-3.5 w-3.5" />
-              Mark as admin-only
-            </button>
-          )}
-
-          {/* Options (optional for all types) */}
+          {/* Options */}
           {showOptions && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium text-chestnut">Options:</Label>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  {singleChoiceMode
-                    ? "Select one correct answer"
-                    : "Tick checkbox to mark correct answer(s)"}
+            <fieldset className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <legend className="text-[11px] font-semibold text-muted-foreground">Options</legend>
+                <span className="text-[11px] text-muted-foreground">
+                  {singleChoiceMode ? "Tick the one correct answer" : "Tick every correct answer"}
                 </span>
               </div>
-
               {draft.options.map((opt) => {
                 const isCorrect = draft.correctAnswers.includes(opt.key);
                 return (
                   <div
                     key={opt.key}
-                    className={`flex items-center gap-3 rounded-xl border px-3 py-1 transition-all duration-200 ${isCorrect ? "border-emerald-400 bg-emerald-50" : "border-black/10 bg-white"
-                      }`}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 transition-colors ${
+                      isCorrect ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50" : "border-border"
+                    }`}
                   >
-                    {/* Checkbox */}
                     <button
                       type="button"
                       onClick={() => toggleCorrectAnswer(opt.key)}
-                      className={`shrink-0 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all duration-150 cursor-pointer ${isCorrect
-                          ? "bg-emerald-500 border-emerald-500"
-                          : "border-slate-300 bg-white hover:border-emerald-400"
-                        }`}
-                      title="Mark as correct"
+                      aria-pressed={isCorrect}
+                      aria-label={`Mark option ${opt.key} as correct`}
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition-colors ${
+                        isCorrect ? "border-emerald-500 bg-emerald-500 text-white" : "border-border text-muted-foreground hover:border-emerald-400"
+                      }`}
                     >
-                      {isCorrect && (
-                        <Check className="w-3 h-3 text-white" strokeWidth={3} />
-                      )}
+                      {isCorrect ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : opt.key}
                     </button>
-
-                    {/* Key badge */}
-                    <span
-                      className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${isCorrect ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"
-                        }`}
-                    >
-                      {opt.key}
-                    </span>
-
-                    {/* Input */}
-                    <div className="flex-1 relative group">
-                      <Input
-                        value={opt.value}
-                        onChange={(e) => updateOption(opt.key, e.target.value)}
-                        placeholder={`Enter option ${opt.key}`}
-                        className="w-full px-3 py-4 text-sm text-slate-700 font-medium placeholder:text-slate-300 border-0 bg-transparent focus:ring-0 outline-none pr-8"
-                      />
-                      {draft.options.length > 2 && (
-                        <button
-                          onClick={() => removeOption(opt.key)}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-400 transition-all duration-150 cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
+                    <Input
+                      value={opt.value}
+                      onChange={(e) => updateOption(opt.key, e.target.value)}
+                      placeholder={`Option ${opt.key}`}
+                      aria-label={`Option ${opt.key}`}
+                      className="flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    />
+                    {draft.options.length > 2 && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => removeOption(opt.key)}
+                        aria-label={`Remove option ${opt.key}`}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
                   </div>
                 );
               })}
-
               {draft.options.length < 6 && (
-                <button
-                  onClick={addOption}
-                  className="self-start flex items-center gap-1.5 text-xs font-semibold text-chestnut mt-1 hover:text-chestnut/70 transition-colors cursor-pointer"
-                >
-                  <Plus size={13} />
-                  Add option
-                </button>
+                <Button variant="ghost" size="sm" className="text-chestnut" onClick={addOption}>
+                  <Plus /> Add option
+                </Button>
               )}
-            </div>
+            </fieldset>
           )}
 
-          {/* True/False */}
+          {/* True / False */}
           {showTrueFalse && (
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm font-medium text-chestnut">
-                Select correct answer:
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold text-muted-foreground">
+                Correct answer <span className="text-destructive">*</span>
               </Label>
-              <div className="flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Correct answer">
                 {["True", "False"].map((opt) => {
                   const isCorrect = draft.correctAnswers.includes(opt);
                   return (
                     <button
                       key={opt}
+                      type="button"
+                      role="radio"
+                      aria-checked={isCorrect}
                       onClick={() => onUpdate({ correctAnswers: [opt] })}
-                      className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold border-2 transition-all duration-200 cursor-pointer ${isCorrect
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                          : "border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200"
-                        }`}
+                      className={`flex items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${
+                        isCorrect
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                          : "border-border text-muted-foreground hover:border-chestnut/30"
+                      }`}
                     >
-                      {isCorrect && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                      {isCorrect && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                       {opt}
                     </button>
                   );
@@ -671,9 +481,23 @@ const QuestionCard = ({
             </div>
           )}
 
+          {/* Admin-only tier — visible only to Administrator/SuperAdministrator.
+              Teachers never see this control; the server also enforces the
+              same rule independently, so this is purely UI gating. */}
+          {isAdmin && (
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+              <Checkbox checked={!!draft.isAdminOnly} onCheckedChange={(v) => onUpdate({ isAdminOnly: v === true })} className="mt-0.5" />
+              <span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5" /> Admin-only question
+                </span>
+                <span className="block text-[11px] text-muted-foreground">Hidden from teachers in the question bank.</span>
+              </span>
+            </label>
+          )}
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -695,86 +519,50 @@ const BoardDraftCard = ({
 }) => {
   const isReady = !!draft.boardData && !draft.isPublished;
   return (
-    <div
-      className={`border rounded-2xl overflow-hidden transition-all duration-300 ${
-        draft.isPublished
-          ? "border-emerald-300 bg-emerald-50/30"
-          : isReady
-            ? "border-amber-300 bg-amber-50/20"
-            : "border-emerald-500/40"
+    <Card
+      className={`gap-0 overflow-hidden py-0 ${
+        draft.isPublished ? "border-emerald-300 dark:border-emerald-800" : isReady ? "border-amber-300 dark:border-amber-800" : ""
       }`}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 sm:px-6 pt-4 pb-3 border-b border-[#D9D9D9] bg-white/60">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
           <span
-            className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold shrink-0 ${
-              draft.isPublished
-                ? "bg-emerald-500 text-white"
-                : isReady
-                  ? "bg-amber-500 text-white"
-                  : "bg-emerald-600/10 text-emerald-700"
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              draft.isPublished ? "bg-emerald-500 text-white" : isReady ? "bg-amber-500 text-white" : "bg-chestnut/10 text-chestnut"
             }`}
           >
-            {draft.isPublished ? (
-              <Check className="w-3.5 h-3.5" strokeWidth={3} />
-            ) : isReady ? (
-              <Check className="w-3.5 h-3.5" strokeWidth={3} />
-            ) : (
-              <PenTool size={13} />
-            )}
+            {draft.isPublished || isReady ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <PenTool className="h-3.5 w-3.5" />}
           </span>
-          <div>
-            <h2 className="font-semibold text-chestnut text-sm sm:text-base tracking-tight">
-              {draft.isPublished
-                ? "Board Question Saved"
-                : isReady
-                  ? "Board Question Ready"
-                  : `Board Question ${index + 1}`}
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-foreground">
+              {draft.isPublished ? "Board question saved" : isReady ? "Board question ready" : `Board question ${index + 1}`}
             </h2>
-            {isReady && (
-              <p className="text-[11px] text-amber-500 mt-0.5 font-medium">
-                Ready to publish · will be included in Publish All
-              </p>
-            )}
-            {!isReady && !draft.isPublished && (
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Draw on the canvas · set options · click Save
-              </p>
-            )}
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {isReady
+                ? "It will be saved with your other questions."
+                : !draft.isPublished
+                  ? "Draw the question, set its options, then add it to the list."
+                  : ""}
+            </p>
           </div>
         </div>
-        {!draft.isPublished && canDelete && (
-          <button
-            onClick={onDelete}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-rose-50"
-          >
-            <X size={14} />
-            <span className="hidden sm:inline">Remove</span>
-          </button>
-        )}
-        {draft.isPublished && (
-          <span className="text-xs font-semibold text-emerald-600 bg-emerald-100 px-2.5 py-1 rounded-full">
-            Published
-          </span>
-        )}
-        {isReady && (
-          <span className="text-xs font-semibold text-amber-600 bg-amber-100 px-2.5 py-1 rounded-full">
-            Ready
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {draft.isPublished && <Badge variant="success">Saved</Badge>}
+          {isReady && <Badge variant="warning">Ready</Badge>}
+          {!draft.isPublished && canDelete && (
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={onDelete}>
+              <X /> <span className="hidden sm:inline">Remove</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {!draft.isPublished && (
-        <div className="p-2 sm:p-6">
-          <QuizBoard
-            onCancel={onDelete}
-            onSaved={onBoardSaved}
-            isSubmitting={isSubmitting}
-          />
+        <div className="p-2 sm:p-5">
+          <QuizBoard onCancel={onDelete} onSaved={onBoardSaved} isSubmitting={isSubmitting} />
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -802,9 +590,10 @@ const CreateQuizQuestion = () => {
   const [topicsData, setTopicsData] = useState<any[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<string>();
   const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>();
-  const [adminTopic, setAdminTopic] = useState("");
-  const [adminTopicId, setAdminTopicId] = useState("");
-  const [adminSubTopic, setAdminSubTopic] = useState("");
+  // Former admin free-text fallbacks (no longer shown: a typed name was sent as the sub-topic id).
+  const [adminTopic] = useState("");
+  const [adminTopicId] = useState("");
+  const [adminSubTopic] = useState("");
   const [classroomsLoading, setClassroomsLoading] = useState(false);
   const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [topicsLoading, setTopicsLoading] = useState(false);
@@ -900,9 +689,11 @@ const CreateQuizQuestion = () => {
     schoolService
       .getAllClassRooms()
       .then((res) => {
-        const raw: { id: string; name: string }[] =
-          (res.data as any)?.data?.classrooms ?? [];
-        const nextClassrooms = raw.map((c) => ({ id: c.id, name: c.name }));
+        const payload = (res.data as any)?.data;
+        const raw: any[] = Array.isArray(payload) ? payload : (payload?.classrooms ?? payload?.Classrooms ?? []);
+        const nextClassrooms = raw
+          .map((c) => ({ id: String(c.id ?? c.Id), name: String(c.name ?? c.Name ?? c.className ?? "") }))
+          .filter((c) => c.id);
         setClassrooms(nextClassrooms);
 
         if (classIdParam && nextClassrooms.some((c) => c.id === classIdParam)) {
@@ -1344,177 +1135,102 @@ const CreateQuizQuestion = () => {
   const unpublishedBoardCount = drafts.filter((d) => !d.isPublished && d.draftType === "board").length;
 
   // ── Render ───────────────────────────────────────────────────────────────
+  const readiness = [
+    !selectedClassId && "class",
+    !effectiveSubjectId && "subject",
+    !resolvedTopicName && "topic",
+    !hasSubTopicContext && "sub-topic",
+  ].filter(Boolean) as string[];
+  const bankPath = isAdmin ? "/admin/assessment/question-bank" : "/teacher/assessment/questionlist";
+
   return (
-    <><div className="mfont-poppins">
-      <div className="backdrop-blur-sm lg:rounded-2xl border border-white/20 overflow-hidden">
-        <TitleBar title="question" hasVertical hasBackIcons onBack={() => navigate(-1)} />
+    <>
+      <div className="font-poppins">
+        <div>
+          <TeacherPageHeader
+            title="Create questions"
+            description={contextLabel === "Create Quiz Question" ? "Write questions and save them to the question bank." : contextLabel}
+            icon={Plus}
+            back={{ label: "Back", onClick: () => navigate(-1) }}
+            actions={
+              <Link to={bankPath} className={tcBtn.secondary}>
+                <Library /> Question bank
+              </Link>
+            }
+          />
 
-        <div className="flex-1 p-3 lg:p-6 bg-white/70 backdrop-blur-sm">
+          <div className="mx-auto max-w-4xl space-y-5">
+            {/* ── Where the questions go ── */}
+            <Card className="gap-4 p-4 sm:p-5">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Where these questions belong</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Every question below is saved to this class, subject and topic.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold text-muted-foreground">
+                    Class <span className="text-destructive">*</span>
+                  </Label>
+                  <ApiDropdown value={selectedClassId} items={classrooms} placeholder="Choose a class" onSelect={(item) => setSelectedClassId(item.id)} loading={classroomsLoading} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold text-muted-foreground">
+                    Subject <span className="text-destructive">*</span>
+                  </Label>
+                  <ApiDropdown
+                    value={selectedSubjectId}
+                    items={subjects}
+                    placeholder={selectedClassId ? "Choose a subject" : "Choose a class first"}
+                    onSelect={(item) => setSelectedSubjectId(item.id)}
+                    loading={subjectsLoading}
+                    disabled={!selectedClassId}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold text-muted-foreground">
+                    Topic <span className="text-destructive">*</span>
+                  </Label>
+                  <ApiDropdown
+                    value={selectedTopicId}
+                    items={topics}
+                    placeholder={selectedSubjectId ? "Choose a topic" : "Choose a subject first"}
+                    onSelect={(item) => setSelectedTopicId(item.id)}
+                    loading={topicsLoading}
+                    disabled={!selectedSubjectId}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold text-muted-foreground">
+                    Sub-topic <span className="text-destructive">*</span>
+                  </Label>
+                  <ApiDropdown
+                    value={selectedSubTopicId}
+                    items={subtopics}
+                    placeholder={selectedTopicId ? "Choose a sub-topic" : "Choose a topic first"}
+                    onSelect={(item) => setSelectedSubTopicId(item.id)}
+                    loading={subtopicsLoading}
+                    disabled={!selectedTopicId}
+                  />
+                </div>
+              </div>
+            </Card>
 
-          {/* ── Page Header ── */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6">
-            <div>
-              <h1 className="text-chestnut text-sm font-bold md:text-base tracking-tight leading-tight">
-                {contextLabel}
-              </h1>
-              <p className="text-[13px] text-[#7B7FA8] mt-1 font-normal">
-                Upload questions to the Teacher's portal
+            {/* ── Draft list ── */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {unpublishedCount} question{unpublishedCount === 1 ? "" : "s"} to save
+                {unpublishedBoardCount > 0 && ` · ${unpublishedBoardCount} board question${unpublishedBoardCount === 1 ? "" : "s"}`}
               </p>
-            </div>
-            <Link
-              to="/teacher/assessment/questionlist"
-              className="inline-flex items-center justify-center self-start sm:self-auto bg-chestnut text-white text-sm font-semibold rounded-lg px-4 py-2.5 shadow-sm hover:-translate-y-0.5 transition-transform duration-150 whitespace-nowrap"
-            >
-              View Past Questions
-            </Link>
-          </div>
-
-          <div className="h-px bg-[#29238280] w-full mb-5" />
-
-          {/* ── Context Panel ── */}
-              <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/40 overflow-hidden">
-                <div className="flex items-center gap-2.5 px-4 sm:px-5 py-3 border-b border-indigo-100 bg-indigo-50">
-                  <div className="w-1 h-4 rounded-full bg-indigo-500" />
-                  <h3 className="font-semibold text-xs text-indigo-600 uppercase tracking-widest">
-                    {isAdmin ? "Admin Context" : "Teaching Context"}
-                  </h3>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="flex flex-col gap-1.5">
-                      <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                        Class <span className="text-red-400">*</span>
-                      </Label>
-                      <ApiDropdown
-                        value={selectedClassId}
-                        items={classrooms}
-                        placeholder="Select class"
-                        onSelect={(item) => setSelectedClassId(item.id)}
-                        loading={classroomsLoading}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                        Subject <span className="text-red-400">*</span>
-                      </Label>
-                      <ApiDropdown
-                        value={selectedSubjectId}
-                        items={subjects}
-                        placeholder={selectedClassId ? "Select subject" : "Select class first"}
-                        onSelect={(item) => setSelectedSubjectId(item.id)}
-                        loading={subjectsLoading}
-                        disabled={!selectedClassId}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="flex flex-col gap-1.5">
-                      <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                        Topic <span className="text-red-400">*</span>
-                      </Label>
-                      <ApiDropdown
-                        value={selectedTopicId}
-                        items={topics}
-                        placeholder={selectedSubjectId ? "Select topic" : "Select subject first"}
-                        onSelect={(item) => setSelectedTopicId(item.id)}
-                        loading={topicsLoading}
-                        disabled={!selectedSubjectId}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                        Sub-topic <span className="text-red-400">*</span>
-                      </Label>
-                      <ApiDropdown
-                        value={selectedSubTopicId}
-                        items={subtopics}
-                        placeholder={selectedTopicId ? "Select sub-topic" : "Select topic first"}
-                        onSelect={(item) => setSelectedSubTopicId(item.id)}
-                        loading={subtopicsLoading}
-                        disabled={!selectedTopicId}
-                      />
-                    </div>
-                  </div>
-
-                  {isAdmin && (
-                    <>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                        <div className="flex flex-col gap-1.5">
-                          <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                            Topic
-                          </Label>
-                          <Input
-                            value={adminTopic}
-                            onChange={(e) => setAdminTopic(e.target.value)}
-                            placeholder="e.g. Cells & their functions"
-                            className="h-10 px-3 text-sm border border-black/15 rounded-lg focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                          <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                            Sub-topic
-                          </Label>
-                          <Input
-                            value={adminSubTopic}
-                            onChange={(e) => setAdminSubTopic(e.target.value)}
-                            placeholder="e.g. Cell Properties and Functions"
-                            className="h-10 px-3 text-sm border border-black/15 rounded-lg focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                          Topic ID{" "}
-                          <span className="text-slate-300 normal-case font-normal tracking-normal">
-                            — optional
-                          </span>
-                        </Label>
-                        <Input
-                          value={adminTopicId}
-                          onChange={(e) => setAdminTopicId(e.target.value)}
-                          placeholder="Paste topic UUID if available"
-                          className="h-10 px-3 text-sm border border-black/15 rounded-lg focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all sm:max-w-sm"
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-          {/* ── Unified Draft List ── */}
-          <div className="flex flex-col gap-4">
-            {/* Header row */}
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-sm font-semibold text-slate-500">
-                {unpublishedCount} question{unpublishedCount !== 1 ? "s" : ""} pending
-                {unpublishedBoardCount > 0 && (
-                  <span className="text-amber-500 ml-1">
-                    ({unpublishedBoardCount} board{unpublishedBoardCount !== 1 ? "s" : ""})
-                  </span>
-                )}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={() => setSelectModalOpen(true)}
-                  className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg transition-all duration-200 shadow-sm cursor-pointer"
-                >
-                  <Library size={14} className="shrink-0" />
-                  <span className="hidden sm:inline">Select Questions</span>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setSelectModalOpen(true)}>
+                  <Library /> Add from bank
                 </Button>
-                <Button
-                  onClick={addBoardDraft}
-                  className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg transition-all duration-200 shadow-sm cursor-pointer"
-                >
-                  <PenTool size={14} className="shrink-0" />
-                  <span className="hidden sm:inline">Add Board Question</span>
+                <Button variant="outline" size="sm" onClick={addBoardDraft}>
+                  <PenTool /> Add board question
                 </Button>
               </div>
             </div>
 
-            {/* Draft cards — text or board */}
             {drafts.map((draft, index) =>
               draft.draftType === "board" ? (
                 <BoardDraftCard
@@ -1539,68 +1255,46 @@ const CreateQuizQuestion = () => {
               )
             )}
 
-            {/* Add Text Question */}
             <button
+              type="button"
               onClick={addDraft}
               disabled={isPublishingAll}
-              className="flex items-center justify-center gap-2 w-full py-4 rounded-2xl border-2 border-dashed border-chestnut/30 text-chestnut font-semibold text-sm hover:border-chestnut/60 hover:bg-chestnut/5 transition-all duration-200 cursor-pointer disabled:opacity-40"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-chestnut/25 py-4 text-sm font-semibold text-chestnut transition-colors hover:border-chestnut/50 hover:bg-chestnut/[0.03] disabled:opacity-40"
             >
-              <Plus size={16} className="shrink-0" />
-              Add Text Question
+              <Plus className="h-4 w-4" /> Add another question
             </button>
 
-            {/* Publish All */}
+            {/* ── Save all ── */}
             {unpublishedCount > 0 && (
-              <div className="flex flex-col gap-2 pt-2 border-t border-[#D9D9D9]">
-                {/* Quick preview of what's pending */}
-                <div className="text-sm text-slate-500 font-medium bg-slate-50 rounded-lg px-3 py-2">
-                  <span>{unpublishedCount} question{unpublishedCount !== 1 ? "s" : ""} pending</span>
-                  {unpublishedBoardCount > 0 && (
-                    <span className="text-amber-600 ml-2">
-                      ({unpublishedBoardCount} board)
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <div className="text-xs text-slate-400">
-                    {publishProgress
-                      ? `Publishing ${publishProgress.done} of ${publishProgress.total}…`
-                      : "Click Publish All to save everything to the server."}
-                  </div>
-                  <Button
-                    onClick={handlePublishAll}
-                    disabled={isPublishingAll}
-                    className="flex items-center justify-center gap-2 px-8 py-2 rounded-md cursor-pointer bg-chestnut hover:bg-chestnut/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm shadow-chestnut/20 w-full sm:w-auto"
-                  >
-                    {isPublishingAll ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
-                        <span className="text-white font-semibold text-sm">
-                          Publishing {publishProgress?.done ?? 0}/{publishProgress?.total ?? unpublishedCount}…
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-white font-semibold text-sm">
-                        Publish All
-                      </span>
-                    )}
-                  </Button>
-                </div>
-              </div>
+              <Card className="flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {publishProgress
+                    ? `Saving ${publishProgress.done} of ${publishProgress.total}…`
+                    : readiness.length > 0
+                      ? `Choose the ${readiness.join(", ")} above before saving.`
+                      : `${unpublishedCount} question${unpublishedCount === 1 ? "" : "s"} will be saved to the question bank.`}
+                </p>
+                <Button onClick={handlePublishAll} disabled={isPublishingAll} className="w-full sm:w-auto">
+                  {isPublishingAll ? <Loader2 className="animate-spin" /> : <Check />}
+                  {isPublishingAll
+                    ? `Saving ${publishProgress?.done ?? 0}/${publishProgress?.total ?? unpublishedCount}…`
+                    : `Save ${unpublishedCount} question${unpublishedCount === 1 ? "" : "s"}`}
+                </Button>
+              </Card>
             )}
           </div>
         </div>
       </div>
-    </div>
 
-    <SelectQuestionsModal
-      open={selectModalOpen}
-      onClose={() => setSelectModalOpen(false)}
-      onSelect={handleSelectExistingQuestions}
-      classroomId={selectedClassId}
-      subjectId={effectiveSubjectId}
-      subTopicId={effectiveSubTopic}
-    /></>
+      <SelectQuestionsModal
+        open={selectModalOpen}
+        onClose={() => setSelectModalOpen(false)}
+        onSelect={handleSelectExistingQuestions}
+        classroomId={selectedClassId}
+        subjectId={effectiveSubjectId}
+        subTopicId={effectiveSubTopic}
+      />
+    </>
   );
 };
 

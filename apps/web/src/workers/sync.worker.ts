@@ -13,6 +13,7 @@
 
 import { openDB, type IDBPDatabase } from 'idb';
 import { upgradeBluethubClassroomDb } from '@/utils/db-schema';
+import { manifestBoardDimensions, manifestCoordFields } from '@/utils/board-space';
 import {
   DB_NAME, DB_VERSION,
   STORE_SESSIONS, STORE_AUDIO_CHUNKS, STORE_STROKE_BATCHES,
@@ -444,6 +445,8 @@ function buildManifest(
 
   return {
     version: '2.0',
+    // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+    ...manifestCoordFields(session.recording),
 
     session: {
       id: session.id,
@@ -487,10 +490,7 @@ function buildManifest(
 
     boards: Array.from(boardIndices).sort().map(index => ({
       index,
-      dimensions: {
-        width: session.recording.screenWidth,
-        height: session.recording.screenHeight,
-      },
+      dimensions: manifestBoardDimensions(session.recording),
       strokeCount: sentStrokes
         .flatMap(b => b.strokes)
         .filter(s => s.currentBoard === index)

@@ -18,8 +18,10 @@ export type Scribble = {
   fillColor: string;
   action: "pen" | "eraser";
 };
+/** Board shapes: on the recorded board, positions/sizes are 0..1 board fractions when v === 2. */
 export type rectangle = {
   id: string;
+  v?: 2;
   x: number;
   y: number;
   width: number;
@@ -29,6 +31,7 @@ export type rectangle = {
 
 export type triangle = {
   id: string;
+  v?: 2;
   x: number;
   y: number;
   size: number;
@@ -39,6 +42,7 @@ export type triangle = {
 
 export type circle = {
   id: string;
+  v?: 2;
   x: number;
   y: number;
   radius: number;
@@ -57,6 +61,7 @@ export type text = {
 
 export type arrow = {
   id: string;
+  v?: 2;
   points: number[];
   fillColor: string;
   stroke: string;
@@ -70,6 +75,7 @@ export type imageIf = {
 
 export type straightLine = {
   id: string;
+  v?: 2;
   points: number[];
   stroke: string;
   strokeWidth?: number;

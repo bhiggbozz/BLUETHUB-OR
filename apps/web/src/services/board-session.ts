@@ -73,6 +73,9 @@ export interface GroupContentBoardBatchPayload {
 
 export interface SessionManifestPayload {
   version: string;
+  /** Normalized-coordinate recordings only; absent on legacy pixel recordings. */
+  coordSpace?: "board-normalized-v1";
+  boardAspectRatio?: number;
   session: {
     id: string;
     lessonId: string;
@@ -176,6 +179,9 @@ export interface SessionManifestPayload {
 export interface GroupContentManifestPayload {
   groupId: string;
   contentId: string;
+  /** Normalized-coordinate recordings only; absent on legacy pixel recordings. */
+  coordSpace?: "board-normalized-v1";
+  boardAspectRatio?: number;
   stats: {
     totalDurationMs: number;
     totalDurationFormatted: string;

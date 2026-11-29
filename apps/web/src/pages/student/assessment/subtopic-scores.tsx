@@ -1,123 +1,119 @@
-import { useEffect, useState } from "react";
-import {
-  Loader2,
-  Trophy,
-  BookOpen,
-  ClipboardCheck,
-  Users,
-  Layers,
-} from "lucide-react";
-import { performanceService, type StudentSubtopicScoreDto } from "@/services/performance";
-import StudentAppBar from "../component/app-bar";
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Layers, Target } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@bluethub/ui-kit";
+import { performanceService } from "@/services/performance";
+import { cn } from "@/lib/utils";
+import { stagger } from "@/utils/motion";
+import { EmptyState, PageHeader, PanelError, SkeletonCards, scoreTone } from "../component/ui/primitives";
+import { useLoad } from "../component/ui/use-load";
+import { ScoreCard } from "./score-card";
+
+const fetchSubtopicScores = async () => (await performanceService.getStudentSubtopicScores()).data?.data ?? [];
+
+const ALL = "__all__";
 
 const SubtopicScores = () => {
-  const [scores, setScores] = useState<StudentSubtopicScoreDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const scores = useLoad(fetchSubtopicScores);
+  const [subject, setSubject] = useState<string>(ALL);
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await performanceService.getStudentSubtopicScores();
-        if (!cancelled) setScores(res.data?.data ?? []);
-      } catch {
-        // silently fail
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, []);
+  const subjects = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of scores.data ?? []) map.set(s.subjectId, s.subjectName);
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [scores.data]);
 
-  const ordinalSuffix = (n: number) => {
-    if (n === 1) return "st";
-    if (n === 2) return "nd";
-    if (n === 3) return "rd";
-    return "th";
-  };
+  const inView = useMemo(
+    () => (scores.data ?? []).filter((s) => subject === ALL || s.subjectId === subject),
+    [scores.data, subject]
+  );
 
-  const scoreColor = (score: number) => {
-    if (score >= 70) return "text-emerald-600";
-    if (score >= 40) return "text-amber-600";
-    return "text-red-500";
-  };
+  // The weakest few subtopics (below 70%) that have actual quiz data behind them.
+  const focus = useMemo(
+    () =>
+      [...inView]
+        .filter((s) => s.quizCount > 0 && s.averageScore < 70)
+        .sort((a, b) => a.averageScore - b.averageScore)
+        .slice(0, 3),
+    [inView]
+  );
 
-  const scoreBarColor = (score: number) => {
-    if (score >= 70) return "bg-emerald-500";
-    if (score >= 40) return "bg-amber-500";
-    return "bg-red-400";
-  };
+  const ordered = useMemo(
+    () => [...inView].sort((a, b) => a.subjectName.localeCompare(b.subjectName) || b.averageScore - a.averageScore),
+    [inView]
+  );
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col gap-4 overflow-y-auto rounded-md border border-white/70 bg-white/55 p-3 backdrop-blur-xl transition-all duration-300 md:p-5 lg:p-6">
-      <StudentAppBar />
+    <div>
+      <PageHeader eyebrow="Assessments" title="Subtopic scores" description="Zoom in on individual subtopics to see exactly where to practise." />
 
-      <div className="flex items-center gap-2">
-        <Layers className="size-5 text-student-chestnut" />
-        <h2 className="text-lg font-bold text-slate-800">Subtopic Scores</h2>
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="size-8 animate-spin text-student-chestnut" />
+      {scores.loading ? (
+        <SkeletonCards />
+      ) : scores.error ? (
+        <div className="st-card p-5">
+          <PanelError message="We couldn't load your subtopic scores." onRetry={scores.reload} />
         </div>
-      ) : scores.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-20 text-slate-400">
-          <Layers className="size-12" />
-          <p className="text-sm font-medium">No subtopic scores available yet.</p>
+      ) : (scores.data ?? []).length === 0 ? (
+        <div className="st-card">
+          <EmptyState icon={Layers} title="No subtopic scores yet" hint="Quiz results are broken down by subtopic once you've taken a few." />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {scores.map((item, idx) => (
-            <div
-              key={item.subtopicId ?? `st-${idx}`}
-              className="flex flex-col gap-3 rounded-xl border border-white/70 bg-white/70 p-4 shadow-sm backdrop-blur-md transition-shadow hover:shadow-md"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="size-4 text-student-chestnut" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-800">
-                      {item.subTopicName}
-                    </h3>
-                    <p className="text-[10px] text-slate-400">{item.subjectName}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 rounded-full bg-student-chestnut/10 px-2.5 py-0.5 text-[10px] font-semibold text-student-chestnut">
-                  <Trophy className="size-3" />
-                  {item.position}{ordinalSuffix(item.position)}
-                </div>
-              </div>
+        <div className="space-y-6">
+          {subjects.length > 1 && (
+            <Tabs value={subject} onValueChange={setSubject}>
+              <TabsList className="h-auto group-data-[orientation=horizontal]/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-white p-1 shadow-[var(--st-shadow-sm)] ring-1 ring-[var(--st-line)] sm:w-fit">
+                {[[ALL, "All subjects"] as const, ...subjects].map(([id, name]) => (
+                  <TabsTrigger
+                    key={id}
+                    value={id}
+                    className="h-8 flex-none rounded-lg px-3 text-[12.5px] data-[state=active]:bg-[var(--st-brand-soft)] data-[state=active]:text-[var(--st-brand-ink)] dark:data-[state=active]:bg-[var(--st-brand-soft)] dark:data-[state=active]:text-[var(--st-brand-ink)] dark:data-[state=active]:border-transparent data-[state=active]:shadow-none"
+                  >
+                    {name}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Average Score</span>
-                  <span className={`font-bold ${scoreColor(item.averageScore)}`}>
-                    {item.averageScore.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${scoreBarColor(item.averageScore)}`}
-                    style={{ width: `${Math.min(item.averageScore, 100)}%` }}
-                  />
+          {focus.length > 0 && (
+            <section className="rounded-[18px] border border-amber-200 bg-gradient-to-br from-amber-50/80 to-[var(--st-surface)] p-5 shadow-[var(--st-shadow)]">
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                  <Target className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--st-text)]">Practise these next</h2>
+                  <p className="text-xs text-[var(--st-subtle)]">Your lowest-scoring subtopics{subject === ALL ? "" : " in this subject"}.</p>
                 </div>
               </div>
+              <ol className="grid gap-2 sm:grid-cols-3">
+                {focus.map((f, i) => (
+                  <li key={f.subtopicId ?? `${f.subjectId}-${i}`} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-amber-100">
+                    <span className="st-num text-sm font-semibold text-amber-600">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-[var(--st-text)]">{f.subTopicName}</p>
+                      <p className="truncate text-[11px] text-[var(--st-subtle)]">{f.subjectName}</p>
+                    </div>
+                    <span className={cn("st-num text-sm font-semibold", scoreTone(f.averageScore).text)}>{f.averageScore.toFixed(0)}%</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-500">
-                <div className="flex items-center gap-1">
-                  <ClipboardCheck className="size-3.5" />
-                  <span>{item.quizCount} quiz{item.quizCount === 1 ? "" : "zes"}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Users className="size-3.5" />
-                  <span>{item.totalStudents} student{item.totalStudents === 1 ? "" : "s"}</span>
-                </div>
-              </div>
-            </div>
-          ))}
+          <motion.ul key={subject} variants={stagger(0.03)} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {ordered.map((item, idx) => (
+              <ScoreCard
+                key={item.subtopicId ?? `st-${idx}`}
+                title={item.subTopicName}
+                subtitle={item.subjectName}
+                averageScore={item.averageScore}
+                quizCount={item.quizCount}
+                position={item.position}
+                totalStudents={item.totalStudents}
+              />
+            ))}
+          </motion.ul>
         </div>
       )}
     </div>

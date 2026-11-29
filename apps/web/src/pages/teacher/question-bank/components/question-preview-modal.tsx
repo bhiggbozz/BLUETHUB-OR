@@ -183,7 +183,7 @@ function getDifficultyConfig(raw: number | string) {
     case DifficultyLevelEnum.Expert:
       return { label: "Expert", color: "text-purple-600", bg: "bg-purple-100" };
     default:
-      return { label: "?", color: "text-gray-600", bg: "bg-gray-100" };
+      return { label: "?", color: "text-[var(--tc-muted)]", bg: "bg-[var(--tc-brand-softer)]" };
   }
 }
 
@@ -208,7 +208,7 @@ function QuestionContent({ question }: { question: ExtractedQuestionPreview }) {
   if (question.questionHtml) {
     return (
       <div
-        className="prose prose-sm max-w-none text-base font-medium text-gray-900 leading-relaxed"
+        className="prose prose-sm max-w-none text-base font-medium text-[var(--tc-ink)] leading-relaxed"
         dangerouslySetInnerHTML={{ __html: renderKatex(question.questionHtml) }}
       />
     );
@@ -216,7 +216,7 @@ function QuestionContent({ question }: { question: ExtractedQuestionPreview }) {
 
   if (parts.length > 0) {
     return (
-      <div className="text-base font-medium text-gray-900 leading-relaxed">
+      <div className="text-base font-medium text-[var(--tc-ink)] leading-relaxed">
         {parts.map((part, idx) => {
           if (part.type === "latex") {
             const isBlock = part.display === "block";
@@ -236,13 +236,13 @@ function QuestionContent({ question }: { question: ExtractedQuestionPreview }) {
                   key={idx}
                   src={src}
                   alt="Question visual"
-                  className="my-2 rounded-lg border border-gray-200 max-h-64 w-auto"
+                  className="my-2 rounded-lg border border-[var(--tc-line)] max-h-64 w-auto"
                   loading="lazy"
                 />
               );
             }
             return (
-              <p key={idx} className="text-xs italic text-gray-500">
+              <p key={idx} className="text-xs italic text-[var(--tc-subtle)]">
                 [Image placeholder]
               </p>
             );
@@ -254,7 +254,7 @@ function QuestionContent({ question }: { question: ExtractedQuestionPreview }) {
   }
 
   return (
-    <p className="text-base font-medium text-gray-900 leading-relaxed">
+    <p className="text-base font-medium text-[var(--tc-ink)] leading-relaxed">
       {getQuestionPlainText(question)}
     </p>
   );
@@ -323,8 +323,8 @@ function QuestionCard({
         <div className="w-20 h-20 bg-green-100 rounded-3xl flex items-center justify-center mb-4">
           <CheckCircle2 className="w-10 h-10 text-green-600" />
         </div>
-        <p className="font-semibold text-gray-900 text-lg">Approved!</p>
-        <p className="text-gray-500 text-sm mt-1">Added to question bank</p>
+        <p className="font-semibold text-[var(--tc-ink)] text-lg">Approved!</p>
+        <p className="text-[var(--tc-subtle)] text-sm mt-1">Added to question bank</p>
       </div>
     );
   }
@@ -335,9 +335,9 @@ function QuestionCard({
         <div className="w-20 h-20 bg-red-100 rounded-3xl flex items-center justify-center mb-4">
           <XCircle className="w-10 h-10 text-red-600" />
         </div>
-        <p className="font-semibold text-gray-900 text-lg">Rejected</p>
+        <p className="font-semibold text-[var(--tc-ink)] text-lg">Rejected</p>
         {state.rejectReason && (
-          <p className="text-gray-500 text-sm mt-1 text-center px-4">
+          <p className="text-[var(--tc-subtle)] text-sm mt-1 text-center px-4">
             "{state.rejectReason}"
           </p>
         )}
@@ -348,9 +348,9 @@ function QuestionCard({
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Question Header */}
-      <div className="px-5 sm:px-6 py-4 bg-gray-50 border-b border-gray-100">
+      <div className="px-5 sm:px-6 py-4 bg-[var(--tc-sunken)] border-b border-[var(--tc-line)]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <span className="text-sm font-medium text-gray-500">
+          <span className="text-sm font-medium text-[var(--tc-subtle)]">
             Question {questionNumber} of {totalQuestions}
           </span>
           <div className="flex items-center gap-2">
@@ -361,7 +361,7 @@ function QuestionCard({
                   question.aiConfidenceScore >= 0.9 ? "text-green-500" :
                   question.aiConfidenceScore >= 0.7 ? "text-amber-500" : "text-red-500"
                 )} />
-                <span className="text-xs font-medium text-gray-600">
+                <span className="text-xs font-medium text-[var(--tc-muted)]">
                   {Math.round(question.aiConfidenceScore * 100)}% confident
                 </span>
               </>
@@ -388,7 +388,7 @@ function QuestionCard({
         {/* Question Title */}
         {isEditing ? (
           <div>
-            <Label className="text-xs font-medium text-gray-500 mb-1.5 block">Question</Label>
+            <Label className="text-xs font-medium text-[var(--tc-subtle)] mb-1.5 block">Question</Label>
             <Textarea
               value={editData.title || getQuestionPlainText(question)}
               onChange={(e) => setEditData({ ...editData, title: e.target.value })}
@@ -403,7 +403,7 @@ function QuestionCard({
         {/* Options (for MCQ) */}
         {toQuestionTypeNumber(question.questionType) === QuestionTypeEnum.MultipleChoice && question.options.length > 0 && (
           <div className="space-y-2.5">
-            <Label className="text-xs font-medium text-gray-500 block">Options</Label>
+            <Label className="text-xs font-medium text-[var(--tc-subtle)] block">Options</Label>
             {(isEditing ? editData.options || question.options : question.options).map((opt, idx) => (
               <div
                 key={idx}
@@ -411,7 +411,7 @@ function QuestionCard({
                   "flex items-start gap-3 p-3.5 rounded-xl border-2 transition-colors",
                   opt.isCorrect
                     ? "border-green-300 bg-green-50"
-                    : "border-gray-200 bg-white"
+                    : "border-[var(--tc-line)] bg-white"
                 )}
               >
                 {isEditing ? (
@@ -436,11 +436,11 @@ function QuestionCard({
                       "w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shrink-0",
                       opt.isCorrect
                         ? "bg-green-500 text-white"
-                        : "bg-gray-200 text-gray-600"
+                        : "bg-gray-200 text-[var(--tc-muted)]"
                     )}>
                       {opt.optionLabel}
                     </span>
-                    <span className="text-sm text-gray-700 flex-1 pt-0.5">{opt.optionText}</span>
+                    <span className="text-sm text-[var(--tc-muted)] flex-1 pt-0.5">{opt.optionText}</span>
                     {opt.isCorrect && (
                       <Check className="w-5 h-5 text-green-600 shrink-0" />
                     )}
@@ -455,7 +455,7 @@ function QuestionCard({
         {isEditing && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <Label className="text-xs font-medium text-gray-500 mb-1.5 block">Type</Label>
+              <Label className="text-xs font-medium text-[var(--tc-subtle)] mb-1.5 block">Type</Label>
               <Select
                 value={String(editData.questionType || question.questionType)}
                 onValueChange={(v) => setEditData({ ...editData, questionType: parseInt(v) })}
@@ -472,7 +472,7 @@ function QuestionCard({
               </Select>
             </div>
             <div>
-              <Label className="text-xs font-medium text-gray-500 mb-1.5 block">Difficulty</Label>
+              <Label className="text-xs font-medium text-[var(--tc-subtle)] mb-1.5 block">Difficulty</Label>
               <Select
                 value={String(editData.difficultyLevel || question.difficultyLevel)}
                 onValueChange={(v) => setEditData({ ...editData, difficultyLevel: parseInt(v) })}
@@ -488,7 +488,7 @@ function QuestionCard({
               </Select>
             </div>
             <div>
-              <Label className="text-xs font-medium text-gray-500 mb-1.5 block">Marks</Label>
+              <Label className="text-xs font-medium text-[var(--tc-subtle)] mb-1.5 block">Marks</Label>
               <Input
                 type="number"
                 min={1}
@@ -540,7 +540,7 @@ function QuestionCard({
 
       {/* Actions - Sticky Bottom */}
       {!showRejectInput && (
-        <div className="sticky bottom-0 p-4 bg-white border-t border-gray-100 space-y-3">
+        <div className="sticky bottom-0 p-4 bg-white border-t border-[var(--tc-line)] space-y-3">
           {isEditing ? (
             <div className="flex gap-3">
               <Button
@@ -762,17 +762,17 @@ export default function QuestionPreviewModal({
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 h-14 sm:h-16 border-b border-gray-100 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 h-14 sm:h-16 border-b border-[var(--tc-line)] shrink-0">
           <button
             onClick={handleComplete}
-            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200"
+            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--tc-brand-softer)] active:bg-gray-200"
           >
-            <X className="w-5 h-5 text-gray-600" />
+            <X className="w-5 h-5 text-[var(--tc-muted)]" />
           </button>
 
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-purple-600" />
-            <span className="font-semibold text-gray-900 text-sm sm:text-base">Review Questions</span>
+            <span className="font-semibold text-[var(--tc-ink)] text-sm sm:text-base">Review Questions</span>
           </div>
 
           {data?.fileUrl && (
@@ -780,9 +780,9 @@ export default function QuestionPreviewModal({
               href={data.fileUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200"
+              className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--tc-brand-softer)] active:bg-gray-200"
             >
-              <ExternalLink className="w-5 h-5 text-gray-600" />
+              <ExternalLink className="w-5 h-5 text-[var(--tc-muted)]" />
             </a>
           )}
         </div>
@@ -797,17 +797,17 @@ export default function QuestionPreviewModal({
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center">
             <Loader2 className="w-10 h-10 animate-spin text-purple-500 mb-4" />
-            <p className="text-gray-500">Loading questions...</p>
+            <p className="text-[var(--tc-subtle)]">Loading questions...</p>
           </div>
         ) : !data || data.questions.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6">
             <AlertCircle className="w-16 h-16 text-gray-300 mb-4" />
-            <p className="text-gray-500 text-center">No questions found in this scan</p>
+            <p className="text-[var(--tc-subtle)] text-center">No questions found in this scan</p>
           </div>
         ) : (
           <>
             {/* Progress Bar */}
-            <div className="px-4 sm:px-6 py-3 bg-gray-50 border-b border-gray-100 shrink-0">
+            <div className="px-4 sm:px-6 py-3 bg-[var(--tc-sunken)] border-b border-[var(--tc-line)] shrink-0">
               <div className="flex items-center justify-between text-xs mb-2">
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1">
@@ -823,7 +823,7 @@ export default function QuestionPreviewModal({
                     {stats.pending}
                   </span>
                 </div>
-                <span className="text-gray-500">
+                <span className="text-[var(--tc-subtle)]">
                   {stats.approved + stats.rejected} / {stats.total} reviewed
                 </span>
               </div>
@@ -872,17 +872,17 @@ export default function QuestionPreviewModal({
                 {currentIndex > 0 && (
                   <button
                     onClick={goPrev}
-                    className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-lg items-center justify-center border border-gray-200 sm:left-4"
+                    className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-lg items-center justify-center border border-[var(--tc-line)] sm:left-4"
                   >
-                    <ChevronLeft className="w-5 h-5 text-gray-700" />
+                    <ChevronLeft className="w-5 h-5 text-[var(--tc-muted)]" />
                   </button>
                 )}
                 {currentIndex < data.questions.length - 1 && (
                   <button
                     onClick={goNext}
-                    className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-lg items-center justify-center border border-gray-200 sm:right-4"
+                    className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-lg items-center justify-center border border-[var(--tc-line)] sm:right-4"
                   >
-                    <ChevronRight className="w-5 h-5 text-gray-700" />
+                    <ChevronRight className="w-5 h-5 text-[var(--tc-muted)]" />
                   </button>
                 )}
               </>
@@ -890,7 +890,7 @@ export default function QuestionPreviewModal({
 
             {/* Done Button (when all reviewed) */}
             {stats.pending === 0 && (
-              <div className="p-4 border-t border-gray-100 shrink-0">
+              <div className="p-4 border-t border-[var(--tc-line)] shrink-0">
                 <Button
                   onClick={handleComplete}
                   className="w-full h-14 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 text-lg font-bold"

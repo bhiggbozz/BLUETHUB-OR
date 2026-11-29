@@ -1,20 +1,33 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
-import { AxiosError } from "axios";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, GraduationCap, Link2, Loader2, Search, ShieldOff, UserPlus, Users, X } from "lucide-react";
 import {
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  GraduationCap,
-  Link2,
-  Loader2,
-  Menu,
-  Search,
-  Settings2,
-  Users,
-} from "lucide-react";
-import { parentService, type ParentSearchResult } from "@/services/parent";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Badge,
+  Button,
+  Card,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@bluethub/ui-kit";
+import { parentService, type ParentSearchResult, type ParentSearchStudent } from "@/services/parent";
 import { moduleService } from "@/services/module";
+import { MAX_STUDENTS_PER_PARENT, Notice, ParentAvatar, ParentPageShell, extractMsg } from "./shared";
 
 type SearchScope = "parent" | "student";
 
@@ -23,20 +36,26 @@ interface Option {
   name: string;
 }
 
-function extractMsg(err: unknown, fallback: string): string {
-  return err instanceof AxiosError
-    ? err.response?.data?.responseMessage ?? err.response?.data?.message ?? err.message ?? fallback
-    : (err as Error).message ?? fallback;
-}
+/** A destructive action waiting for the admin to confirm it. */
+type PendingAction =
+  | { kind: "unlink"; parent: ParentSearchResult; student: ParentSearchStudent }
+  | { kind: "deactivate"; parent: ParentSearchResult };
 
 const PAGE_SIZE = 20;
 
 const SearchParentsPage = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();  
   const navigate = useNavigate();
   const [scope, setScope] = useState<SearchScope>("parent");
   const [query, setQuery] = useState(""); // "By Parent" scope only
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
+  // Bumped after an unlink/deactivate so the list reflects the change.
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
   // ── "By Student" scope: narrow by class first, then pick the student ──────
   const [classes, setClasses] = useState<Option[]>([]);
@@ -55,9 +74,7 @@ const SearchParentsPage = () => {
         // This endpoint sometimes wraps the list in { classrooms: [...] }
         // instead of returning it flat — handle both.
         const payload = (res.data as any)?.data ?? {};
-        const rows: any[] = Array.isArray(payload)
-          ? payload
-          : (payload.classrooms ?? payload.Classrooms ?? []);
+        const rows: any[] = Array.isArray(payload) ? payload : (payload.classrooms ?? payload.Classrooms ?? []);
         setClasses(
           rows
             .map((c) => ({ id: String(c.id ?? c.Id ?? ""), name: String(c.name ?? c.Name ?? c.className ?? "") }))
@@ -123,7 +140,7 @@ const SearchParentsPage = () => {
     setErrorMsg("");
     parentService
       .searchParents({
-        q: scope === "parent" ? query.trim() : undefined,
+        q: scope === "parent" ? debouncedQuery : undefined,
         studentId: scope === "student" ? selectedStudentId : undefined,
         page,
         pageSize: PAGE_SIZE,
@@ -146,277 +163,361 @@ const SearchParentsPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [canSearch, scope, query, selectedStudentId, page]);
+  }, [canSearch, scope, debouncedQuery, selectedStudentId, page, refreshKey]);
 
   // Reset to page 1 whenever the search itself changes.
   useEffect(() => {
     setPage(1);
-  }, [scope, query, selectedStudentId]);
+  }, [scope, debouncedQuery, selectedStudentId]);
+
+  // ── Manage actions (confirmed in a dialog first) ──────────────────────────
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [acting, setActing] = useState(false);
+  const [actionMsg, setActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const runPending = async () => {
+    if (!pending) return;
+    setActing(true);
+    setActionMsg(null);
+    const name = `${pending.parent.firstName} ${pending.parent.lastName}`;
+    try {
+      if (pending.kind === "unlink") {
+        await parentService.removeStudentParent({ parentId: pending.parent.parentId, studentId: pending.student.studentId });
+        setActionMsg({ ok: true, text: `${pending.student.firstName} ${pending.student.lastName} was unlinked from ${name}.` });
+      } else {
+        await parentService.deactivateParent(pending.parent.parentId);
+        setActionMsg({ ok: true, text: `${name} was deactivated and can no longer sign in.` });
+      }
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setActionMsg({
+        ok: false,
+        text: extractMsg(err, pending.kind === "unlink" ? "Failed to unlink the student." : "Failed to deactivate the parent."),
+      });
+    } finally {
+      setActing(false);
+      setPending(null);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const selectClassCls =
-    "w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-700 font-medium outline-none focus:ring-2 focus:ring-chestnut/20 bg-white disabled:opacity-50";
+  const selectedStudentName = students.find((s) => s.id === selectedStudentId)?.name;
 
   return (
-    <div className="font-poppins min-h-screen">
-      <div className="backdrop-blur-sm  border border-white/20 overflow-hidden bg-white/70">
-        <div className="flex gap-2 items-center px-5 h-20 bg-chestnut">
-          <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-          <div className="">
-            <h2 className="font-semibold text-base text-white leading-none">Search Parents</h2>
-            <p className="text-white/60 text-[11px] mt-1">
-              Find a parent by name/email, or narrow down by class then pick their child — results include
-              attached students.
-            </p>
+    <ParentPageShell
+      title="Find & manage parents"
+      description="Search by parent, or start from a child. Open a parent to see their children, add more, unlink one, or deactivate the account."
+    >
+      <div className="space-y-4">
+        {/* ── Search controls ── */}
+        <Card className="tc-card gap-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Tabs value={scope} onValueChange={(v) => setScope(v as SearchScope)}>
+              <TabsList>
+                <TabsTrigger value="parent" className="gap-1.5 text-xs">
+                  <Users className="h-3.5 w-3.5" /> By parent
+                </TabsTrigger>
+                <TabsTrigger value="student" className="gap-1.5 text-xs">
+                  <GraduationCap className="h-3.5 w-3.5" /> By child
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin/registration/parent")}>
+              <UserPlus /> Register parent
+            </Button>
           </div>
-        </div>
 
-        <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-5">
-          {/* ── Scope + search input ── */}
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-1 bg-gray-100 rounded-full p-1">
-              <button
-                type="button"
-                onClick={() => setScope("parent")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${scope === "parent" ? "bg-chestnut text-white shadow-sm" : "text-gray-500 hover:text-chestnut"
-                  }`}
-              >
-                By Parent
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope("student")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${scope === "student" ? "bg-chestnut text-white shadow-sm" : "text-gray-500 hover:text-chestnut"
-                  }`}
-              >
-                By Student
-              </button>
+          {scope === "parent" ? (
+            <div className="relative">
+              <Label htmlFor="parent-q" className="sr-only">
+                Search by parent name or email
+              </Label>
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="parent-q"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by parent name or email"
+                className="pr-9 pl-9"
+                autoComplete="off"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
-
-            {scope === "parent" ? (
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search by parent name or email..."
-                  className="w-full border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-chestnut/20"
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider mb-1 block">
-                    Class
-                  </label>
-                  <select
-                    value={selectedClassId}
-                    onChange={(e) => setSelectedClassId(e.target.value)}
-                    className={selectClassCls}
-                  >
-                    <option value="">{classesLoading ? "Loading classes..." : "Choose a class..."}</option>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-semibold text-muted-foreground">Class</Label>
+                <Select value={selectedClassId} onValueChange={setSelectedClassId} disabled={classesLoading}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder={classesLoading ? "Loading classes..." : "Choose a class"} />
+                  </SelectTrigger>
+                  <SelectContent>
                     {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <SelectItem key={c.id} value={c.id}>
                         {c.name}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider mb-1 block">
-                    Student
-                  </label>
-                  <select
-                    value={selectedStudentId}
-                    onChange={(e) => setSelectedStudentId(e.target.value)}
-                    disabled={!selectedClassId}
-                    className={selectClassCls}
-                  >
-                    <option value="">
-                      {!selectedClassId
-                        ? "Choose a class first..."
-                        : studentsLoading
-                          ? "Loading students..."
-                          : students.length === 0
-                            ? "No students in this class"
-                            : "Choose a student..."}
-                    </option>
-                    {students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-          </div>
-
-          {errorMsg && (
-            <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-xl px-4 py-3.5">
-              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
-              <p className="text-sm text-red-600">{errorMsg}</p>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-semibold text-muted-foreground">Child</Label>
+                <Select
+                  value={selectedStudentId}
+                  onValueChange={setSelectedStudentId}
+                  disabled={!selectedClassId || studentsLoading || students.length === 0}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue
+                      placeholder={
+                        !selectedClassId
+                          ? "Choose a class first"
+                          : studentsLoading
+                            ? "Loading students..."
+                            : students.length === 0
+                              ? "No students in this class"
+                              : "Choose a child"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {students.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           )}
+        </Card>
 
-          {/* ── Results ── */}
-          <div className="border border-gray-100 rounded-xl overflow-hidden">
-            {loading ? (
-              <div className="flex items-center justify-center gap-2 py-12 text-gray-400">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span className="text-sm">Searching...</span>
-              </div>
-            ) : !canSearch ? (
-              <div className="py-12 text-center">
-                <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
-                  <GraduationCap className="w-6 h-6 text-gray-400" />
-                </div>
-                <p className="text-sm font-semibold text-slate-600">Pick a class, then a student</p>
-                <p className="text-xs text-slate-400 mt-1">Their parent(s), if any, will show up here.</p>
-              </div>
-            ) : results.length === 0 ? (
-              <div className="py-12 text-center">
-                <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
-                  <Users className="w-6 h-6 text-gray-400" />
-                </div>
-                <p className="text-sm font-semibold text-slate-600">
-                  {scope === "student" ? "No parent linked to this student" : query.trim() ? "No parents found" : "No parents yet"}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">
-                  {scope === "student"
-                    ? "This student hasn't been linked to a parent account yet."
-                    : query.trim()
-                      ? "Try a different name or email."
-                      : "Registered parents will show up here."}
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-50">
-                {results.map((parent) => {
-                  const isOpen = expandedId === parent.parentId;
-                  return (
-                    <div key={parent.parentId}>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isOpen ? null : parent.parentId)}
-                        className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50/80 transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-chestnut to-chestnut/70 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                            {parent.firstName?.[0]}
-                            {parent.lastName?.[0]}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-800 truncate">
-                              {parent.firstName} {parent.lastName}
-                            </p>
-                            <p className="text-[11px] text-gray-400 truncate">{parent.email}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${parent.isActive ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-500"
-                              }`}
-                          >
-                            {parent.isActive ? "Active" : "Deactivated"}
-                          </span>
-                          <span className="text-[11px] text-gray-400 flex items-center gap-1">
-                            <GraduationCap className="w-3.5 h-3.5" />
-                            {parent.studentCount}
-                          </span>
-                          {isOpen ? (
-                            <ChevronUp className="w-4 h-4 text-gray-400" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-gray-400" />
-                          )}
-                        </div>
-                      </button>
+        {actionMsg && (
+          <Notice tone={actionMsg.ok ? "success" : "error"}>
+            <span className="text-sm">{actionMsg.text}</span>
+          </Notice>
+        )}
+        {errorMsg && <Notice tone="error" title="Search failed">{errorMsg}</Notice>}
 
-                      {isOpen && (
-                        <div className="px-4 pb-3.5 bg-gray-50/50">
-                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
-                            Attached Students
+        {/* ── Results ── */}
+        {canSearch && !loading && results.length > 0 && (
+          <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
+            {totalCount} parent{totalCount === 1 ? "" : "s"}
+            {scope === "parent" && debouncedQuery && <> matching "{debouncedQuery}"</>}
+            {scope === "student" && selectedStudentName && <> linked to {selectedStudentName}</>}
+          </p>
+        )}
+
+        <Card className="tc-card gap-0 overflow-hidden py-0">
+          {loading ? (
+            <ul className="divide-y divide-border">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <li key={i} className="flex items-center gap-3 px-4 py-3.5">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="h-3 w-56" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : !canSearch ? (
+            <EmptyState icon={GraduationCap} title="Pick a class, then a child" line="Their parent, if one is linked, will show up here." />
+          ) : results.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={scope === "student" ? "No parent linked to this child" : debouncedQuery ? "No parents found" : "No parents yet"}
+              line={
+                scope === "student"
+                  ? "Register a parent and link this child to them."
+                  : debouncedQuery
+                    ? "Try a different name or email."
+                    : "Registered parents will show up here."
+              }
+              action={
+                (scope === "student" || !debouncedQuery) && (
+                  <Button size="sm" onClick={() => navigate("/admin/registration/parent")}>
+                    <UserPlus /> Register parent
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {results.map((parent) => {
+                const isOpen = expandedId === parent.parentId;
+                const full = parent.studentCount >= MAX_STUDENTS_PER_PARENT;
+                return (
+                  <li key={parent.parentId} className={isOpen ? "bg-chestnut/[0.03]" : undefined}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isOpen ? null : parent.parentId)}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-chestnut/[0.04]"
+                    >
+                      <ParentAvatar first={parent.firstName} last={parent.lastName} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-foreground">
+                          {parent.firstName} {parent.lastName}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">{parent.email}</span>
+                      </span>
+                      <span className="hidden shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground sm:inline-flex">
+                        <GraduationCap className="h-3.5 w-3.5" />
+                        {parent.studentCount} {parent.studentCount === 1 ? "child" : "children"}
+                      </span>
+                      <Badge variant={parent.isActive ? "success" : "destructive"} className="shrink-0">
+                        {parent.isActive ? "Active" : "Deactivated"}
+                      </Badge>
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {isOpen && (
+                      <div className="space-y-4 px-4 pt-1 pb-4 sm:pl-[4.25rem]">
+                        <div>
+                          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                            Children · {parent.studentCount} of {MAX_STUDENTS_PER_PARENT}
                           </p>
                           {parent.students.length === 0 ? (
-                            <p className="text-xs text-gray-400">No students linked.</p>
+                            <p className="mt-2 text-xs text-muted-foreground">No children linked.</p>
                           ) : (
-                            <div className="space-y-1 mb-3">
+                            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
                               {parent.students.map((s) => (
-                                <div
-                                  key={s.studentId}
-                                  className="flex items-center justify-between text-xs bg-white border border-gray-100 rounded-lg px-3 py-1.5"
-                                >
-                                  <span className="font-medium text-gray-700">
-                                    {s.firstName} {s.lastName}
+                                <li key={s.studentId} className="flex items-center justify-between gap-3 px-3 py-2">
+                                  <span className="min-w-0">
+                                    <span className="block truncate text-sm font-medium text-foreground">
+                                      {s.firstName} {s.lastName}
+                                    </span>
+                                    <span className="block truncate text-[11px] text-muted-foreground">{s.classroomName || "No class"}</span>
                                   </span>
-                                  <span className="text-gray-400">{s.classroomName}</span>
-                                </div>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                                    onClick={() => setPending({ kind: "unlink", parent, student: s })}
+                                  >
+                                    Unlink
+                                  </Button>
+                                </li>
                               ))}
-                            </div>
+                            </ul>
                           )}
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/admin/registration/parent?parentId=${parent.parentId}`)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-chestnut hover:opacity-70 transition-opacity"
-                            >
-                              <Settings2 className="w-3.5 h-3.5" />
-                              Manage this parent (unlink / deactivate)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate(
-                                  `/admin/registration/parent/attach?parentId=${parent.parentId}&parentName=${encodeURIComponent(
-                                    `${parent.firstName} ${parent.lastName}`,
-                                  )}`,
-                                )
-                              }
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-chestnut hover:opacity-70 transition-opacity"
-                            >
-                              <Link2 className="w-3.5 h-3.5" />
-                              Attach students
-                            </button>
-                          </div>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
-          {/* ── Pagination ── */}
-          {!loading && totalCount > PAGE_SIZE && (
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>
-                Page {page} of {totalPages} · {totalCount} parent{totalCount !== 1 ? "s" : ""}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page >= totalPages}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            size="sm"
+                            disabled={full}
+                            title={full ? `This parent already has ${MAX_STUDENTS_PER_PARENT} children linked` : undefined}
+                            onClick={() => navigate("/admin/registration/parent/attach", { state: { parent } })}
+                          >
+                            <Link2 /> Attach children
+                          </Button>
+                          {parent.isActive && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => setPending({ kind: "deactivate", parent })}
+                            >
+                              <ShieldOff /> Deactivate
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </Card>
+
+        {/* ── Pagination ── */}
+        {!loading && totalCount > PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span className="tabular-nums">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* ── Confirm destructive actions ── */}
+      <AlertDialog open={!!pending} onOpenChange={(open) => !open && !acting && setPending(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pending?.kind === "unlink"
+                ? `Unlink ${pending.student.firstName} ${pending.student.lastName}?`
+                : `Deactivate ${pending?.parent.firstName} ${pending?.parent.lastName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending?.kind === "unlink"
+                ? `${pending.parent.firstName} ${pending.parent.lastName} will no longer see this child's attendance or quizzes. You can link them again later with Attach children.`
+                : "They will no longer be able to sign in. Their children stay linked. There is no way to reactivate a parent from here yet, so only do this if you're sure."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={acting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={acting}
+              onClick={(e) => {
+                // Keep the dialog open until the request finishes.
+                e.preventDefault();
+                void runPending();
+              }}
+            >
+              {acting && <Loader2 className="animate-spin" />}
+              {pending?.kind === "unlink" ? "Unlink child" : "Deactivate parent"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </ParentPageShell>
   );
 };
+
+function EmptyState({
+  icon: Icon,
+  title,
+  line,
+  action,
+}: {
+  icon: typeof Users;
+  title: string;
+  line: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="px-6 py-14 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-chestnut/10 text-chestnut">
+        <Icon className="h-6 w-6" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{line}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  );
+}
 
 export default SearchParentsPage;

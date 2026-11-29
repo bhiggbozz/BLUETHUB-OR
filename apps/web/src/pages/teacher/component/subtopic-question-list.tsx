@@ -1,15 +1,15 @@
-import TitleBar from "@/shared/title-bar";
 import { Button, Dialog, DialogContent, DialogTitle } from "@bluethub/ui-kit";
 import { questionService, type QuestionSummaryDto } from "@/services/question";
-import { Loader2 } from "lucide-react";
+import { Layers, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 // import { InlineMath } from "react-katex";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import { TcBadge, TeacherPageHeader } from "./ui/primitives";
 
 const SubtopicQuestionList = () => {
   const navigate = useNavigate();
@@ -73,55 +73,46 @@ const SubtopicQuestionList = () => {
   }, [classroomId, subjectId, topicId]);
 
   return (
-    <div className="font-poppins">
-      <div className="lg:rounded-2xl border border-white/20 overflow-hidden bg-white/80 backdrop-blur-sm">
-        <TitleBar title="question" hasVertical hasBackIcons onBack={() => navigate(-1)} />
+    <div>
+      <div>
+        <TeacherPageHeader
+          eyebrow="Subtopic questions"
+          title={subTopicName || "Subtopic questions"}
+          description={subjectNameParam || questions[0]?.subjectName || undefined}
+          icon={Layers}
+          back={{ to: backToSubtopicsHref, label: "Back to subtopics" }}
+          actions={
+            <TcBadge tone="brand" className="px-3 py-1.5 text-xs">
+              {totalCount} question{totalCount === 1 ? "" : "s"}
+            </TcBadge>
+          }
+        />
 
-        <div className="md:p-3 space-y-4">
-          <div className="rounded-2xl border border-[#f3dccb] bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff] p-4 sm:p-5">
-            <p className="text-xs font-medium uppercase tracking-widest text-slate-500">Subtopic Questions</p>
-            <h1 className="text-base font-bold text-chestnut mt-1">{subTopicName}</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              {subjectNameParam || questions[0]?.subjectName || "Subject"}
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-chestnut/10 text-chestnut text-xs font-semibold px-3 py-1.5">
-                {totalCount} question{totalCount === 1 ? "" : "s"}
-              </span>
-              <Link
-                to={backToSubtopicsHref}
-                className="rounded-full border border-slate-200 bg-white text-slate-700 text-xs font-semibold px-3 py-1.5 hover:border-chestnut/50"
-              >
-                Back to Subtopics
-              </Link>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">Questions</h2>
-              {loading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+        <div className="space-y-4">
+          <div className="tc-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--tc-line)] flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--tc-muted)]">Questions</h2>
+              {loading && <Loader2 className="w-4 h-4 animate-spin text-[var(--tc-subtle)]" />}
             </div>
 
             {!loading && questions.length === 0 && (
-              <div className="px-4 py-10 text-center text-sm text-slate-400">
+              <div className="px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
                 No saved questions found for this subtopic.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--tc-line)]">
               {questions.map((question, idx) => (
                 <button
                   key={question.id}
                   type="button"
                   onClick={() => setSelectedQuestion(question)}
-                  className="w-full text-left px-4 py-3 sm:py-4 hover:bg-slate-50 transition-colors"
+                  className="w-full text-left px-4 py-3 sm:py-4 hover:bg-[var(--tc-sunken)] transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs text-slate-400 font-medium">Question {idx + 1}</p>
-                      <div className="text-sm font-semibold text-slate-700 leading-5 mt-0.5">
+                      <p className="text-xs text-[var(--tc-subtle)] font-medium">Question {idx + 1}</p>
+                      <div className="text-sm font-semibold text-[var(--tc-muted)] leading-5 mt-0.5">
                         <ReactMarkdown
                           remarkPlugins={[remarkMath]}
                           rehypePlugins={[rehypeKatex]}
@@ -131,12 +122,12 @@ const SubtopicQuestionList = () => {
                             .replace(/\\\)/g, "$")}
                         </ReactMarkdown>
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-[var(--tc-subtle)] mt-1">
                         {question.topicName || question.topic || "No topic"}
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-[var(--tc-brand-softer)] text-[var(--tc-muted)]">
                         {question.questionTypeName || `Type ${question.questionType}`}
                       </span>
                       <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">
@@ -145,7 +136,7 @@ const SubtopicQuestionList = () => {
                     </div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--tc-subtle)]">
                     <span>{question.creationDate}</span>
                     <span>{question.statusName || `Status ${question.status}`}</span>
                   </div>
@@ -159,7 +150,7 @@ const SubtopicQuestionList = () => {
                       <img
                         src={question.imageUrl || question.boardSnapshotUrl || ""}
                         alt="Preview"
-                        className="h-10 w-10 rounded-md object-cover border border-slate-200"
+                        className="h-10 w-10 rounded-md object-cover border border-[var(--tc-line)]"
                         loading="lazy"
                       />
                     </div>
@@ -171,15 +162,15 @@ const SubtopicQuestionList = () => {
 
           <Dialog open={!!selectedQuestion} onOpenChange={(open) => !open && setSelectedQuestion(null)}>
             <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#fff4ec] via-[#fff] to-[#eef6ff]">
-                <DialogTitle className="text-base font-semibold text-slate-800">Question Details</DialogTitle>
+              <div className="px-5 py-4 border-b border-[var(--tc-line)] bg-gradient-to-r from-[var(--tc-accent-soft)] via-[var(--tc-surface)] to-[var(--tc-brand-softer)]">
+                <DialogTitle className="text-base font-semibold text-[var(--tc-ink)]">Question Details</DialogTitle>
               </div>
 
               {selectedQuestion && (
                 <div className="p-5 space-y-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Question</p>
-                    <div className="text-sm font-semibold text-slate-700 leading-5 mt-0.5">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[var(--tc-subtle)]">Question</p>
+                    <div className="text-sm font-semibold text-[var(--tc-muted)] leading-5 mt-0.5">
                       <ReactMarkdown
                         remarkPlugins={[remarkMath]}
                         rehypePlugins={[rehypeKatex]}
@@ -192,24 +183,24 @@ const SubtopicQuestionList = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Type: {selectedQuestion.questionTypeName || `Type ${selectedQuestion.questionType}`}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Difficulty: {selectedQuestion.difficultyLevelName || `Level ${selectedQuestion.difficultyLevel}`}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Topic: {selectedQuestion.topicName || selectedQuestion.topic || "No topic"}
                     </span>
-                    <span className="rounded-full border border-slate-200 px-3 py-1.5 text-slate-600">
+                    <span className="rounded-full border border-[var(--tc-line)] px-3 py-1.5 text-[var(--tc-muted)]">
                       Status: {selectedQuestion.statusName || `Status ${selectedQuestion.status}`}
                     </span>
                   </div>
 
                   {/* Image / Board Snapshot preview */}
                   {(selectedQuestion.imageUrl || selectedQuestion.boardSnapshotUrl) && (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <p className="text-[11px] font-semibold text-slate-500 px-3 py-2 border-b border-slate-100 bg-white">
+                    <div className="rounded-xl border border-[var(--tc-line)] overflow-hidden bg-[var(--tc-sunken)]">
+                      <p className="text-[11px] font-semibold text-[var(--tc-subtle)] px-3 py-2 border-b border-[var(--tc-line)] bg-white">
                         {selectedQuestion.imageUrl ? "Attached Image" : "Board Snapshot"}
                       </p>
                       <div className="flex items-center justify-center p-3">

@@ -3,8 +3,9 @@ import { authService } from "@/services/auth";
 import { schoolService } from "@/services/school";
 
 import { cn } from "@/lib/utils";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Layers, Loader2, Menu, PlusIcon } from "lucide-react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { BookOpen, ChevronDown, ChevronRight, Layers, Loader2, PlusIcon } from "lucide-react";
+import { TeacherPageHeader, tcBtn } from "../component/ui/primitives";
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -43,41 +44,41 @@ function TopicRow({ topic }: { topic: Topic }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="border border-[#E8E8E3] rounded-xl overflow-hidden">
+        <div className="border border-[var(--tc-line)] rounded-xl overflow-hidden">
             <button
                 onClick={() => setOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-4 py-3 bg-white hover:bg-gray-50 transition-colors"
+                className="w-full flex items-center justify-between px-4 py-3 bg-white hover:bg-[var(--tc-sunken)] transition-colors"
             >
                 <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-[#EEF1FB] flex items-center justify-center shrink-0">
-                        <Layers size={14} className="text-[#4B6EF5]" />
+                    <div className="w-7 h-7 rounded-lg bg-[var(--tc-brand-soft)] flex items-center justify-center shrink-0">
+                        <Layers size={14} className="text-[var(--tc-brand)]" />
                     </div>
-                    <span className="text-sm font-medium text-[#1A1A2E]">{topic.name}</span>
-                    <span className="text-xs text-[#A0A8C0] bg-[#F5F6FA] px-2 py-0.5 rounded-full">
+                    <span className="text-sm font-medium text-[var(--tc-ink)]">{topic.name}</span>
+                    <span className="text-xs text-[var(--tc-subtle)] bg-[var(--tc-sunken)] px-2 py-0.5 rounded-full">
                         {topic.subTopics.length} subtopic{topic.subTopics.length !== 1 ? "s" : ""}
                     </span>
                 </div>
                 {open ? (
-                    <ChevronDown size={16} className="text-[#A0A8C0] shrink-0" />
+                    <ChevronDown size={16} className="text-[var(--tc-subtle)] shrink-0" />
                 ) : (
-                    <ChevronRight size={16} className="text-[#A0A8C0] shrink-0" />
+                    <ChevronRight size={16} className="text-[var(--tc-subtle)] shrink-0" />
                 )}
             </button>
 
             {open && topic.subTopics.length > 0 && (
-                <div className="border-t border-[#E8E8E3] divide-y divide-[#F0F0F0] bg-[#FAFAFA]">
+                <div className="border-t border-[var(--tc-line)] divide-y divide-[var(--tc-line)] bg-[var(--tc-sunken)]">
                     {topic.subTopics.map((st) => (
                         <div key={st.id} className="flex items-center gap-2.5 px-6 py-2.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-chestnut shrink-0" />
-                            <span className="text-sm text-[#3A3A4A]">{st.name}</span>
+                            <span className="text-sm text-[var(--tc-muted)]">{st.name}</span>
                         </div>
                     ))}
                 </div>
             )}
 
             {open && topic.subTopics.length === 0 && (
-                <div className="border-t border-[#E8E8E3] px-6 py-3 bg-[#FAFAFA]">
-                    <p className="text-xs text-[#A0A8C0]">No subtopics added yet.</p>
+                <div className="border-t border-[var(--tc-line)] px-6 py-3 bg-[var(--tc-sunken)]">
+                    <p className="text-xs text-[var(--tc-subtle)]">No subtopics added yet.</p>
                 </div>
             )}
         </div>
@@ -88,7 +89,6 @@ function TopicRow({ topic }: { topic: Topic }) {
 
 const MySyllabus = () => {
     const navigate = useNavigate();
-    const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
     const { user, isLoading: authLoading } = useAuthContext();
     const [fallbackClassrooms, setFallbackClassrooms] = useState<any[]>([]);
     const [fetchedSubjects, setFetchedSubjects] = useState<SubjectItem[]>([]);
@@ -247,30 +247,23 @@ const MySyllabus = () => {
     const selectedSubjectName = subjects.find((s) => s.subjectId === selectedSubjectId)?.subjectName ?? "";
 
     return (
-        <div className="font-poppins">
-            <div className="backdrop-blur-sm  border border-white/20 overflow-hidden">
-
-                {/* ── Top Nav ──────────────────────────────────────────────────── */}
-                <div className="flex items-center justify-between px-4 py-5 sticky top-0 z-30 bg-chestnut">
-                    <div className="flex items-center gap-2.5">
-                        <Menu
-                            className="lg:hidden w-5 h-5 text-white cursor-pointer"
-                            onClick={openMobileNav}  // ✅ not onClick={() => openMobileNav()}
-                        />
-                        <ArrowLeft className="lg:hidden text-white" onClick={() => navigate(-1)} />
-                        <span className="text-white font-semibold text-sm">My Syllabus</span>
-                    </div>
-                    <button
-                        onClick={() => navigate('/teacher/create-syllabus')}
-                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold bg-white/20 hover:bg-white/30 transition-colors"
-                    >
-                        <PlusIcon size={14} />
-                        Create new
+        <div>
+            <TeacherPageHeader
+                eyebrow="Lessons"
+                title="My syllabus"
+                description="Your curriculum for each subject: topics and the subtopics under them."
+                icon={BookOpen}
+                actions={
+                    <button type="button" onClick={() => navigate("/teacher/create-syllabus")} className={tcBtn.primary}>
+                        <PlusIcon />
+                        Create syllabus
                     </button>
-                </div>
+                }
+            />
+            <div className="tc-card overflow-hidden">
 
                 {/* ── Body ─────────────────────────────────────────────────────── */}
-                <div className="flex-1 bg-white/70 backdrop-blur-sm">
+                <div className="flex-1">
 
                     {authLoading ? (
                         <div className="flex items-center justify-center py-20">
@@ -282,15 +275,15 @@ const MySyllabus = () => {
                         </div>
                     ) : (fetchedSubjects.length === 0 && subjects.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 gap-3">
-                            <BookOpen size={40} className="text-[#A0A8C0]" />
-                            <p className="text-sm text-[#A0A8C0]">No subjects assigned to your account.</p>
+                            <BookOpen size={40} className="text-[var(--tc-subtle)]" />
+                            <p className="text-sm text-[var(--tc-subtle)]">No subjects assigned to your account.</p>
                         </div>
                     ) : (
                         <div className="flex flex-col md:flex-row min-h-[500px]">
 
                             {/* ── Subject Sidebar ─────────────────────────────── */}
-                            <div className="md:w-56 md:shrink-0 border-b md:border-b-0 md:border-r border-[#E8E8E3] bg-[#F9F9FB] p-3">
-                                <p className="text-[10px] uppercase tracking-widest text-[#A0A8C0] font-semibold px-2 pb-2">
+                            <div className="md:w-60 md:shrink-0 border-b md:border-b-0 md:border-r border-[var(--tc-line)] bg-[var(--tc-sunken)] p-3">
+                                <p className="tc-eyebrow px-2 pb-2">
                                     Subjects
                                 </p>
                                 {/* mobile: horizontal scroll row; md+: vertical stack */}
@@ -305,7 +298,7 @@ const MySyllabus = () => {
                                                 "shrink-0 text-left px-3 py-2 md:py-2.5 rounded-xl text-sm font-medium transition-all md:w-full",
                                                 selectedSubjectId === s.subjectId
                                                     ? "bg-chestnut text-white shadow-sm"
-                                                    : "text-[#3A3A4A] hover:bg-[#EFEFEF]"
+                                                    : "text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)]"
                                             )}
                                         >
                                             {s.subjectName}
@@ -319,9 +312,9 @@ const MySyllabus = () => {
 
                                 {/* Header */}
                                 <div className="mb-5">
-                                    <h1 className="text-lg font-bold text-[#1A1A2E]">{selectedSubjectName}</h1>
+                                    <h1 className="text-lg font-bold text-[var(--tc-ink)]">{selectedSubjectName}</h1>
                                     {curriculum && (
-                                        <p className="text-xs text-[#A0A8C0] mt-0.5">
+                                        <p className="text-xs text-[var(--tc-subtle)] mt-0.5">
                                             {curriculum.category} · {curriculum.classCategory} ·{" "}
                                             {curriculum.topics.length} topic{curriculum.topics.length !== 1 ? "s" : ""}
                                         </p>
@@ -347,8 +340,8 @@ const MySyllabus = () => {
                                     <>
                                         {curriculum.topics.length === 0 ? (
                                             <div className="flex flex-col items-center justify-center py-16 gap-2">
-                                                <Layers size={36} className="text-[#D0D4E8]" />
-                                                <p className="text-sm text-[#A0A8C0]">No topics found for this subject.</p>
+                                                <Layers size={36} className="text-[var(--tc-line-strong)]" />
+                                                <p className="text-sm text-[var(--tc-subtle)]">No topics found for this subject.</p>
                                             </div>
                                         ) : (
                                             <div className="space-y-3">
@@ -363,8 +356,8 @@ const MySyllabus = () => {
                                 {/* Empty state */}
                                 {!loading && !error && !curriculum && (
                                     <div className="flex flex-col items-center justify-center py-16 gap-2">
-                                        <BookOpen size={36} className="text-[#D0D4E8]" />
-                                        <p className="text-sm text-[#A0A8C0]">Select a subject to view its curriculum.</p>
+                                        <BookOpen size={36} className="text-[var(--tc-line-strong)]" />
+                                        <p className="text-sm text-[var(--tc-subtle)]">Select a subject to view its curriculum.</p>
                                     </div>
                                 )}
                             </div>

@@ -65,7 +65,7 @@ const ReviewQuestion = () => {
                             >
                                 <span className="text-[10px] font-black" style={{ color: BRAND }}>PDF</span>
                             </div>
-                            <span className="text-base font-bold text-gray-800">
+                            <span className="text-base font-bold text-[var(--tc-ink)]">
                                 Document :Biology Test_v1_pdf
                             </span>
                         </div>
@@ -75,11 +75,11 @@ const ReviewQuestion = () => {
                             {questions.map((q) => (
                                 <div
                                     key={q.id}
-                                    className="bg-white rounded-xl border border-gray-200 px-4 pt-3 pb-3"
+                                    className="bg-white rounded-xl border border-[var(--tc-line)] px-4 pt-3 pb-3"
                                 >
                                     {/* Top row: number + text + Question N label */}
                                     <div className="flex items-start justify-between gap-3 mb-2">
-                                        <p className="text-sm text-gray-800 font-medium leading-snug flex-1">
+                                        <p className="text-sm text-[var(--tc-ink)] font-medium leading-snug flex-1">
                                             <span className="mr-1">{q.id}.</span>
                                             {q.text}
                                         </p>
@@ -91,13 +91,13 @@ const ReviewQuestion = () => {
                                     </div>
 
                                     {/* Divider */}
-                                    <hr className="border-gray-100 mb-2.5" />
+                                    <hr className="border-[var(--tc-line)] mb-2.5" />
 
                                     {/* Bottom row: type + action buttons */}
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs text-gray-500">
+                                        <span className="text-xs text-[var(--tc-subtle)]">
                                             Question type:{" "}
-                                            <span className="font-medium text-gray-700">{q.type}</span>
+                                            <span className="font-medium text-[var(--tc-muted)]">{q.type}</span>
                                         </span>
 
                                         <div className="flex items-center gap-2">
@@ -131,11 +131,11 @@ const ReviewQuestion = () => {
 
                                     {/* Inline edit area (appears when editing) */}
                                     {editingId === q.id && (
-                                        <div className="mt-3 border-t border-gray-100 pt-3">
+                                        <div className="mt-3 border-t border-[var(--tc-line)] pt-3">
                                             <textarea
                                                 defaultValue={q.text}
                                                 rows={2}
-                                                className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none outline-none focus:ring-2"
+                                                className="w-full text-sm border border-[var(--tc-line)] rounded-lg px-3 py-2 resize-none outline-none focus:ring-2"
                                                 style={{ "--tw-ring-color": `${BRAND}40` } as React.CSSProperties}
                                                 onBlur={e => {
                                                     setQuestions(prev =>
@@ -167,28 +167,28 @@ const ReviewQuestion = () => {
                         </div>
                     </div>
 
-                    <div className="w-92 shrink-0 bg-white rounded-xl border border-gray-200 p-4  flex-col gap-4 hidden md:flex">
+                    <div className="w-92 shrink-0 bg-white rounded-xl border border-[var(--tc-line)] p-4  flex-col gap-4 hidden md:flex">
                         {/* New Question label */}
-                        <p className="text-sm font-bold text-gray-800">New Question</p>
+                        <p className="text-sm font-bold text-[var(--tc-ink)]">New Question</p>
 
                         {/* Rich text area */}
-                        <div className="border border-gray-200 rounded-lg overflow-hidden">
+                        <div className="border border-[var(--tc-line)] rounded-lg overflow-hidden">
                             {/* Toolbar */}
-                            <div className="flex items-center gap-2 px-2 py-1.5 bg-gray-100 border-b border-gray-200">
+                            <div className="flex items-center gap-2 px-2 py-1.5 bg-[var(--tc-brand-softer)] border-b border-[var(--tc-line)]">
                                 {/* B */}
-                                <button className="w-6 h-6 flex items-center justify-center text-gray-600 font-bold text-xs hover:bg-gray-200 rounded">
+                                <button className="w-6 h-6 flex items-center justify-center text-[var(--tc-muted)] font-bold text-xs hover:bg-[var(--tc-brand-soft)] rounded">
                                     B
                                 </button>
                                 {/* I */}
-                                <button className="w-6 h-6 flex items-center justify-center text-gray-600 italic text-xs hover:bg-gray-200 rounded">
+                                <button className="w-6 h-6 flex items-center justify-center text-[var(--tc-muted)] italic text-xs hover:bg-[var(--tc-brand-soft)] rounded">
                                     I
                                 </button>
                                 {/* U */}
-                                <button className="w-6 h-6 flex items-center justify-center text-gray-600 underline text-xs hover:bg-gray-200 rounded">
+                                <button className="w-6 h-6 flex items-center justify-center text-[var(--tc-muted)] underline text-xs hover:bg-[var(--tc-brand-soft)] rounded">
                                     U
                                 </button>
                                 {/* List */}
-                                <button className="w-6 h-6 flex items-center justify-center text-gray-600 hover:bg-gray-200 rounded">
+                                <button className="w-6 h-6 flex items-center justify-center text-[var(--tc-muted)] hover:bg-[var(--tc-brand-soft)] rounded">
                                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                                     </svg>
@@ -201,19 +201,19 @@ const ReviewQuestion = () => {
                                 onChange={e => setNewQuestionText(e.target.value)}
                                 placeholder="Enter Your Question here............"
                                 rows={5}
-                                className="w-full px-3 py-2.5 text-xs text-gray-500 placeholder-gray-400 resize-none outline-none"
+                                className="w-full px-3 py-2.5 text-xs text-[var(--tc-subtle)] placeholder-gray-400 resize-none outline-none"
                             />
                         </div>
 
                         {/* Question Type label + input */}
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-sm font-bold text-gray-800">Question Type</label>
+                            <label className="text-sm font-bold text-[var(--tc-ink)]">Question Type</label>
                             <input
                                 type="text"
                                 value={newQuestionType}
                                 onChange={e => setNewQuestionType(e.target.value)}
                                 placeholder="e.g Multiple choice"
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 outline-none focus:ring-2"
+                                className="w-full border border-[var(--tc-line)] rounded-lg px-3 py-2.5 text-sm text-[var(--tc-muted)] placeholder-gray-400 outline-none focus:ring-2"
                                 style={{ "--tw-ring-color": `${BRAND}30` } as React.CSSProperties}
                             />
                         </div>

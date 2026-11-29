@@ -48,20 +48,21 @@ export default function CountdownBanner({ endsAt, serverOffsetMs, onEnded, class
 
   return (
     <div
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums transition-colors ${
+      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors sm:text-sm ${
         isCritical
-          ? "bg-red-100 text-red-700"
+          ? "border-red-200 bg-red-100 text-red-700"
           : isWarning
-            ? "bg-amber-100 text-amber-800"
-            : "bg-slate-100 text-slate-700"
+            ? "border-amber-200 bg-amber-100 text-amber-800"
+            : "border-slate-200 bg-slate-100 text-slate-700"
       } ${className ?? ""}`}
       role="timer"
       aria-live="polite"
     >
-      <Clock className="size-4" />
+      <Clock className="size-3.5 sm:size-4" />
       {formatRemaining(secondsRemaining)}
-      {isWarning && <span className="font-normal">· wrapping up soon</span>}
-      {isCritical && <span className="font-normal">· ending very soon</span>}
+      {isWarning && <span className="hidden font-normal xl:inline">· wrapping up soon</span>}
+      {isCritical && secondsRemaining > 0 && <span className="hidden font-normal xl:inline">· ending very soon</span>}
+      {secondsRemaining <= 0 && <span className="font-normal">· ended</span>}
     </div>
   );
 }

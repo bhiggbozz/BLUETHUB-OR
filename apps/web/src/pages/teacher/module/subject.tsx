@@ -16,10 +16,11 @@ import {
   XCircle,
   Clock,
   GraduationCap,
-  Menu,
+  BookOpen,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { TeacherPageHeader } from "../component/ui/primitives";
+import { FormSelect } from "@/component/shared/form-select";
 
 // ── Shared types ─────────────────────────────────────────────────────────────
 interface SubjectInfo {
@@ -77,7 +78,7 @@ const normalizeStudent = (s: any): ModuleStudent => ({
 });
 
 const scoreColor = (val: number | null | undefined) => {
-  if (val == null) return "text-gray-400";
+  if (val == null) return "text-[var(--tc-subtle)]";
   return val >= 50 ? "text-green-600" : "text-red-600";
 };
 
@@ -195,8 +196,6 @@ const ModuleSubject = () => {
   const [performance, setPerformance] = useState<StudentQuizPerformanceScopedDto | null>(null);
   const [loadingPerformance, setLoadingPerformance] = useState(false);
   const [performanceError, setPerformanceError] = useState("");
- const outletContext = useOutletContext<{ openMobileNav?: () => void } | null>();
-  const openMobileNav = outletContext?.openMobileNav ?? (() => {});
 
   useEffect(() => {
     setPerformance(null);
@@ -235,54 +234,45 @@ const ModuleSubject = () => {
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        <Menu className="lg:hidden  w-5 h-5 text-black inline" onClick={openMobileNav} />
-        {/* Header */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-6">
-          <h1 className="text-base font-semibold text-[#292382]">Student Quiz Performance</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            View how a student is performing on quizzes for a subject, or drill into a single subtopic.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 mt-4">
+    <div>
+      <TeacherPageHeader
+        eyebrow="My classroom"
+        title="Subject performance"
+        description="See how a student is doing on quizzes in one subject, or drill into a single subtopic."
+        icon={BookOpen}
+      />
+      <div className="space-y-5">
+        <div className="tc-card p-4 sm:p-5">
+          <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
-              <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Class</label>
-              <select
+              <label className="tc-eyebrow">Class</label>
+              <FormSelect
                 value={selectedClassroomId}
-                onChange={(e) => setSelectedClassroomId(e.target.value)}
-                className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none"
-              >
-                {classrooms.map((c) => (
-                  <option key={c.classroomId} value={c.classroomId}>
-                    {c.className}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSelectedClassroomId}
+                placeholder="Select classroom"
+                options={classrooms.map((c) => ({ value: String(c.classroomId), label: c.className }))}
+                className="mt-1.5 h-11 rounded-xl border-[var(--tc-line)] text-[var(--tc-ink)] focus:border-[var(--tc-brand)]/50 focus:ring-2 focus:ring-[var(--tc-brand)]/15"
+              />
             </div>
             <div className="flex-1">
-              <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Subject</label>
-              <select
+              <label className="tc-eyebrow">Subject</label>
+              <FormSelect
                 value={selectedSubjectId}
-                onChange={(e) => setSelectedSubjectId(e.target.value)}
-                className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none"
-              >
-                {availableSubjects.map((s) => (
-                  <option key={s.subjectId} value={s.subjectId}>
-                    {s.subjectName}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSelectedSubjectId}
+                placeholder="Select subject"
+                options={availableSubjects.map((s) => ({ value: String(s.subjectId), label: s.subjectName }))}
+                className="mt-1.5 h-11 rounded-xl border-[var(--tc-line)] text-[var(--tc-ink)] focus:border-[var(--tc-brand)]/50 focus:ring-2 focus:ring-[var(--tc-brand)]/15"
+              />
             </div>
           </div>
 
           {/* Scope toggle */}
-          <div className="mt-4 inline-flex items-center gap-1 bg-gray-100 rounded-full p-1">
+          <div className="mt-4 inline-flex items-center gap-1 bg-[var(--tc-brand-softer)] rounded-full p-1">
             <button
               type="button"
               onClick={() => setScope("subject")}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                scope === "subject" ? "bg-[#292382] text-white shadow-sm" : "text-gray-500 hover:text-[#292382]"
+                scope === "subject" ? "bg-[var(--tc-brand)] text-white shadow-sm" : "text-[var(--tc-subtle)] hover:text-[var(--tc-brand)]"
               }`}
             >
               By Subject
@@ -291,7 +281,7 @@ const ModuleSubject = () => {
               type="button"
               onClick={() => setScope("subtopic")}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                scope === "subtopic" ? "bg-[#292382] text-white shadow-sm" : "text-gray-500 hover:text-[#292382]"
+                scope === "subtopic" ? "bg-[var(--tc-brand)] text-white shadow-sm" : "text-[var(--tc-subtle)] hover:text-[var(--tc-brand)]"
               }`}
             >
               By Subtopic
@@ -302,73 +292,63 @@ const ModuleSubject = () => {
           {scope === "subtopic" && (
             <div className="flex flex-col sm:flex-row gap-3 mt-3">
               <div className="flex-1">
-                <label className="flex items-center gap-1.5 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                <label className="tc-eyebrow flex items-center gap-1.5">
                   Topic
-                  {loadingTopics && <Loader2 className="w-3 h-3 animate-spin text-[#292382]" />}
+                  {loadingTopics && <Loader2 className="w-3 h-3 animate-spin text-[var(--tc-brand)]" />}
                 </label>
-                <select
+                <FormSelect
                   value={selectedTopicId}
-                  onChange={(e) => setSelectedTopicId(e.target.value)}
+                  onValueChange={setSelectedTopicId}
                   disabled={loadingTopics || topics.length === 0}
-                  className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none disabled:opacity-50"
-                >
-                  {topics.length === 0 && <option>{loadingTopics ? "Loading topics..." : "No topics found"}</option>}
-                  {topics.map((t) => (
-                    <option key={t.topicId} value={t.topicId}>
-                      {t.topicName}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={loadingTopics ? "Loading topics..." : topics.length === 0 ? "No topics found" : "Select topic"}
+                  options={topics.map((t) => ({ value: String(t.topicId), label: t.topicName }))}
+                  className="mt-1.5 h-11 rounded-xl border-[var(--tc-line)] text-[var(--tc-ink)] focus:border-[var(--tc-brand)]/50 focus:ring-2 focus:ring-[var(--tc-brand)]/15"
+                />
               </div>
               <div className="flex-1">
-                <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Subtopic</label>
-                <select
+                <label className="tc-eyebrow">Subtopic</label>
+                <FormSelect
                   value={selectedSubTopicId}
-                  onChange={(e) => setSelectedSubTopicId(e.target.value)}
+                  onValueChange={setSelectedSubTopicId}
                   disabled={loadingTopics || subtopics.length === 0}
-                  className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none disabled:opacity-50"
-                >
-                  {subtopics.length === 0 && <option>{loadingTopics ? "Loading subtopics..." : "No subtopics found"}</option>}
-                  {subtopics.map((s) => (
-                    <option key={s.subTopicId} value={s.subTopicId}>
-                      {s.subTopicName}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={loadingTopics ? "Loading subtopics..." : subtopics.length === 0 ? "No subtopics found" : "Select subtopic"}
+                  options={subtopics.map((s) => ({ value: String(s.subTopicId), label: s.subTopicName }))}
+                  className="mt-1.5 h-11 rounded-xl border-[var(--tc-line)] text-[var(--tc-ink)] focus:border-[var(--tc-brand)]/50 focus:ring-2 focus:ring-[var(--tc-brand)]/15"
+                />
               </div>
             </div>
           )}
         </div>
 
         {/* Student picker */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-gray-100">
+        <div className="tc-card overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-[var(--tc-line)]">
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
               <input
                 type="text"
                 placeholder="Search students..."
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-2.5 text-sm border border-[var(--tc-line-strong)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--tc-brand)]/20 focus:border-transparent"
               />
             </div>
           </div>
 
           {loadingStudents ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-gray-400">
+            <div className="flex items-center justify-center gap-2 py-10 text-[var(--tc-subtle)]">
               <Loader2 className="w-5 h-5 animate-spin" />
               <span className="text-sm">Loading students...</span>
             </div>
           ) : filteredStudents.length === 0 ? (
             <div className="py-10 text-center">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
-                <GraduationCap className="w-6 h-6 text-gray-400" />
+              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[var(--tc-brand-softer)] flex items-center justify-center">
+                <GraduationCap className="w-6 h-6 text-[var(--tc-subtle)]" />
               </div>
-              <p className="text-sm text-gray-400 font-medium">No students found in this class.</p>
+              <p className="text-sm text-[var(--tc-subtle)] font-medium">No students found in this class.</p>
             </div>
           ) : (
-            <div className="max-h-56 overflow-y-auto divide-y divide-gray-100">
+            <div className="max-h-56 overflow-y-auto divide-y divide-[var(--tc-line)]">
               {filteredStudents.map((student) => {
                 const isSelected = selectedStudentId === student.id;
                 return (
@@ -377,24 +357,24 @@ const ModuleSubject = () => {
                     type="button"
                     onClick={() => setSelectedStudentId(student.id)}
                     className={`w-full flex items-center gap-3 px-4 sm:px-5 py-3 text-left transition-colors ${
-                      isSelected ? "bg-[#292382]/5" : "hover:bg-gray-50/80"
+                      isSelected ? "bg-[var(--tc-brand)]/5" : "hover:bg-[var(--tc-sunken)]/80"
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#292382] to-[#3D36A8] flex items-center justify-center text-white text-[11px] font-bold shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--tc-brand)] to-[var(--tc-brand-hover)] flex items-center justify-center text-white text-[11px] font-bold shrink-0">
                       {student.firstName?.[0]}
                       {student.lastName?.[0]}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold truncate ${isSelected ? "text-[#292382]" : "text-gray-700"}`}>
+                      <p className={`text-sm font-semibold truncate ${isSelected ? "text-[var(--tc-brand)]" : "text-[var(--tc-muted)]"}`}>
                         {student.firstName} {student.lastName}
                       </p>
-                      <p className="text-[11px] text-gray-400 truncate">{student.userName}</p>
+                      <p className="text-[11px] text-[var(--tc-subtle)] truncate">{student.userName}</p>
                     </div>
                     {isSelected && loadingPerformance && (
-                      <Loader2 className="w-4 h-4 text-[#292382] shrink-0 animate-spin" />
+                      <Loader2 className="w-4 h-4 text-[var(--tc-brand)] shrink-0 animate-spin" />
                     )}
                     {isSelected && !loadingPerformance && (
-                      <CheckCircle2 className="w-4 h-4 text-[#292382] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--tc-brand)] shrink-0" />
                     )}
                   </button>
                 );
@@ -408,8 +388,8 @@ const ModuleSubject = () => {
           <div className="space-y-4">
             {loadingPerformance && (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
-                <span className="text-sm text-gray-400">Loading performance data...</span>
+                <Loader2 className="w-7 h-7 animate-spin text-[var(--tc-brand)]" />
+                <span className="text-sm text-[var(--tc-subtle)]">Loading performance data...</span>
               </div>
             )}
 
@@ -421,46 +401,46 @@ const ModuleSubject = () => {
 
             {!loadingPerformance && !performanceError && performance && (
               <>
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-6">
-                  <p className="text-sm font-semibold text-[#292382]">
+                <div className="tc-card p-4 sm:p-6">
+                  <p className="text-sm font-semibold text-[var(--tc-brand)]">
                     {selectedStudent ? `${selectedStudent.firstName} ${selectedStudent.lastName}` : performance.studentName}
                   </p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
+                  <p className="text-[11px] text-[var(--tc-subtle)] mt-0.5">
                     {scope === "subject"
                       ? performance.subjectName
                       : `${performance.subTopicName || "Subtopic"} · ${performance.subjectName}`}
                   </p>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-                    <div className="bg-gray-50 rounded-xl border border-gray-200/80 p-3 text-center">
+                    <div className="bg-[var(--tc-sunken)] rounded-xl border border-[var(--tc-line)]/80 p-3 text-center">
                       <div className="flex items-center justify-center gap-1.5 mb-1">
-                        <BarChart3 className="w-3.5 h-3.5 text-gray-400" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Quizzes</p>
+                        <BarChart3 className="w-3.5 h-3.5 text-[var(--tc-subtle)]" />
+                        <p className="text-[11px] text-[var(--tc-subtle)] font-medium uppercase tracking-wider">Quizzes</p>
                       </div>
-                      <p className="text-base font-bold text-[#292382]">{performance.totalQuizzes}</p>
+                      <p className="text-base font-bold text-[var(--tc-brand)]">{performance.totalQuizzes}</p>
                     </div>
-                    <div className="bg-gray-50 rounded-xl border border-gray-200/80 p-3 text-center">
+                    <div className="bg-[var(--tc-sunken)] rounded-xl border border-[var(--tc-line)]/80 p-3 text-center">
                       <div className="flex items-center justify-center gap-1.5 mb-1">
-                        <Target className="w-3.5 h-3.5 text-gray-400" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Avg Score</p>
+                        <Target className="w-3.5 h-3.5 text-[var(--tc-subtle)]" />
+                        <p className="text-[11px] text-[var(--tc-subtle)] font-medium uppercase tracking-wider">Avg Score</p>
                       </div>
                       <p className={`text-base font-bold ${scoreColor(performance.averageScorePercent)}`}>
                         {fmtScore(performance.averageScorePercent)}
                       </p>
                     </div>
-                    <div className="bg-gray-50 rounded-xl border border-gray-200/80 p-3 text-center">
+                    <div className="bg-[var(--tc-sunken)] rounded-xl border border-[var(--tc-line)]/80 p-3 text-center">
                       <div className="flex items-center justify-center gap-1.5 mb-1">
-                        <ClipboardCheck className="w-3.5 h-3.5 text-gray-400" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Pass Rate</p>
+                        <ClipboardCheck className="w-3.5 h-3.5 text-[var(--tc-subtle)]" />
+                        <p className="text-[11px] text-[var(--tc-subtle)] font-medium uppercase tracking-wider">Pass Rate</p>
                       </div>
                       <p className={`text-base font-bold ${scoreColor(performance.passRate)}`}>
                         {fmtScore(performance.passRate)}
                       </p>
                     </div>
-                    <div className="bg-gray-50 rounded-xl border border-gray-200/80 p-3 text-center">
+                    <div className="bg-[var(--tc-sunken)] rounded-xl border border-[var(--tc-line)]/80 p-3 text-center">
                       <div className="flex items-center justify-center gap-1.5 mb-1">
                         <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Best</p>
+                        <p className="text-[11px] text-[var(--tc-subtle)] font-medium uppercase tracking-wider">Best</p>
                       </div>
                       <p className={`text-base font-bold ${scoreColor(performance.bestScorePercent)}`}>
                         {fmtScore(performance.bestScorePercent)}
@@ -468,35 +448,35 @@ const ModuleSubject = () => {
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-gray-400 mt-3">
+                  <p className="text-[11px] text-[var(--tc-subtle)] mt-3">
                     {performance.completedAttempts} completed · {performance.inProgressAttempts} in progress ·{" "}
                     {performance.totalAttempts} total attempts
                   </p>
                 </div>
 
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden">
-                  <div className="px-4 sm:px-5 py-3 border-b border-gray-100">
-                    <h2 className="text-sm font-semibold text-[#292382]">Quizzes</h2>
+                <div className="tc-card overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3 border-b border-[var(--tc-line)]">
+                    <h2 className="text-sm font-semibold text-[var(--tc-brand)]">Quizzes</h2>
                   </div>
 
                   {sortedQuizzes.length === 0 ? (
                     <div className="py-12 text-center">
-                      <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
-                        <Clock className="w-6 h-6 text-gray-400" />
+                      <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[var(--tc-brand-softer)] flex items-center justify-center">
+                        <Clock className="w-6 h-6 text-[var(--tc-subtle)]" />
                       </div>
-                      <p className="text-sm text-gray-400 font-medium">
+                      <p className="text-sm text-[var(--tc-subtle)] font-medium">
                         No quiz attempts found for this {scope === "subject" ? "subject" : "subtopic"} yet.
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-gray-100">
+                    <div className="divide-y divide-[var(--tc-line)]">
                       {sortedQuizzes.map((q) => (
                         <div key={q.attemptId} className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-[#292382] truncate">
+                            <p className="text-sm font-medium text-[var(--tc-brand)] truncate">
                               {q.lessonTitle || `Quiz ${q.quizCode}`}
                             </p>
-                            <p className="text-[11px] text-gray-500 truncate">
+                            <p className="text-[11px] text-[var(--tc-subtle)] truncate">
                               {q.subjectName}
                               {q.classroomName ? ` · ${q.classroomName}` : ""}
                               {q.attemptCount ? ` · ${q.attemptCount} attempt${q.attemptCount !== 1 ? "s" : ""}` : ""}
@@ -505,8 +485,8 @@ const ModuleSubject = () => {
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                                STATUS_STYLES[q.latestStatus] ?? "bg-gray-50 text-gray-500 border-gray-200"
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                STATUS_STYLES[q.latestStatus] ?? "bg-[var(--tc-sunken)] text-[var(--tc-subtle)] border-[var(--tc-line)]"
                               }`}
                             >
                               {q.latestStatus}

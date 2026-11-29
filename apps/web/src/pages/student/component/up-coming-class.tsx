@@ -25,7 +25,7 @@ const UpcomingClass = () => {
           </h2>
             <p className="mt-0.5 text-xs text-slate-500">Your next scheduled sessions.</p>
           </div>
-          <button type="button" className="rounded-full bg-[#eef2ff] px-3 py-1 text-xs font-semibold text-[#4F61E8] transition-colors hover:bg-[#e0e7ff]">View all</button>
+          <button type="button" className="rounded-full bg-[#eef2ff] px-3 py-1 text-xs font-semibold text-[var(--st-brand-fg)] transition-colors hover:bg-[#e0e7ff]">View all</button>
         </div>
         <section className="px-4 py-3">
           <div className="space-y-2">

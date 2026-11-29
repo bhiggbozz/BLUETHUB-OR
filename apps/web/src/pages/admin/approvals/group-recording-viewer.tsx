@@ -154,6 +154,8 @@ const GroupRecordingViewer = () => {
             .map((s) => ({ timestampMs: s.timestampMs, toBoard: s.toBoard }))
             .sort((a, b) => a.timestampMs - b.timestampMs),
           recordedBoardDimensions: boardDims,
+          coordSpace: manifest.coordSpace,
+          boardAspectRatio: manifest.boardAspectRatio,
         };
 
         localStorage.setItem("currentBatches", JSON.stringify(actions));

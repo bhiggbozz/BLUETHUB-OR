@@ -143,21 +143,21 @@ function HeaderIcon({ status }: { status: Approval["status"] }) {
 // ── Media file row ────────────────────────────────────────────────────────────
 function MediaFileRow({ name, url }: { name: string; url: string }) {
   return (
-    <div className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 bg-white">
+    <div className="flex items-center gap-2 border border-[var(--tc-line)] rounded-lg px-3 py-2 bg-white">
       <FileText className="w-4 h-4 text-red-500 shrink-0" />
-      <span className="flex-1 text-xs text-gray-600 truncate">{name}</span>
+      <span className="flex-1 text-xs text-[var(--tc-muted)] truncate">{name}</span>
       {url ? (
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
           title={`Open ${name}`}
-          className="text-gray-400 hover:text-gray-600 transition-colors"
+          className="text-[var(--tc-subtle)] hover:text-[var(--tc-ink)] transition-colors"
         >
           <Download className="w-3.5 h-3.5" />
         </a>
       ) : (
-        <Download className="w-3.5 h-3.5 text-gray-200" aria-hidden="true" />
+        <Download className="w-3.5 h-3.5 text-[var(--tc-line-strong)]" aria-hidden="true" />
       )}
     </div>
   );
@@ -173,7 +173,7 @@ function ContentMediaItem({ media, onPreview }: { media: GroupContentDetail["med
       <button
         type="button"
         onClick={() => onPreview(media.cloudinaryUrl, label)}
-        className="block rounded-lg overflow-hidden border border-gray-200 hover:opacity-90 transition-opacity"
+        className="block rounded-lg overflow-hidden border border-[var(--tc-line)] hover:opacity-90 transition-opacity"
         title={label}
       >
         <img src={media.cloudinaryUrl} alt={label} className="w-full h-32 object-cover" />
@@ -182,14 +182,14 @@ function ContentMediaItem({ media, onPreview }: { media: GroupContentDetail["med
   }
   if (type.includes("video")) {
     return (
-      <div className="rounded-lg overflow-hidden border border-gray-200 bg-black">
+      <div className="rounded-lg overflow-hidden border border-[var(--tc-line)] bg-black">
         <video src={media.cloudinaryUrl} controls className="w-full max-h-56" />
       </div>
     );
   }
   if (type.includes("audio")) {
     return (
-      <div className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 bg-white">
+      <div className="flex items-center gap-2 border border-[var(--tc-line)] rounded-lg px-3 py-2 bg-white">
         <FileAudio className="w-4 h-4 text-blue-500 shrink-0" />
         <audio src={media.cloudinaryUrl} controls className="flex-1 h-8 min-w-0" />
       </div>
@@ -218,11 +218,11 @@ function BoardThumbnail({ media, number, onPreview }: { media: GroupContentDetai
     <button
       type="button"
       onClick={() => onPreview(media.cloudinaryUrl, `Board ${number}`)}
-      className="block rounded-lg overflow-hidden border border-gray-200 hover:opacity-90 transition-opacity"
+      className="block rounded-lg overflow-hidden border border-[var(--tc-line)] hover:opacity-90 transition-opacity"
       title={`Board ${number}`}
     >
       <img src={media.cloudinaryUrl} alt={`Board ${number}`} className="w-full h-32 object-cover bg-white" />
-      <p className="text-[11px] font-semibold text-gray-600 text-center py-1 bg-gray-50 border-t border-gray-100">
+      <p className="text-[11px] font-semibold text-[var(--tc-muted)] text-center py-1 bg-[var(--tc-sunken)] border-t border-[var(--tc-line)]">
         Board {number}
       </p>
     </button>
@@ -256,8 +256,8 @@ function InfoGrid({ items }: { items: { label: string; value: string }[] }) {
     <div className="grid grid-cols-2 gap-x-6 gap-y-4">
       {items.map(({ label, value }) => (
         <div key={label}>
-          <p className="text-xs text-gray-400 mb-0.5">{label}</p>
-          <p className="text-sm font-semibold text-gray-800">{value}</p>
+          <p className="text-xs text-[var(--tc-subtle)] mb-0.5">{label}</p>
+          <p className="text-sm font-semibold text-[var(--tc-ink)]">{value}</p>
         </div>
       ))}
     </div>
@@ -386,20 +386,20 @@ function StepReview({
   return (
     <>
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
+      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-[var(--tc-line)]">
         <div className="flex items-start gap-3 min-w-0">
           <HeaderIcon status={approval.status} />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-gray-900 truncate">
+            <p className="text-sm font-bold text-[var(--tc-ink)] truncate">
               {title}
             </p>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-[var(--tc-subtle)] mt-0.5">
               {[approval.requestedByName, subjectName, className, payload.Term].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>
-        <button onClick={onClose} className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors shrink-0">
-          <X className="w-3.5 h-3.5 text-gray-500" />
+        <button onClick={onClose} className="w-7 h-7 rounded-full bg-[var(--tc-sunken)] flex items-center justify-center hover:bg-[var(--tc-line)] transition-colors shrink-0">
+          <X className="w-3.5 h-3.5 text-[var(--tc-muted)]" />
         </button>
       </div>
 
@@ -431,7 +431,7 @@ function StepReview({
 
         {/* Group content: loading the full submission (real media + recording owner) */}
         {isSubmitGroupContent && loadingDetail && (
-          <div className="flex items-center gap-2 text-gray-400 py-2">
+          <div className="flex items-center gap-2 text-[var(--tc-subtle)] py-2">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-xs">Loading full submission...</span>
           </div>
@@ -448,8 +448,8 @@ function StepReview({
 
         {/* Group content: real description, once fetched */}
         {useDetailMedia && contentDetail!.description && (
-          <p className="text-xs text-gray-600 bg-gray-50 rounded-xl p-3">
-            <span className="font-medium text-gray-700">Description: </span>
+          <p className="text-xs text-[var(--tc-muted)] bg-[var(--tc-sunken)] rounded-xl p-3">
+            <span className="font-medium text-[var(--tc-ink)]">Description: </span>
             {contentDetail!.description}
           </p>
         )}
@@ -458,8 +458,8 @@ function StepReview({
             as their own labeled section, not lumped in with other media. */}
         {useDetailMedia && boardSnapshots.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-              <LayoutGrid className="w-3.5 h-3.5 text-gray-400" />
+            <p className="text-sm font-semibold text-[var(--tc-ink)] flex items-center gap-1.5">
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--tc-subtle)]" />
               Boards ({boardSnapshots.length})
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -478,7 +478,7 @@ function StepReview({
         {/* Group content: real, openable media (image/video/audio inline, others as a link) */}
         {useDetailMedia && otherMedia.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-[var(--tc-ink)]">
               Upload Media ({otherMedia.length} {otherMedia.length === 1 ? "File" : "Files"})
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -497,7 +497,7 @@ function StepReview({
             whose detail hasn't loaded yet / failed to load */}
         {!useDetailMedia && mediaFiles.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-[var(--tc-ink)]">
               Upload Media ({mediaFiles.length} {mediaFiles.length === 1 ? "File" : "Files"})
             </p>
             {mediaFiles.map((f: Record<string, unknown>, i: number) => {
@@ -509,33 +509,33 @@ function StepReview({
 
         {/* Lesson Objectives */}
         {payload.LessonObjectives && (
-          <div className="bg-gray-50 rounded-xl p-4 space-y-1">
-            <p className="text-xs font-semibold text-gray-600">Lesson objectives</p>
-            <p className="text-xs text-gray-500 leading-relaxed">{payload.LessonObjectives}</p>
+          <div className="bg-[var(--tc-sunken)] rounded-xl p-4 space-y-1">
+            <p className="text-xs font-semibold text-[var(--tc-muted)]">Lesson objectives</p>
+            <p className="text-xs text-[var(--tc-muted)] leading-relaxed">{payload.LessonObjectives}</p>
           </div>
         )}
 
         {/* Lesson Notes */}
         {payload.LessonNotes && (
-          <div className="bg-gray-50 rounded-xl p-4 space-y-1">
-            <p className="text-xs font-semibold text-gray-600">Lesson Notes</p>
-            <p className="text-xs text-gray-500 leading-relaxed">{payload.LessonNotes}</p>
+          <div className="bg-[var(--tc-sunken)] rounded-xl p-4 space-y-1">
+            <p className="text-xs font-semibold text-[var(--tc-muted)]">Lesson Notes</p>
+            <p className="text-xs text-[var(--tc-muted)] leading-relaxed">{payload.LessonNotes}</p>
           </div>
         )}
 
         {/* Description — non-group-content, or group content before detail loads */}
         {!useDetailMedia && payload.description && (
-          <p className="text-xs text-gray-600 bg-gray-50 rounded-xl p-3">
-            <span className="font-medium text-gray-700">Description: </span>
+          <p className="text-xs text-[var(--tc-muted)] bg-[var(--tc-sunken)] rounded-xl p-3">
+            <span className="font-medium text-[var(--tc-ink)]">Description: </span>
             {payload.description}
           </p>
         )}
 
         {/* Aim */}
         {payload.aim && (
-          <div className="bg-gray-50 rounded-xl p-4 space-y-1">
-            <p className="text-xs font-semibold text-gray-600">Lesson Aim</p>
-            <p className="text-xs text-gray-500 leading-relaxed">{payload.aim}</p>
+          <div className="bg-[var(--tc-sunken)] rounded-xl p-4 space-y-1">
+            <p className="text-xs font-semibold text-[var(--tc-muted)]">Lesson Aim</p>
+            <p className="text-xs text-[var(--tc-muted)] leading-relaxed">{payload.aim}</p>
           </div>
         )}
 
@@ -555,7 +555,7 @@ function StepReview({
           )}
           <span className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border ${hasRecording
             ? "bg-green-50 text-green-600 border-green-100"
-            : "bg-gray-50 text-gray-400 border-gray-100"
+            : "bg-[var(--tc-sunken)] text-[var(--tc-subtle)] border-[var(--tc-line)]"
             }`}>
             {hasRecording ? "🎥 Has Recording" : "🎥 No Recording"}
           </span>
@@ -571,7 +571,7 @@ function StepReview({
               const prefix = window.location.pathname.startsWith("/admin") ? "/admin" : "/teacher";
               navigate(`${prefix}/approvals/recording/${detailGroupId}/${detailContentId}`);
             }}
-            className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-[#292382] hover:bg-[#292382]/90 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-[var(--tc-brand)] hover:bg-[var(--tc-brand-hover)] rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <PlayCircle className="w-4 h-4" />
             {loadingDetail ? "Loading recording..." : "Watch Board Recording"}
@@ -580,11 +580,11 @@ function StepReview({
       </div>
 
       {/* Footer */}
-      <div className="px-5 pb-5 pt-4 border-t border-gray-100 shrink-0">
+      <div className="px-5 pb-5 pt-4 border-t border-[var(--tc-line)] shrink-0">
         {isPending ? (
           <div className="flex gap-2">
             <button onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors">
+              className="px-5 py-2.5 rounded-xl border border-[var(--tc-line)] text-sm font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] transition-colors">
               Close
             </button>
             <button onClick={onReject} disabled={responding}
@@ -601,7 +601,7 @@ function StepReview({
           </div>
         ) : (
           <button onClick={onClose}
-            className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors">
+            className="px-5 py-2.5 rounded-xl border border-[var(--tc-line)] text-sm font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] transition-colors">
             Close
           </button>
         )}
@@ -646,31 +646,31 @@ function StepReject({
   return (
     <>
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
+      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-[var(--tc-line)]">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
             <AlertCircle className="w-4 h-4 text-red-500" />
           </div>
           <div>
-            <p className="text-sm font-bold text-gray-900">Reject lesson submission</p>
-            <p className="text-xs text-gray-400 mt-0.5">Provide a reason and feedback for the teacher</p>
+            <p className="text-sm font-bold text-[var(--tc-ink)]">Reject lesson submission</p>
+            <p className="text-xs text-[var(--tc-subtle)] mt-0.5">Provide a reason and feedback for the teacher</p>
           </div>
         </div>
-        <button onClick={onClose} className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors shrink-0">
-          <X className="w-3.5 h-3.5 text-gray-500" />
+        <button onClick={onClose} className="w-7 h-7 rounded-full bg-[var(--tc-sunken)] flex items-center justify-center hover:bg-[var(--tc-line)] transition-colors shrink-0">
+          <X className="w-3.5 h-3.5 text-[var(--tc-muted)]" />
         </button>
       </div>
 
       {/* Body */}
       <div className="p-5 space-y-5 overflow-y-auto flex-1">
         {/* Lesson context pill */}
-        <div className="flex items-start gap-3 bg-gray-50 rounded-xl px-4 py-3">
+        <div className="flex items-start gap-3 bg-[var(--tc-sunken)] rounded-xl px-4 py-3">
           <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
             <BookOpen className="w-3.5 h-3.5 text-orange-500" />
           </div>
           <div>
-            <p className="text-sm font-bold text-gray-800">{title}</p>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-sm font-bold text-[var(--tc-ink)]">{title}</p>
+            <p className="text-xs text-[var(--tc-subtle)] mt-0.5">
               {[approval.requestedByName, subjectName, className, payload.Term].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -678,7 +678,7 @@ function StepReject({
 
         {/* Rejection reason */}
         <div className="space-y-2">
-          <label className="text-xs font-bold text-gray-700">
+          <label className="text-xs font-bold text-[var(--tc-ink)]">
             Rejection reason<span className="text-red-400">*</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -687,13 +687,13 @@ function StepReject({
                 key={r}
                 onClick={() => setSelectedReason(r)}
                 className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-medium text-left transition-all ${selectedReason === r
-                  ? "border-[#4F61E8] bg-indigo-50 text-[#4F61E8]"
-                  : "border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50"
+                  ? "border-[var(--tc-brand)] bg-indigo-50 text-[var(--tc-brand)]"
+                  : "border-[var(--tc-line)] text-[var(--tc-muted)] hover:border-[var(--tc-line-strong)] hover:bg-[var(--tc-sunken)]"
                   }`}
               >
-                <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${selectedReason === r ? "border-[#4F61E8]" : "border-gray-300"
+                <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${selectedReason === r ? "border-[var(--tc-brand)]" : "border-[var(--tc-line-strong)]"
                   }`}>
-                  {selectedReason === r && <div className="w-1.5 h-1.5 rounded-full bg-[#4F61E8]" />}
+                  {selectedReason === r && <div className="w-1.5 h-1.5 rounded-full bg-[var(--tc-brand)]" />}
                 </div>
                 {r}
               </button>
@@ -703,7 +703,7 @@ function StepReject({
 
         {/* Feedback textarea */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-gray-700">
+          <label className="text-xs font-bold text-[var(--tc-ink)]">
             Feedback To Teacher<span className="text-red-400">*</span>
           </label>
           <div className="relative">
@@ -712,38 +712,38 @@ function StepReject({
               onChange={(e) => setFeedback(e.target.value.slice(0, 500))}
               placeholder="Write a specific feedback to the teacher he/she can know what to fix and resubmit"
               rows={4}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-xs text-gray-700 resize-none focus:outline-none focus:ring-2 focus:ring-[#4F61E8]/20 focus:border-[#4F61E8] transition placeholder:text-gray-300"
+              className="w-full border border-[var(--tc-line)] rounded-xl px-3 py-2.5 text-xs text-[var(--tc-ink)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--tc-brand)]/20 focus:border-[var(--tc-brand)] transition placeholder:text-[var(--tc-subtle)]"
             />
             <div className="flex items-center justify-between px-1 mt-1">
-              <p className="text-[10px] text-gray-400">Be clear and constructive</p>
-              <p className="text-[10px] text-gray-400">{feedback.length}/500</p>
+              <p className="text-[11px] text-[var(--tc-subtle)]">Be clear and constructive</p>
+              <p className="text-[11px] text-[var(--tc-subtle)]">{feedback.length}/500</p>
             </div>
           </div>
         </div>
 
         {/* Notify toggle */}
-        <div className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
+        <div className="flex items-center justify-between bg-[var(--tc-sunken)] border border-[var(--tc-line)] rounded-xl px-4 py-3">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setNotifyEmail((v) => !v)}
-              className={`relative w-10 h-5.5 rounded-full transition-colors ${notifyEmail ? "bg-[#4F61E8]" : "bg-gray-300"}`}
+              className={`relative w-10 h-5.5 rounded-full transition-colors ${notifyEmail ? "bg-[var(--tc-brand)]" : "bg-[var(--tc-line-strong)]"}`}
               style={{ height: "22px" }}
             >
               <div className={`absolute top-[3px] w-4 h-4 rounded-full bg-white shadow transition-all ${notifyEmail ? "left-[22px]" : "left-0.5"}`} />
             </button>
             <div>
-              <p className="text-xs font-semibold text-gray-700">Notify teacher via email</p>
-              <p className="text-[10px] text-gray-400">{approval.requestedByName} will receive this feedback by email</p>
+              <p className="text-xs font-semibold text-[var(--tc-ink)]">Notify teacher via email</p>
+              <p className="text-[11px] text-[var(--tc-subtle)]">{approval.requestedByName} will receive this feedback by email</p>
             </div>
           </div>
-          <Mail className="w-4 h-4 text-gray-400" />
+          <Mail className="w-4 h-4 text-[var(--tc-subtle)]" />
         </div>
       </div>
 
       {/* Footer */}
-      <div className="px-5 pb-5 pt-4 border-t border-gray-100 flex gap-2 shrink-0">
+      <div className="px-5 pb-5 pt-4 border-t border-[var(--tc-line)] flex gap-2 shrink-0">
         <button onClick={onBack}
-          className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors">
+          className="px-5 py-2.5 rounded-xl border border-[var(--tc-line)] text-sm font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] transition-colors">
           Cancel
         </button>
         <button

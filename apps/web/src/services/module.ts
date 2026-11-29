@@ -25,9 +25,10 @@ export interface ModuleSubject {
 const headers = { "X-Tenant-ID": getTenantFromUrl() };
 
 export const moduleService = {
-  getAllStudents: () =>
+  /** One page of students (roleId 0). Callers that need everyone loop over pages. */
+  getAllStudents: (pageNumber = 1, pageSize = 200) =>
     API.get<TResponse<ModuleStudent[]>>("/api/User/GetUsersByRole", {
-      params: { roleId: 0, pageNumber: 1, pageSize: 200 },
+      params: { roleId: 0, pageNumber, pageSize },
       headers,
     }),
 

@@ -1,5 +1,4 @@
 import Downloadbtn from "@/assets/svg/downloadv.svg?react";
-import Chatroom from "@/assets/svg/Chatroom.svg?react";
 import Settings from "@/assets/svg/Qsettings.svg?react";
 const QuickAction = () => {
   const actions = [
@@ -7,28 +6,21 @@ const QuickAction = () => {
       label: "Download Recorded Session",
       icon: Downloadbtn,
       iconClassName: "text-[#319F43]",
-      cardClassName: "from-[#edfdf1] to-white",
+      cardClassName: "from-[#edfdf1] to-[var(--st-surface)]",
       link: "/student/download-recorded-session",
     },
     {
       label: "Download Media (PDF, MP4)",
       icon: Downloadbtn,
       iconClassName: "text-[#6C30D4]",
-      cardClassName: "from-[#f6efff] to-white",
+      cardClassName: "from-[#f6efff] to-[var(--st-surface)]",
       link: "/student/download-media",
-    },
-    {
-      label: "Chatroom",
-      icon: Chatroom,
-      iconClassName: "text-[#dd9b16]",
-      cardClassName: "from-[#fff8e8] to-white",
-      link: "/student/Discussion-Forum",
     },
     {
       label: "Settings",
       icon: Settings,
       iconClassName: "text-[#ef4444]",
-      cardClassName: "from-[#fff1f2] to-white",
+      cardClassName: "from-[#fff1f2] to-[var(--st-surface)]",
       link: "/student/Settings",
     },
   ];

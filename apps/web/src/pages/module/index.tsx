@@ -1,8 +1,38 @@
 import { isStudentRoleData, isTeacherRoleData, useAuthContext } from "@/contexts/auth-context"
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives"
 import moduleService, { type ModuleClassroom, type ModuleStudent, type ModuleSubject } from "@/services/module"
-import { Filter, LayoutGrid, Menu, Search, Users } from "lucide-react"
+import {
+  Badge,
+  Card,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Button,
+} from "@bluethub/ui-kit"
+import { BookOpen, ChevronLeft, ChevronRight, LayoutGrid, Loader2, School, Search, UserCheck, UserX, Users, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { useOutletContext } from "react-router-dom"
+
+/** "All classrooms" loads students in pages of this size, up to MAX_STUDENT_PAGES pages. */
+const STUDENT_PAGE_SIZE = 200
+const MAX_STUDENT_PAGES = 20
+const ROWS_PER_PAGE = 25
+const ALL = "__all__"
+
+type StatusFilter = "all" | "active" | "inactive"
 
 const normalizeStudent = (s: any): ModuleStudent => ({
   id: String(s?.id ?? s?.Id ?? ""),
@@ -12,67 +42,139 @@ const normalizeStudent = (s: any): ModuleStudent => ({
   emailAddress: String(s?.emailAddress ?? s?.EmailAddress ?? ""),
   className: (() => {
     const c = s?.roleData?.classroom ?? s?.roleData?.Classroom ?? s?.roleData?.classrooms?.[0] ?? s?.roleData?.Classrooms?.[0] ?? null
-    return String(c?.className ?? c?.ClassName ?? c?.name ?? c?.Name ?? "")
+    return String(c?.className ?? c?.ClassName ?? c?.name ?? c?.Name ?? s?.className ?? "")
   })(),
   subjectNames: (() => {
+    if (typeof s?.subjectNames === "string") return s.subjectNames
     const raw = s?.roleData?.majorSubjects ?? s?.roleData?.MinorSubjects ?? s?.roleData?.subjects ?? []
     return (Array.isArray(raw) ? raw : []).map((sub: any) => sub.subjectName ?? sub.SubjectName ?? "").filter(Boolean).join(", ")
   })(),
   isActive: Boolean(s?.isActive ?? s?.IsActive ?? false),
 })
 
+/** The classroom endpoint sometimes wraps the list in { classrooms: [...] }; accept both. */
+const toClassrooms = (raw: any): ModuleClassroom[] => {
+  const payload = raw?.data ?? raw?.Data ?? raw ?? []
+  const rows: any[] = Array.isArray(payload) ? payload : (payload?.classrooms ?? payload?.Classrooms ?? [])
+  return rows
+    .map((c) => ({ id: String(c?.id ?? c?.Id ?? ""), name: String(c?.name ?? c?.Name ?? c?.className ?? c?.ClassName ?? "") }))
+    .filter((c) => c.id)
+}
+
+/** User lists come back flat, or wrapped as { users } / { students } (as the student registration page expects). */
+const listFrom = (raw: any): any[] => {
+  const payload = raw?.data ?? raw?.Data ?? []
+  const rows = Array.isArray(payload) ? payload : (payload?.users ?? payload?.Users ?? payload?.students ?? payload?.Students ?? [])
+  return Array.isArray(rows) ? rows : []
+}
+
+/** Total student count, when the API includes one alongside the list. */
+const totalFrom = (raw: any): number | null => {
+  const payload = raw?.data ?? raw?.Data
+  const n =
+    (payload && !Array.isArray(payload)
+      ? (payload.totalCount ?? payload.TotalCount ?? payload.totalRecords ?? payload.TotalRecords)
+      : undefined) ?? raw?.totalCount ?? raw?.TotalCount
+  return typeof n === "number" && n >= 0 ? n : null
+}
+
+interface LoadProgress {
+  loaded: number
+  total: number | null
+  /** Still fetching more pages in the background. */
+  more: boolean
+  /** Stopped at MAX_STUDENT_PAGES with students possibly left. */
+  capped: boolean
+}
+
+/**
+ * Every student, page by page. Each page is handed to onPage as it arrives so
+ * the list fills in progressively. Stops when the API's total is reached, a
+ * short page comes back, a page adds nobody new (an API that ignores
+ * pageNumber would otherwise loop), or after MAX_STUDENT_PAGES.
+ */
+async function loadAllStudents(
+  onPage: (students: ModuleStudent[], progress: LoadProgress) => void,
+  isCancelled: () => boolean,
+): Promise<void> {
+  const byId = new Map<string, ModuleStudent>()
+  let total: number | null = null
+  for (let page = 1; page <= MAX_STUDENT_PAGES; page++) {
+    const res = await moduleService.getAllStudents(page, STUDENT_PAGE_SIZE)
+    if (isCancelled()) return
+    total ??= totalFrom(res.data)
+    const rows = listFrom(res.data).map(normalizeStudent).filter((s) => !!s.id)
+    let added = 0
+    for (const s of rows) {
+      if (!byId.has(s.id)) {
+        byId.set(s.id, s)
+        added++
+      }
+    }
+    const finished = rows.length < STUDENT_PAGE_SIZE || added === 0 || (total !== null && byId.size >= total)
+    const capped = !finished && page === MAX_STUDENT_PAGES
+    onPage([...byId.values()], { loaded: byId.size, total, more: !finished && !capped, capped })
+    if (finished || capped) return
+  }
+}
+
+/**
+ * getSubjectsByClassroom returns { majorSubjects, minorSubjects }, not a flat
+ * list, with the name under `subject` (same parsing as attendance analytics
+ * and assessment by-subject). Flat lists are still accepted.
+ */
+const toSubjects = (raw: any): ModuleSubject[] => {
+  const payload = raw?.data ?? raw?.Data ?? {}
+  const rows: any[] = Array.isArray(payload)
+    ? payload
+    : [...(payload?.majorSubjects ?? payload?.MajorSubjects ?? []), ...(payload?.minorSubjects ?? payload?.MinorSubjects ?? [])]
+  const seen = new Set<string>()
+  return rows
+    .map((s) => ({
+      id: String(s?.id ?? s?.Id ?? s?.subjectId ?? s?.SubjectId ?? ""),
+      subjectName: String(s?.subject ?? s?.Subject ?? s?.subjectName ?? s?.SubjectName ?? s?.name ?? s?.Name ?? ""),
+    }))
+    .filter((s) => s.id && !seen.has(s.id) && seen.add(s.id))
+    .sort((a, b) => a.subjectName.localeCompare(b.subjectName))
+}
+
 const ModulePage = () => {
   const { user } = useAuthContext()
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>() ?? {}
 
   const [students, setStudents] = useState<ModuleStudent[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [status, setStatus] = useState<StatusFilter>("all")
+  const [page, setPage] = useState(1)
+  const [progress, setProgress] = useState<LoadProgress | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   const [classrooms, setClassrooms] = useState<ModuleClassroom[]>([])
   const [subjects, setSubjects] = useState<ModuleSubject[]>([])
+  const [subjectsLoading, setSubjectsLoading] = useState(false)
 
   const [selectedClassroom, setSelectedClassroom] = useState("")
   const [selectedSubject, setSelectedSubject] = useState("")
   const [viewMode, setViewMode] = useState<"class" | "subject">("class")
 
-  const isTeacher = user?.roleName && ["HeadTeacher", "SubjectTeacher", "ClassTeacher"].includes(user.roleName)
-  const isAdmin = user?.roleName && ["SuperAdministrator", "Administrator", "Admin"].includes(user.roleName)
+  const isTeacher = !!user?.roleName && ["HeadTeacher", "SubjectTeacher", "ClassTeacher"].includes(user.roleName)
+  const isAdmin = !!user?.roleName && ["SuperAdministrator", "Administrator", "Admin"].includes(user.roleName)
   const isStudent = user?.roleName === "Student"
 
   const roleData = user?.roleData
 
+  // ── Teacher / student: one load of their own students ───────────────────
   useEffect(() => {
+    if (isAdmin) return
     const load = async () => {
       try {
         setLoading(true)
-
         if (isTeacher) {
-          const [studentRes] = await Promise.all([
-            moduleService.getTeacherStudents(),
-          ])
-          const payload = (studentRes.data as any)?.data ?? (studentRes.data as any)?.Data ?? []
-          setStudents((Array.isArray(payload) ? payload : []).filter((s: any) => !!s.id))
-        } else if (isAdmin) {
-          const [studentRes, classRes] = await Promise.all([
-            moduleService.getAllStudents(),
-            moduleService.getClassrooms(),
-          ])
-          const payload = (studentRes.data as any)?.data ?? (studentRes.data as any)?.Data ?? []
-          setStudents((Array.isArray(payload) ? payload : []).map(normalizeStudent).filter((s: ModuleStudent) => !!s.id))
-
-          const classList = (classRes.data as any)?.data ?? (classRes.data as any)?.Data ?? []
-          setClassrooms((Array.isArray(classList) ? classList : []).map((c: any) => ({
-            id: String(c?.id ?? c?.Id ?? ""),
-            name: String(c?.name ?? c?.Name ?? c?.className ?? c?.ClassName ?? ""),
-          })))
+          const res = await moduleService.getTeacherStudents()
+          setStudents(listFrom(res.data).map(normalizeStudent).filter((s) => !!s.id))
         } else if (isStudent) {
-          const [studentRes] = await Promise.all([
-            moduleService.getAllStudents(),
-          ])
-          const payload = (studentRes.data as any)?.data ?? (studentRes.data as any)?.Data ?? []
-          const all = (Array.isArray(payload) ? payload : []).map(normalizeStudent).filter((s: ModuleStudent) => !!s.id)
-
+          const res = await moduleService.getAllStudents()
+          const all = listFrom(res.data).map(normalizeStudent).filter((s) => !!s.id)
           if (roleData && isStudentRoleData(roleData) && roleData.classroom?.className) {
             setStudents(all.filter((s) => s.className === roleData.classroom.className))
           } else {
@@ -83,229 +185,457 @@ const ModulePage = () => {
         setLoading(false)
       }
     }
-    load()
+    void load()
   }, [isAdmin, isTeacher, isStudent, roleData])
 
+  // ── Admin: classrooms once ───────────────────────────────────────────────
   useEffect(() => {
     if (!isAdmin) return
-    if (!selectedClassroom) { setSubjects([]); return }
-    moduleService.getSubjectsByClassroom(selectedClassroom).then((res) => {
-      const list = (res.data as any)?.data ?? (res.data as any)?.Data ?? []
-      setSubjects((Array.isArray(list) ? list : []).map((s: any) => ({
-        id: String(s?.id ?? s?.Id ?? s?.subjectId ?? s?.SubjectId ?? ""),
-        subjectName: String(s?.name ?? s?.Name ?? s?.subjectName ?? s?.SubjectName ?? ""),
-      })))
-    }).catch(() => setSubjects([]))
-  }, [selectedClassroom, isAdmin])
+    moduleService
+      .getClassrooms({ pageNumber: 1, pageSize: 200 })
+      .then((res) => setClassrooms(toClassrooms(res.data)))
+      .catch(() => setClassrooms([]))
+  }, [isAdmin])
 
+  // ── Admin: subjects of the chosen classroom (subject view) ──────────────
+  useEffect(() => {
+    if (!isAdmin || viewMode !== "subject" || !selectedClassroom) {
+      setSubjects([])
+      return
+    }
+    setSubjectsLoading(true)
+    moduleService
+      .getSubjectsByClassroom(selectedClassroom)
+      .then((res) => setSubjects(toSubjects(res.data)))
+      .catch(() => setSubjects([]))
+      .finally(() => setSubjectsLoading(false))
+  }, [selectedClassroom, viewMode, isAdmin])
+
+  // ── Admin: the student list for the current filter ──────────────────────
+  // By class: one class, or every student. By subject: needs class + subject;
+  // until then the list waits rather than showing everyone.
+  const waitingForSubject = isAdmin && viewMode === "subject" && !selectedSubject
   useEffect(() => {
     if (!isAdmin) return
-    if (!viewMode || (!selectedClassroom && !selectedSubject)) return
-
-    const refetch = async () => {
+    if (waitingForSubject) {
+      setStudents([])
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+    let gotAnyPage = false
+    const run = async () => {
       setLoading(true)
+      setProgress(null)
       try {
-        let res
-        if (viewMode === "class" && selectedClassroom) {
-          res = await moduleService.getStudentsByClassroom(selectedClassroom)
-        } else if (selectedSubject) {
-          res = await moduleService.getStudentsBySubject(selectedSubject)
+        if (viewMode === "class" && !selectedClassroom) {
+          // Everyone: show the first page as soon as it lands, keep loading the rest.
+          await loadAllStudents(
+            (rows, p) => {
+              gotAnyPage = true
+              setStudents(rows)
+              setProgress(p)
+              setLoading(false)
+            },
+            () => cancelled,
+          )
         } else {
-          res = await moduleService.getAllStudents()
+          const res =
+            viewMode === "subject"
+              ? await moduleService.getStudentsBySubject(selectedSubject)
+              : await moduleService.getStudentsByClassroom(selectedClassroom)
+          if (!cancelled) setStudents(listFrom(res.data).map(normalizeStudent).filter((s) => !!s.id))
         }
-        const payload = (res.data as any)?.data ?? (res.data as any)?.Data ?? []
-        setStudents((Array.isArray(payload) ? payload : []).map(normalizeStudent).filter((s: ModuleStudent) => !!s.id))
-      } catch { /* ignore */ } finally {
-        setLoading(false)
+      } catch {
+        if (cancelled) return
+        // Keep whatever pages already arrived; only clear if nothing did.
+        setProgress((p) => (p ? { ...p, more: false } : p))
+        if (!gotAnyPage) setStudents([])
+        setLoadError(true)
+      } finally {
+        if (!cancelled) setLoading(false)
       }
     }
-    refetch()
-  }, [selectedClassroom, selectedSubject, viewMode, isAdmin])
+    setLoadError(false)
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin, viewMode, selectedClassroom, selectedSubject, waitingForSubject])
+
+  const switchView = (mode: "class" | "subject") => {
+    setViewMode(mode)
+    setSelectedClassroom("")
+    setSelectedSubject("")
+  }
+
+  const counts = useMemo(() => {
+    const active = students.filter((s) => s.isActive).length
+    return { total: students.length, active, inactive: students.length - active }
+  }, [students])
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return students
-    return students.filter((s) =>
-      [s.firstName, s.lastName, s.userName, s.emailAddress, s.className].join(" ").toLowerCase().includes(q)
-    )
-  }, [students, search])
+    return students
+      .filter((s) => (status === "all" ? true : status === "active" ? s.isActive : !s.isActive))
+      .filter((s) => !q || [s.firstName, s.lastName, s.userName, s.emailAddress, s.className].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`))
+  }, [students, search, status])
 
-  const heroTitle = isAdmin ? "School Module" : isTeacher ? "My Module" : "Class Module"
-  const heroDesc = isAdmin
-    ? "View and manage students by classroom or subject"
+  // Back to page 1 when the question changes, but not when more pages of
+  // students stream in (that would yank the admin off the page they're on).
+  useEffect(() => setPage(1), [search, status, viewMode, selectedClassroom, selectedSubject])
+
+  const pageCount = Math.max(1, Math.ceil(filteredStudents.length / ROWS_PER_PAGE))
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount)
+  }, [page, pageCount])
+  const pageRows = filteredStudents.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE)
+
+  const showingAllStudents = isAdmin && viewMode === "class" && !selectedClassroom
+  const className = classrooms.find((c) => c.id === selectedClassroom)?.name
+  const subjectName = subjects.find((s) => s.id === selectedSubject)?.subjectName
+  const scopeLabel = isAdmin
+    ? viewMode === "subject"
+      ? subjectName
+        ? `${subjectName}${className ? ` · ${className}` : ""}`
+        : "Choose a class and subject"
+      : className ?? "All classrooms"
     : isTeacher
-      ? "Students registered for your classes and subjects"
-      : "Students in your class"
+      ? "Your classes and subjects"
+      : "Your class"
+
+  const heroTitle = isAdmin ? "School module" : isTeacher ? "My module" : "Class module"
+  const heroDesc = isAdmin
+    ? "Every student in your school, by classroom or by subject."
+    : isTeacher
+      ? "Students registered for your classes and subjects."
+      : "Students in your class."
 
   return (
-    <div className="font-poppins">
-      <div className="border border-white/20 overflow-hidden bg-white/80 backdrop-blur-md shadow-lg">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#292382] to-[#3D36A8]">
-          <div className="flex items-center gap-3 min-w-0">
-            {openMobileNav && (
-              <Menu className="lg:hidden text-white shrink-0 cursor-pointer" onClick={openMobileNav} />
-            )}
-            <LayoutGrid className="w-5 h-5 hidden lg:inline text-white/90 shrink-0" />
-            <div className="min-w-0">
-              <h1 className="text-white font-semibold text-sm sm:text-base truncate">{heroTitle}</h1>
-              <p className="text-white/60 text-xs truncate hidden sm:block">{heroDesc}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 bg-white/10 rounded-lg px-3 py-1.5 text-white text-xs font-medium">
-            <Users className="w-4 h-4" />
-            <span>{filteredStudents.length} Student{filteredStudents.length !== 1 ? "s" : ""}</span>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-6 space-y-5">
+    <div className="font-poppins pb-6">
+      <WorkspacePageHeader eyebrow={isAdmin ? "Content" : "Classroom"} title={heroTitle} description={heroDesc} icon={LayoutGrid} />
+      <div>
+        <div className="mx-auto max-w-6xl space-y-4">
+          {/* ── Filters (admin) ── */}
           {isAdmin && (
-            <div className="flex flex-col sm:flex-row gap-4 bg-slate-50/80 rounded-xl p-4 border border-slate-200/60">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-slate-500 shrink-0" />
-                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Filter by:</span>
+            <Card className="tc-card gap-4 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Tabs value={viewMode} onValueChange={(v) => switchView(v as "class" | "subject")}>
+                  <TabsList>
+                    <TabsTrigger value="class" className="gap-1.5 text-xs">
+                      <School className="h-3.5 w-3.5" /> By class
+                    </TabsTrigger>
+                    <TabsTrigger value="subject" className="gap-1.5 text-xs">
+                      <BookOpen className="h-3.5 w-3.5" /> By subject
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                <p className="text-xs text-muted-foreground">
+                  {viewMode === "class" ? "Pick a class, or leave it on all classrooms." : "Pick a class, then one of its subjects."}
+                </p>
               </div>
-              <div className="flex flex-wrap gap-3">
-                <div className="flex rounded-lg border border-slate-200 bg-white overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => { setViewMode("class"); setSelectedSubject(""); setSelectedClassroom("") }}
-                    className={`px-4 py-2 text-xs font-medium transition-colors ${viewMode === "class" ? "bg-[#292382] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+
+              <div className={`grid grid-cols-1 gap-3 ${viewMode === "subject" ? "sm:grid-cols-2" : "sm:max-w-sm"}`}>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold text-muted-foreground">Classroom</Label>
+                  <Select
+                    value={selectedClassroom || (viewMode === "class" ? ALL : "")}
+                    onValueChange={(v) => {
+                      setSelectedClassroom(v === ALL ? "" : v)
+                      setSelectedSubject("")
+                    }}
                   >
-                    By Class
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setViewMode("subject"); setSelectedClassroom(""); setSelectedSubject("") }}
-                    className={`px-4 py-2 text-xs font-medium transition-colors ${viewMode === "subject" ? "bg-[#292382] text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                  >
-                    By Subject
-                  </button>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder={classrooms.length ? "Choose a class" : "Loading classes..."} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {viewMode === "class" && <SelectItem value={ALL}>All classrooms</SelectItem>}
+                      {classrooms.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <select
-                  value={selectedClassroom}
-                  onChange={(e) => setSelectedClassroom(e.target.value)}
-                  className="text-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-[#292382]/30 min-w-[150px]"
-                >
-                  <option value="">{viewMode === "class" ? "All Classrooms" : "Select Classroom"}</option>
-                  {classrooms.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className="text-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-[#292382]/30 min-w-[150px]"
-                  disabled={!selectedClassroom && viewMode === "subject"}
-                >
-                  <option value="">All Subjects</option>
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>{s.subjectName}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-
-          {isTeacher && roleData && isTeacherRoleData(roleData) && (
-            <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-amber-50 to-orange-50/50 rounded-xl px-4 py-3 border border-amber-200/60">
-              <div className="w-8 h-8 rounded-full bg-amber-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                {user?.firstName?.[0]}{user?.lastName?.[0]}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800">
-                  {roleData.classrooms[0]?.className ?? "No class"}
-                </p>
-                <p className="text-xs text-slate-500 truncate">
-                  {roleData.classrooms[0]?.subjects.map((s) => s.subjectName).join(" · ") || "No subjects"}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {isStudent && roleData && isStudentRoleData(roleData) && (
-            <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50/50 rounded-xl px-4 py-3 border border-blue-200/60">
-              <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                {user?.firstName?.[0]}{user?.lastName?.[0]}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800">
-                  {roleData.classroom?.className ?? "My Class"}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {roleData.majorSubjects?.length ?? 0} Major · {roleData.minorSubjects?.length ?? 0} Minor subjects
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
-            <Search className="h-4 w-4 text-slate-400 shrink-0" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search students by name, class, or email..."
-              className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-            />
-          </div>
-
-          {loading ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />
-              ))}
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-              <div className="hidden sm:grid grid-cols-[2fr_1.5fr_1.2fr_1fr_100px] gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <span>Student</span>
-                <span>Email</span>
-                <span>Class</span>
-                <span>Subjects</span>
-                <span>Status</span>
-              </div>
-
-              <div className="divide-y divide-slate-100">
-                {filteredStudents.map((student) => (
-                  <div
-                    key={student.id}
-                    className="grid grid-cols-1 sm:grid-cols-[2fr_1.5fr_1.2fr_1fr_100px] gap-2 sm:gap-3 items-center px-4 py-3.5 hover:bg-slate-50/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#292382] to-[#5C5FEF] flex items-center justify-center text-white text-xs font-bold shrink-0">
-                        {student.firstName[0]}{student.lastName[0]}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">
-                          {student.firstName} {student.lastName}
-                        </p>
-                        <p className="text-xs text-slate-400 truncate sm:hidden">
-                          {student.className} · @{student.userName}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-slate-600 truncate hidden sm:block">{student.emailAddress || "-"}</p>
-                    <p className="text-sm text-slate-600 truncate">{student.className || "-"}</p>
-                    <p className="text-xs text-slate-500 truncate hidden sm:block">{student.subjectNames || "-"}</p>
-                    <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold ${student.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                      {student.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </div>
-                ))}
-
-                {filteredStudents.length === 0 && (
-                  <div className="px-4 py-16 text-center">
-                    <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-sm text-slate-400">No students found.</p>
-                    <p className="text-xs text-slate-300 mt-1">Try adjusting your filters or search query.</p>
+                {viewMode === "subject" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-semibold text-muted-foreground">Subject</Label>
+                    <Select
+                      value={selectedSubject}
+                      onValueChange={setSelectedSubject}
+                      disabled={!selectedClassroom || subjectsLoading || subjects.length === 0}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue
+                          placeholder={
+                            !selectedClassroom
+                              ? "Choose a class first"
+                              : subjectsLoading
+                                ? "Loading subjects..."
+                                : subjects.length === 0
+                                  ? "No subjects in this class"
+                                  : "Choose a subject"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {subjects.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.subjectName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
               </div>
-            </div>
+            </Card>
           )}
+
+          {/* ── Teacher / student context ── */}
+          {isTeacher && roleData && isTeacherRoleData(roleData) && (
+            <ContextCard
+              initials={`${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`}
+              title={roleData.classrooms[0]?.className ?? "No class"}
+              line={roleData.classrooms[0]?.subjects.map((s) => s.subjectName).join(" · ") || "No subjects"}
+            />
+          )}
+          {isStudent && roleData && isStudentRoleData(roleData) && (
+            <ContextCard
+              initials={`${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`}
+              title={roleData.classroom?.className ?? "My class"}
+              line={`${roleData.majorSubjects?.length ?? 0} major · ${roleData.minorSubjects?.length ?? 0} minor subjects`}
+            />
+          )}
+
+          {/* ── Summary ── */}
+          <div className="grid grid-cols-3 gap-3">
+            <SummaryTile icon={Users} label="Students" value={loading ? null : counts.total} active={status === "all"} onClick={() => setStatus("all")} />
+            <SummaryTile icon={UserCheck} label="Active" value={loading ? null : counts.active} active={status === "active"} onClick={() => setStatus("active")} />
+            <SummaryTile icon={UserX} label="Inactive" value={loading ? null : counts.inactive} active={status === "inactive"} onClick={() => setStatus("inactive")} />
+          </div>
+
+          {showingAllStudents && !loading && progress?.more && (
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-chestnut/15 bg-chestnut/5 px-4 py-2.5 text-xs text-foreground"
+            >
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-chestnut" />
+              Loaded {progress.loaded}
+              {progress.total !== null && ` of ${progress.total}`} students, loading the rest… You can search and filter meanwhile.
+            </p>
+          )}
+          {showingAllStudents && !loading && progress?.capped && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+              Showing the first {progress.loaded} students. Pick a class to see everyone in it.
+            </p>
+          )}
+          {loadError && !loading && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+            >
+              {students.length > 0
+                ? `Some students couldn't be loaded. Showing the ${students.length} that did.`
+                : "Students couldn't be loaded. Check your connection and try again."}
+            </p>
+          )}
+
+          {/* ── Student list ── */}
+          <Card className="tc-card gap-0 overflow-hidden py-0">
+            <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{scopeLabel}</p>
+                <p className="text-[11px] text-muted-foreground" aria-live="polite">
+                  {loading
+                    ? "Loading students..."
+                    : `${filteredStudents.length} of ${counts.total} shown${status !== "all" ? ` · ${status} only` : ""}`}
+                </p>
+              </div>
+              <div className="relative sm:w-72">
+                <Label htmlFor="module-search" className="sr-only">
+                  Search students
+                </Label>
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="module-search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, username, email or class"
+                  className="pr-9 pl-9"
+                  autoComplete="off"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="divide-y divide-border">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 px-4 py-3">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="ml-auto h-3.5 w-20" />
+                  </div>
+                ))}
+              </div>
+            ) : waitingForSubject ? (
+              <EmptyState icon={BookOpen} title="Pick a class, then a subject" line="Students taking that subject will show up here." />
+            ) : filteredStudents.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title={counts.total === 0 ? "No students here yet" : "No students match"}
+                line={counts.total === 0 ? "Students registered to this selection will appear here." : "Try a different search or status."}
+              />
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-4 text-[11px] font-semibold tracking-wider uppercase">Student</TableHead>
+                      <TableHead className="hidden text-[11px] font-semibold tracking-wider uppercase md:table-cell">Email</TableHead>
+                      <TableHead className="hidden text-[11px] font-semibold tracking-wider uppercase sm:table-cell">Class</TableHead>
+                      <TableHead className="hidden text-[11px] font-semibold tracking-wider uppercase lg:table-cell">Subjects</TableHead>
+                      <TableHead className="pr-4 text-right text-[11px] font-semibold tracking-wider uppercase">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pageRows.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell className="pl-4">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              aria-hidden
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chestnut/10 text-[11px] font-semibold text-chestnut ring-1 ring-chestnut/15"
+                            >
+                              {(student.firstName[0] ?? "") + (student.lastName[0] ?? "")}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {student.firstName} {student.lastName}
+                              </p>
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                @{student.userName}
+                                <span className="sm:hidden">{student.className && ` · ${student.className}`}</span>
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden max-w-[14rem] truncate text-xs text-muted-foreground md:table-cell">
+                          {student.emailAddress || "—"}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-foreground sm:table-cell">{student.className || "—"}</TableCell>
+                        <TableCell className="hidden max-w-[16rem] truncate text-xs text-muted-foreground lg:table-cell" title={student.subjectNames}>
+                          {student.subjectNames || "—"}
+                        </TableCell>
+                        <TableCell className="pr-4 text-right">
+                          <Badge variant={student.isActive ? "success" : "outline"}>{student.isActive ? "Active" : "Inactive"}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+
+                {pageCount > 1 && (
+                  <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      {(page - 1) * ROWS_PER_PAGE + 1}–{Math.min(page * ROWS_PER_PAGE, filteredStudents.length)} of {filteredStudents.length}
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <Button variant="outline" size="icon-sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} aria-label="Previous page">
+                        <ChevronLeft />
+                      </Button>
+                      <span className="px-2 text-xs tabular-nums text-muted-foreground">
+                        {page} / {pageCount}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                        disabled={page === pageCount}
+                        aria-label="Next page"
+                      >
+                        <ChevronRight />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </Card>
         </div>
       </div>
+    </div>
+  )
+}
+
+function SummaryTile({
+  icon: Icon,
+  label,
+  value,
+  active,
+  onClick,
+}: {
+  icon: typeof Users
+  label: string
+  value: number | null
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-xl border p-3 text-left transition-colors sm:p-4 ${
+        active ? "border-chestnut/40 bg-chestnut/5 ring-1 ring-chestnut/20" : "border-border bg-card hover:border-chestnut/25"
+      }`}
+    >
+      <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+        <Icon className={`h-3.5 w-3.5 ${active ? "text-chestnut" : ""}`} />
+        {label}
+      </span>
+      <span className="mt-1.5 block text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
+        {value === null ? <span aria-hidden className="inline-block h-7 w-12 animate-pulse rounded-md bg-muted align-middle" /> : value}
+      </span>
+    </button>
+  )
+}
+
+function ContextCard({ initials, title, line }: { initials: string; title: string; line: string }) {
+  return (
+    <Card className="tc-card flex-row items-center gap-3 p-4">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chestnut text-xs font-semibold text-white">
+        {initials || "?"}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">{line}</p>
+      </div>
+    </Card>
+  )
+}
+
+function EmptyState({ icon: Icon, title, line }: { icon: typeof Users; title: string; line: string }) {
+  return (
+    <div className="px-6 py-14 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-chestnut/10 text-chestnut">
+        <Icon className="h-6 w-6" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{line}</p>
     </div>
   )
 }

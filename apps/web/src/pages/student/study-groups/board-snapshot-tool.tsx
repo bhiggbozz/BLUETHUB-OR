@@ -235,7 +235,7 @@ const BoardSnapshotTool = ({ onSaved, onCancel, startingDisplayOrder }: BoardSna
         <button
           type="button"
           onClick={addBoard}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-student-chestnut hover:bg-student-chestnut/5 transition-colors"
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--st-brand-fg)] hover:bg-student-chestnut/5 transition-colors"
         >
           <Plus className="w-3.5 h-3.5" /> Add board
         </button>
@@ -316,7 +316,8 @@ const BoardSnapshotTool = ({ onSaved, onCancel, startingDisplayOrder }: BoardSna
       {/* ── Canvas area — every board's Stage stays mounted (only the
           active one is visible) so Save can snapshot all of them without
           paging through and waiting on re-renders. ─────────────────── */}
-      <div ref={containerRef} className="bg-white touch-none overscroll-none"
+      {/* Literal white (not bg-white) so dark mode never darkens the drawing surface: the eraser paints white. */}
+      <div ref={containerRef} className="bg-[#ffffff] touch-none overscroll-none"
         style={{ cursor: tool === "eraser" ? "cell" : "crosshair", touchAction: "none" }}>
         {pages.map((page, i) => (
           <div key={page.id} style={{ display: i === activeIndex ? "block" : "none" }}>

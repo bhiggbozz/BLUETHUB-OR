@@ -73,7 +73,7 @@ export const SyllabusCard = ({
             <div className="px-[18px] space-y-1 pt-[17px]">
                 {/* Header */}
                 <div className="flex items-center justify-between">
-                    <h3 className="text-[#5A5A5A] font-bold text-[10px] rounded-[6px] bg-[#F4F4F0] py-1 px-2">
+                    <h3 className="text-[var(--tc-muted)] font-bold text-[10px] rounded-[6px] bg-[var(--tc-sunken)] py-1 px-2">
                         {id}
                     </h3>
                     <div className={`flex items-center gap-1.5 ${config.badge} rounded-[20px] py-1 px-2.5`}>
@@ -84,27 +84,27 @@ export const SyllabusCard = ({
 
                 {/* Title */}
                 <div className="py-[5px]">
-                    <h2 className="text-[#0F0F0E] font-semibold text-sm leading-5">{title}</h2>
+                    <h2 className="text-[var(--tc-ink)] font-semibold text-sm leading-5">{title}</h2>
                 </div>
 
                 {/* Subtitle */}
                 <div>
-                    <p className="text-[#A0A09C] font-normal text-xs">{subtitle}</p>
+                    <p className="text-[var(--tc-subtle)] font-normal text-xs">{subtitle}</p>
                 </div>
 
                 {/* Stats */}
                 <div className="pt-2 grid grid-cols-3 items-center gap-2 pb-4">
-                    <div className="bg-[#F4F4F0] rounded-[8px] py-2 px-2.5">
-                        <h2 className="text-[#0F0F0E] font-bold text-[15px]">{weeks}</h2>
-                        <p className="text-[#A0A09C] font-normal text-[10px]">Weeks</p>
+                    <div className="bg-[var(--tc-sunken)] rounded-[8px] py-2 px-2.5">
+                        <h2 className="text-[var(--tc-ink)] font-bold text-[15px]">{weeks}</h2>
+                        <p className="text-[var(--tc-subtle)] font-normal text-[10px]">Weeks</p>
                     </div>
-                    <div className="bg-[#F4F4F0] rounded-[8px] py-2 px-2.5">
-                        <h2 className="text-[#0F0F0E] font-bold text-[15px]">{topics}</h2>
-                        <p className="text-[#A0A09C] font-normal text-[10px]">Topics</p>
+                    <div className="bg-[var(--tc-sunken)] rounded-[8px] py-2 px-2.5">
+                        <h2 className="text-[var(--tc-ink)] font-bold text-[15px]">{topics}</h2>
+                        <p className="text-[var(--tc-subtle)] font-normal text-[10px]">Topics</p>
                     </div>
-                    <div className="bg-[#F4F4F0] rounded-[8px] py-2 px-2.5">
-                        <h2 className="text-[#0F0F0E] font-bold text-[15px]">{date}</h2>
-                        <p className="text-[#A0A09C] font-normal text-[10px]">Date</p>
+                    <div className="bg-[var(--tc-sunken)] rounded-[8px] py-2 px-2.5">
+                        <h2 className="text-[var(--tc-ink)] font-bold text-[15px]">{date}</h2>
+                        <p className="text-[var(--tc-subtle)] font-normal text-[10px]">Date</p>
                     </div>
                 </div>
 
@@ -118,9 +118,9 @@ export const SyllabusCard = ({
             </div>
 
             {/* Footer */}
-            <div className="bg-[#F4F4F0] border-t border-[#E8E8E3] flex justify-between items-center py-3 px-[18px] gap-2">
+            <div className="bg-[var(--tc-sunken)] border-t border-[var(--tc-line)] flex justify-between items-center py-3 px-[18px] gap-2">
                 {/* Left label */}
-                <span className="text-[#A0A09C] text-xs">
+                <span className="text-[var(--tc-subtle)] text-xs">
                     {status === "Draft" && lastEdited
                         ? `Last edited ${lastEdited}`
                         : config.footerText}
@@ -130,17 +130,17 @@ export const SyllabusCard = ({
                 <div className="flex items-center gap-2">
                     <button
                         onClick={onView}
-                        className="bg-white border border-[#E8E8E3] rounded-[7px] py-[4px] px-3"
+                        className="bg-white border border-[var(--tc-line)] rounded-[7px] py-[4px] px-3"
                     >
-                        <span className="text-[#5A5A5A] font-medium text-xs">View</span>
+                        <span className="text-[var(--tc-muted)] font-medium text-xs">View</span>
                     </button>
 
                     {(status === "Rejected" || status === "Draft") && (
                         <button
                             onClick={onEdit}
-                            className="bg-[#FFF8ED] border border-[#E8C97A] rounded-[7px] py-[4px] px-3"
+                            className="bg-[var(--tc-accent-soft)] border border-amber-200 rounded-[7px] py-[4px] px-3"
                         >
-                            <span className="text-[#5A5A5A] font-medium text-xs">Edit</span>
+                            <span className="text-[var(--tc-muted)] font-medium text-xs">Edit</span>
                         </button>
                     )}
 

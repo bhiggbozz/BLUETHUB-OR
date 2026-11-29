@@ -1,54 +1,86 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { assessmentService, type StudentAssessmentItem } from "@/services/assessment";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { motion } from "framer-motion";
 import {
-  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardList,
+  Clock,
   FileQuestion,
+  Hash,
   Loader2,
   PlayCircle,
-  Clock,
-  CheckCircle2,
+  RotateCcw,
+  TimerOff,
   XCircle,
-  BarChart3,
-  ChevronRight,
 } from "lucide-react";
-import StudentAppBar from "../component/app-bar";
+import { Badge, Tabs, TabsList, TabsTrigger } from "@bluethub/ui-kit";
+import { assessmentService, type StudentAssessmentItem } from "@/services/assessment";
+import { cn } from "@/lib/utils";
+import { fadeUp, stagger } from "@/utils/motion";
+import { EmptyState, PageHeader, PanelError, SkeletonRows, StatChip } from "../component/ui/primitives";
+import { useLoad } from "../component/ui/use-load";
 
-const statusConfig: Record<string, { label: string; bg: string; text: string; icon: string }> = {
-  NotStarted: { label: "Not Started", bg: "bg-slate-100", text: "text-slate-600", icon: "○" },
-  InProgress: { label: "In Progress", bg: "bg-amber-50", text: "text-amber-700", icon: "◐" },
-  Completed: { label: "Completed", bg: "bg-emerald-50", text: "text-emerald-700", icon: "●" },
-  Expired: { label: "Expired", bg: "bg-red-50", text: "text-red-600", icon: "✕" },
+type Effective = StudentAssessmentItem["status"] | "Expired";
+type Filter = "all" | "todo" | "InProgress" | "Completed" | "Expired";
+
+const fetchAssessments = async () => (await assessmentService.getStudentList()).data?.data ?? [];
+
+const effectiveStatus = (a: StudentAssessmentItem, now: number): Effective =>
+  a.status === "NotStarted" && a.expiresAt && new Date(a.expiresAt).getTime() < now ? "Expired" : a.status;
+
+const STATUS: Record<Effective, { label: string; variant: "outline" | "warning" | "success"; badge?: string; rail: string }> = {
+  NotStarted: { label: "To do", variant: "outline", badge: "border-transparent bg-[var(--st-brand-soft)] text-[var(--st-brand-ink)]", rail: "bg-[#4F61E8]" },
+  InProgress: { label: "In progress", variant: "warning", rail: "bg-amber-400" },
+  Completed: { label: "Completed", variant: "success", rail: "bg-emerald-500" },
+  Expired: { label: "Expired", variant: "outline", badge: "border-rose-200 bg-rose-50 text-rose-600", rail: "bg-rose-300" },
 };
+
+/** "Due in 3 days" / "Due in 5 hours" — only for upcoming deadlines within two weeks. */
+function dueHint(expiresAt: string | null | undefined, now: number): string | null {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now;
+  if (ms <= 0 || ms > 14 * 86_400_000) return null;
+  const hours = Math.round(ms / 3_600_000);
+  if (hours < 1) return "Due in under an hour";
+  if (hours < 48) return `Due in ${hours} hour${hours === 1 ? "" : "s"}`;
+  const days = Math.round(hours / 24);
+  return `Due in ${days} days`;
+}
 
 const StudentAssessmentList = () => {
   const navigate = useNavigate();
-  const [assessments, setAssessments] = useState<StudentAssessmentItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const list = useLoad(fetchAssessments);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [openingResult, setOpeningResult] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await assessmentService.getStudentList();
-        if (!cancelled) setAssessments(res.data?.data ?? []);
-      } catch {
-        // silently fail
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, []);
+  const rows = useMemo(
+    () => (list.data ?? []).map((a) => ({ a, status: effectiveStatus(a, now) })),
+    [list.data, now]
+  );
+
+  const counts = useMemo(() => {
+    const c = { all: rows.length, todo: 0, InProgress: 0, Completed: 0, Expired: 0 };
+    for (const r of rows) {
+      if (r.status === "NotStarted") c.todo++;
+      else c[r.status]++;
+    }
+    return c;
+  }, [rows]);
+
+  const visible = rows.filter((r) =>
+    filter === "all" ? true : filter === "todo" ? r.status === "NotStarted" : r.status === filter
+  );
 
   const handleViewResult = async (assessment: StudentAssessmentItem) => {
+    setOpeningResult(assessment.assessmentId);
     try {
       const res = await assessmentService.getHistory(assessment.assessmentId);
       const attempts = res.data?.data ?? [];
-      const latest = attempts.sort((a, b) => b.attemptNumber - a.attemptNumber)[0];
+      const latest = [...attempts].sort((x, y) => y.attemptNumber - x.attemptNumber)[0];
       if (latest?.attemptId) {
         navigate(`/student/assessment/${assessment.assessmentId}/result/${latest.attemptId}`);
       } else {
@@ -56,156 +88,154 @@ const StudentAssessmentList = () => {
       }
     } catch {
       toast.error("Failed to load attempt details.");
+    } finally {
+      setOpeningResult(null);
     }
   };
 
-  const totalAssessments = assessments.length;
-  const completedCount = assessments.filter((a) => a.status === "Completed").length;
-  const inProgressCount = assessments.filter((a) => a.status === "InProgress").length;
+  const FILTERS: { key: Filter; label: string; count: number }[] = [
+    { key: "all", label: "All", count: counts.all },
+    { key: "todo", label: "To do", count: counts.todo },
+    { key: "InProgress", label: "In progress", count: counts.InProgress },
+    { key: "Completed", label: "Completed", count: counts.Completed },
+    { key: "Expired", label: "Expired", count: counts.Expired },
+  ];
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col overflow-y-auto rounded-md border border-white/70 bg-white/55 backdrop-blur-xl transition-all duration-300 md:p-5 lg:p-6 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300">
-      <StudentAppBar />
-
-      <section className="mt-6 border border-white/75 bg-[radial-gradient(circle_at_top_right,_rgba(79,97,232,0.12),_transparent_48%),linear-gradient(180deg,_#ffffff_0%,_#f5f8ff_100%)] px-5 py-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#4F61E8]">
-              Assessment
-            </p>
-            <h2 className="mt-2 text-xl font-semibold text-slate-900">My Assessments</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              View and attempt your assigned assessments.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-2xl flex border border-slate-200 bg-white px-4 py-2 items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Total</p>
-              <p className="text-lg font-semibold text-slate-900">{totalAssessments}</p>
-            </div>
-            <div className="rounded-2xl flex border border-slate-200 bg-white px-4 py-2 items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">In Progress</p>
-              <p className="text-lg font-semibold text-amber-600">{inProgressCount}</p>
-            </div>
-            <div className="rounded-2xl flex border border-slate-200 bg-white px-4 py-2 items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Completed</p>
-              <p className="text-lg font-semibold text-emerald-600">{completedCount}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-6 flex-1 px-3">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            <span className="text-sm">Loading assessments…</span>
-          </div>
-        ) : assessments.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white px-6 py-16 text-center">
-            <div className="rounded-full bg-slate-100 p-4">
-              <BookOpen className="h-8 w-8 text-slate-400" />
-            </div>
-            <p className="text-base font-semibold text-slate-700">No assessments assigned</p>
-            <p className="max-w-sm text-sm text-slate-500">
-              You haven't been assigned any assessments yet.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {assessments.map((a) => {
-              const isExpired = a.status === "NotStarted" && a.expiresAt
-                ? new Date(a.expiresAt) < new Date()
-                : false;
-              const effectiveStatus = isExpired ? "Expired" : a.status;
-              const status = statusConfig[effectiveStatus] ?? statusConfig.NotStarted;
-              const hasCompleted = a.status === "Completed";
-
-              return (
-                <div
-                  key={a.assessmentId}
-                  className="group rounded-[20px] border border-slate-200 bg-[linear-gradient(180deg,_#ffffff_0%,_#f9fbff_100%)] px-5 py-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-30px_rgba(79,97,232,0.5)]"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.bg} ${status.text}`}>
-                          {status.label}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-400">{a.code}</span>
-                      </div>
-
-                      <h3 className="text-base font-semibold text-slate-900 truncate">{a.title}</h3>
-
-                      {a.description && (
-                        <p className="text-sm text-slate-500 mt-0.5 line-clamp-1">{a.description}</p>
-                      )}
-
-                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
-                        <span className="flex items-center gap-1">
-                          <FileQuestion className="h-3.5 w-3.5 text-slate-400" />
-                          {a.questionCount} question{a.questionCount !== 1 ? "s" : ""}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-slate-400" />
-                          {a.timeLimitMinutes} min
-                        </span>
-                        {a.attemptNumber != null && (
-                          <span className="flex items-center gap-1">
-                            <BarChart3 className="h-3.5 w-3.5 text-slate-400" />
-                            Attempt {a.attemptNumber}
-                          </span>
-                        )}
-                        {hasCompleted && a.finalScorePercent != null && (
-                          <span className={`flex items-center gap-1 font-semibold ${a.isPassed ? "text-emerald-600" : "text-red-500"}`}>
-                            {a.isPassed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                            {a.finalScorePercent.toFixed(0)}%
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="shrink-0">
-                      {a.status === "Completed" ? (
-                        <button
-                          onClick={() => handleViewResult(a)}
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
-                        >
-                          View Result
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      ) : a.status === "InProgress" ? (
-                        <button
-                          onClick={() => navigate(`/student/assessment/${a.assessmentId}`)}
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
-                        >
-                          <PlayCircle className="w-3.5 h-3.5" />
-                          Resume
-                        </button>
-                      ) : isExpired ? (
-                        <button
-                          disabled
-                          className="inline-flex items-center gap-1 rounded-full bg-red-50 px-4 py-2 text-xs font-semibold text-red-400 cursor-not-allowed"
-                        >
-                          Expired
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => navigate(`/student/assessment/${a.assessmentId}`)}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#4255db] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3447cc] transition-colors"
-                        >
-                          <PlayCircle className="w-3.5 h-3.5" />
-                          Start
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+    <div>
+      <PageHeader eyebrow="Assessments" title="My assessments" description="Assessments your teachers have assigned to you. Start, resume, or review your results.">
+        {list.data && list.data.length > 0 && (
+          <>
+            <StatChip label="to do" value={counts.todo} tone="brand" />
+            <StatChip label="in progress" value={counts.InProgress} tone="warn" />
+            <StatChip label="completed" value={counts.Completed} tone="good" />
+          </>
         )}
-      </section>
+      </PageHeader>
+
+      {list.loading ? (
+        <div className="st-card p-5">
+          <SkeletonRows rows={5} />
+        </div>
+      ) : list.error ? (
+        <div className="st-card p-5">
+          <PanelError message="We couldn't load your assessments." onRetry={list.reload} />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="st-card">
+          <EmptyState icon={ClipboardList} title="No assessments yet" hint="When a teacher assigns you an assessment it will show up here." />
+        </div>
+      ) : (
+        <>
+          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="mb-4">
+            <TabsList className="h-auto group-data-[orientation=horizontal]/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-white p-1 shadow-[var(--st-shadow-sm)] ring-1 ring-[var(--st-line)] sm:w-fit">
+              {FILTERS.filter((f) => f.key === "all" || f.count > 0).map((f) => (
+                <TabsTrigger
+                  key={f.key}
+                  value={f.key}
+                  className="h-8 flex-none rounded-lg px-3 text-[12.5px] data-[state=active]:bg-[var(--st-brand-soft)] data-[state=active]:text-[var(--st-brand-ink)] dark:data-[state=active]:bg-[var(--st-brand-soft)] dark:data-[state=active]:text-[var(--st-brand-ink)] dark:data-[state=active]:border-transparent data-[state=active]:shadow-none"
+                >
+                  {f.label}
+                  <span className="st-num text-[11px] opacity-70">{f.count}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          {visible.length === 0 ? (
+            <div className="st-card px-5 py-10 text-center text-sm text-[var(--st-subtle)]">Nothing in this view.</div>
+          ) : (
+            <motion.ul key={filter} variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-3">
+              {visible.map(({ a, status }) => {
+                const meta = STATUS[status];
+                const due = status === "NotStarted" || status === "InProgress" ? dueHint(a.expiresAt, now) : null;
+                return (
+                  <motion.li key={a.assessmentId} variants={fadeUp} className="st-card relative overflow-hidden">
+                    <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", meta.rail)} />
+                    <div className="flex flex-col gap-4 p-4 pl-5 sm:flex-row sm:items-center sm:p-5 sm:pl-6">
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                          <Badge variant={meta.variant} className={meta.badge}>
+                            {meta.label}
+                          </Badge>
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[var(--st-faint)]">
+                            <Hash className="size-3" />
+                            {a.code}
+                          </span>
+                          {due && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                              <CalendarClock className="size-3.5" />
+                              {due}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="truncate text-[15px] font-semibold text-[var(--st-text)]">{a.title}</h3>
+                        {a.description && <p className="mt-0.5 line-clamp-1 text-sm text-[var(--st-muted)]">{a.description}</p>}
+
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--st-subtle)]">
+                          <span className="inline-flex items-center gap-1">
+                            <FileQuestion className="size-3.5" />
+                            {a.questionCount} question{a.questionCount !== 1 ? "s" : ""}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="size-3.5" />
+                            {a.timeLimitMinutes} min
+                          </span>
+                          {a.attemptNumber != null && (
+                            <span className="inline-flex items-center gap-1">
+                              <RotateCcw className="size-3.5" />
+                              Attempt {a.attemptNumber}
+                            </span>
+                          )}
+                          {status === "Completed" && a.finalScorePercent != null && (
+                            <span className={cn("st-num inline-flex items-center gap-1 font-semibold", a.isPassed ? "text-emerald-600" : "text-rose-600")}>
+                              {a.isPassed ? <CheckCircle2 className="size-3.5" /> : <XCircle className="size-3.5" />}
+                              {a.finalScorePercent.toFixed(0)}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {status === "Completed" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleViewResult(a)}
+                            disabled={openingResult === a.assessmentId}
+                            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--st-line)] bg-white px-4 text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)] disabled:opacity-60 sm:w-auto"
+                          >
+                            {openingResult === a.assessmentId ? <Loader2 className="size-4 animate-spin" /> : null}
+                            View result
+                            <ChevronRight className="size-4" />
+                          </button>
+                        ) : status === "Expired" ? (
+                          <span className="inline-flex h-10 items-center gap-1.5 px-1 text-sm font-medium text-rose-500">
+                            <TimerOff className="size-4" />
+                            Closed
+                          </span>
+                        ) : (
+                          <Link
+                            to={`/student/assessment/${a.assessmentId}`}
+                            className={cn(
+                              "inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-all hover:-translate-y-0.5 sm:w-auto",
+                              status === "InProgress"
+                                ? "bg-amber-500 text-white shadow-[0_8px_20px_-10px_rgba(217,119,6,0.8)] hover:bg-amber-600"
+                                : "bg-[#4F61E8] text-white shadow-[0_8px_20px_-10px_rgba(79,97,232,0.9)] hover:bg-[#3246C5]"
+                            )}
+                          >
+                            <PlayCircle className="size-4" />
+                            {status === "InProgress" ? "Resume" : "Start"}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </motion.ul>
+          )}
+        </>
+      )}
     </div>
   );
 };

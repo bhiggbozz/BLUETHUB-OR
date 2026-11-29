@@ -30,7 +30,7 @@ const CreateQuiz = () => {
                                 <h1 className="text-xl font-bold text-blck-b2 leading-tight">
                                     No Quiz  yet
                                 </h1>
-                                <p className="text-sm text-[#A0A8C0]  mt-0.5">
+                                <p className="text-sm text-[var(--tc-subtle)]  mt-0.5">
                                     Upload question into teacher’s poertal
                                 </p>
                             </div>
@@ -43,16 +43,16 @@ const CreateQuiz = () => {
                             </Button>
                         </div>
 
-                        <div className="border border-[#D9D9D9] bg-white rounded-[10px] pb-5 pt-2.5  px-4">
-                            <div className="p-[2px] border-b-2 border-[#D9D9D9] pb-[6px]  mb-[9px]">
-                                <h2 className="text-[#3A3A3A] font-medium font-poppins text-sm">Create a quiz</h2>
-                                <span className="font-medium text-xs text-[#3A3A3A80]">Create a quiz Set quiz details, pick questions from the bank, and get a quiz ID</span>
+                        <div className="border border-[var(--tc-line)] bg-white rounded-[10px] pb-5 pt-2.5  px-4">
+                            <div className="p-[2px] border-b-2 border-[var(--tc-line)] pb-[6px]  mb-[9px]">
+                                <h2 className="text-[var(--tc-ink)] font-medium font-poppins text-sm">Create a quiz</h2>
+                                <span className="font-medium text-xs text-[var(--tc-muted)]">Create a quiz Set quiz details, pick questions from the bank, and get a quiz ID</span>
                             </div>
 
-                            <div className="space-y-2.5 pb-8 border border-[#D9D9D9] bg-white ">
-                                <h2 className="text-[#3A3A3A] text-xs leading-2.5">Quiz Details</h2>
+                            <div className="space-y-2.5 pb-8 border border-[var(--tc-line)] bg-white ">
+                                <h2 className="text-[var(--tc-ink)] text-xs leading-2.5">Quiz Details</h2>
                                 <div className="space-y-1.5">
-                                    <Label className="text-sm font-medium text-[#3A3A3A]">
+                                    <Label className="text-sm font-medium text-[var(--tc-ink)]">
                                         Quiz title <span className="text-red-500">*</span>
                                     </Label>
 

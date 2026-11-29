@@ -138,8 +138,8 @@ export default function GroupChatRoom({
 
       {/* ── Pinned message ── */}
       <div className="bg-indigo-50 border-b border-indigo-100 px-4 py-2 flex items-start gap-2">
-        <Pin size={12} className="text-[#292382] flex-shrink-0 mt-0.5" />
-        <p className="text-[11px] text-[#292382] font-medium leading-relaxed line-clamp-1">
+        <Pin size={12} className="text-[var(--st-brand-ink)] flex-shrink-0 mt-0.5" />
+        <p className="text-[11px] text-[var(--st-brand-ink)] font-medium leading-relaxed line-clamp-1">
         <span className="font-bold text-chestnut">Pinned:</span> "{PINNED}"
         </p>
       </div>
@@ -187,7 +187,7 @@ export default function GroupChatRoom({
           ].map(({ icon, label }) => (
             <button
               key={label}
-              className="flex items-center gap-1 text-gray-400 hover:text-[#4F61E8] transition-colors text-[11px] font-medium"
+              className="flex items-center gap-1 text-gray-400 hover:text-[var(--st-brand-fg)] transition-colors text-[11px] font-medium"
             >
               {icon}
               <span className="hidden sm:inline">{label}</span>

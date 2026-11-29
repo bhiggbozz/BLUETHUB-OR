@@ -31,7 +31,6 @@ import CreateParentPage from '@/pages/admin/registration/parent/create-parent';
 import SearchParentsPage from '@/pages/admin/registration/parent/search-parents';
 import AttachStudentPage from '@/pages/admin/registration/parent/attach-student';
 import Student from '@/pages/admin/registration/student/student';
-import NewStudent from '@/pages/admin/registration/student/new-student';
 import Enrollment from '@/pages/admin/registration/student/enrollment';
 import EditStudent from '@/pages/admin/registration/student/edit-student';
 // import CourseLayout from '@/pages/admin/registration/course/layout';
@@ -63,13 +62,12 @@ import StudyGroupsIndex from '@/pages/student/study-groups';
 import StudyGroupDetailPage from '@/pages/student/study-groups/group-detail';
 import SubmitGroupContentPage from '@/pages/student/study-groups/submit-content';
 import StudentGroupRecordingViewer from '@/pages/admin/approvals/group-recording-viewer';
-import StudentSettings from '@/shared/setting';
+import StudentSettings from '@/pages/student/settings';
 import ProfileLayout from '@/pages/student/profile/layout';
 import Profile from '@/pages/student/profile/profile';
 import ClassIndex from '@/pages/student/class';
 import ClassLayout from '@/pages/student/class/layout';
 import ClassRoomlayout from '@/pages/student/class-room/layout';
-import StudentClassRoom from '@/pages/student/class-room/class-room';
 import CreateclassRoom from '@/pages/student/class-room/create-class-room';
 import ClassQuiz from '@/pages/student/class-room/quiz';
 import ClassAssessment from '@/pages/student/class-room/assessment';
@@ -100,14 +98,12 @@ import AdminProtectedRoute from '@/component/protected-routes/admin-routes';
 import { PublicRoute } from '@/component/protected-routes/public-route';
 import StudentProtectedRoute from '@/component/protected-routes/student-routes';
 import UploadScan from '@/pages/teacher/component/upload-scan';
-import ReviewQuestion from '@/pages/teacher/component/review-question';
 import MyUploads from '@/pages/teacher/component/my-uploads';
 import AdminPermissions from '@/pages/admin/admin-permissions';
 import AdminSettings from '@/pages/admin/settings';
 import AdminRole from '@/pages/admin/registration/admin-role-management/admin-role';
 import ViewAllSubject from '@/pages/admin/registration/course/class/view-all-subject';
 import RegisterTeacherRole from '@/pages/admin/registration/teacher/assign-role';
-import ViewStudent from '@/pages/admin/registration/student/view-student';
 import UnlockUser from '@/pages/admin/registration/student/unlock-user';
 import RegisterNewSubject from '@/pages/admin/registration/course/class/register-new-subject';
 import RegisterNewClass from '@/pages/admin/registration/course/class/register-new-class';
@@ -124,6 +120,7 @@ import ApprovalsPage from '@/pages/admin/approvals';
 import GroupRecordingViewer from '@/pages/admin/approvals/group-recording-viewer';
 import TeacherProtectedRoute from '@/component/protected-routes/teacher-routes';
 // import IdbViewer from '@/pages/dev/idb-viewer';
+import BoardPreview from '@/pages/dev/board-preview';
 import DraftLessons from '@/pages/teacher/drafts';
 import PendingUploads from '@/pages/teacher/pending-uploads';
 import ModulePage from '@/pages/module';
@@ -133,6 +130,7 @@ import ModuleQuiz from '@/pages/teacher/module/quiz';
 import ModuleQuizGrading from '@/pages/teacher/module/quiz-grading';
 import ModuleAssessment from '@/pages/teacher/module/assessment';
 import ModuleSubject from '@/pages/teacher/module/subject';
+import ModuleClassroomSubjects from '@/pages/teacher/module/classroom-subjects';
 import ModuleAttendance from '@/pages/teacher/module/attendance';
 import QuestionBankScan from '@/pages/teacher/question-bank';
 import AssessmentSettings from '@/pages/teacher/assessment-settings';
@@ -141,16 +139,22 @@ import ManageAssessments from '@/pages/teacher/assessment/manage';
 import PendingGrading from '@/pages/teacher/assessment/pending-grading';
 import ExamFocus from '@/pages/teacher/assessment/exam-focus';
 import AdminAnalytics from '@/pages/admin/dashboard/analytics-page';
+import ReportCardSettingsPage from '@/pages/reports/settings';
+import ReportCardSubjectScoresPage from '@/pages/reports/subject-scores';
+import ReportCardClassCardsPage from '@/pages/reports/class-cards';
+import ReportCardEditorPage from '@/pages/reports/card-editor';
+import ReportCardApprovalsPage from '@/pages/reports/approvals';
+import ReportCardPrintPage from '@/pages/reports/print/card-print';
+import ReportCardClassPrintPage from '@/pages/reports/print/class-print';
+import VerifyReportCardPage from '@/pages/verify/report-card';
+import StudentReportCardsPage from '@/pages/student/report-cards';
+import ParentReportCardsPage from '@/pages/parent/report-cards';
 import TeacherAnalytics from '@/pages/teacher/dashboard/analytics-page';
 import Attendance from '@/pages/teacher/attendance';
 import GradesProgress from '@/pages/student/component/grades-progress';
 import CourseIndex from '@/pages/student/courses';
 import Course from '@/pages/student/courses/component/course';
 import SubjectList from '@/pages/student/courses/component/subject-list';
-import DiscussionIndex from '@/pages/student/Discussion forum';
-import DiscussionLayout from '@/pages/student/Discussion forum/layout';
-import GroupDetailPanel from '@/pages/student/Discussion forum/group/group-detail-panel';
-import GroupChatRoom from '@/pages/student/Discussion forum/group/chat/group-chat';
 import AssessmentByClass from '@/pages/admin/assessment/by-class';
 import AssessmentBySubject from '@/pages/admin/assessment/by-subject';
 import AssessmentByStudent from '@/pages/admin/assessment/by-student';
@@ -222,26 +226,15 @@ const router = createBrowserRouter([
         </ErrorBoundary>
     },
     {
-        // Top-level and role-agnostic — every signed-in role (Student, Parent,
-        // SubjectTeacher, ClassTeacher, HeadTeacher, Administrator,
-        // SuperAdministrator) can read the school calendar at the same URL,
-        // reached via a "Calendar" nav item in each role's own sidebar.
-        path: '/calendar',
-        element: <ErrorBoundary fallbackMessage="Calendar page error">
-            <Provider store={store}>
-                <CalendarProtectedRoute>
-                    <CalendarLayout />
-                </CalendarProtectedRoute>
-            </Provider>
-        </ErrorBoundary>,
-        children: [
-            { index: true, element: <CalendarPage /> },
-            {
-                path: 'setup',
-                element: <CalendarSetupProtectedRoute><CalendarSetupWizard /></CalendarSetupProtectedRoute>,
-            },
-        ],
+        // Public, no route guard — the destination of the QR code printed on
+        // every report card. A stranger scanning with their own camera has no
+        // session and must never be bounced to a login page.
+        path: '/verify/report-card/:cardId',
+        element: <ErrorBoundary fallbackMessage="Verification page error">
+            <VerifyReportCardPage />
+        </ErrorBoundary>
     },
+
     {
         path: "*",
         element: <NotFound />,
@@ -255,7 +248,9 @@ const router = createBrowserRouter([
     {
         path: "teacher/live-class/room/:id",
         element: <ErrorBoundary fallbackMessage="Live class error">
-            <TeacherProtectedRoute><TeacherLiveClassRoom /></TeacherProtectedRoute>
+            <Provider store={store}>
+                <TeacherProtectedRoute><TeacherLiveClassRoom /></TeacherProtectedRoute>
+            </Provider>
         </ErrorBoundary>
     },
     {
@@ -272,11 +267,32 @@ const router = createBrowserRouter([
     {
         path: "student/live-class",
         element: <ErrorBoundary fallbackMessage="Live class error">
-            <StudentProtectedRoute><StudentLiveClassRoom /></StudentProtectedRoute>
+            <Provider store={store}>
+                <StudentProtectedRoute><StudentLiveClassRoom /></StudentProtectedRoute>
+            </Provider>
         </ErrorBoundary>
     },
 
+    {
+        // Read-only school calendar for every signed-in role. Student, parent
+        // and teacher navs link here; `/admin/calendar` (with setup) stays
+        // under the admin shell.
+        path: "calendar",
+        element: <ErrorBoundary fallbackMessage="Calendar page error">
+            <Provider store={store}>
+                <CalendarProtectedRoute>
+                    <CalendarLayout />
+                </CalendarProtectedRoute>
+            </Provider>
+        </ErrorBoundary>,
+        children: [{ index: true, element: <CalendarPage /> }],
+    },
+
     // ── Dev routes (no auth) ─────────────────────────────────────────────────
+    {
+        path: "/dev/board-preview",
+        element: <BoardPreview />,
+    },
     // {
     //     path: "/dev/lesson-approval",
     //     element: <LessonApproval />,
@@ -320,7 +336,7 @@ const router = createBrowserRouter([
                             },
                             {
                                 path: 'new',
-                                element: <NewStudent />,
+                                element: <Navigate to="/admin/registration/student/enrollment" replace />,
                             },
                             {
                                 path: "enrollment",
@@ -332,7 +348,7 @@ const router = createBrowserRouter([
                             },
                             {
                                 path: "all",
-                                element: <ViewStudent />,
+                                element: <Navigate to="/admin/registration/student" replace />,
                             },
                             {
                                 path: "edit",
@@ -426,6 +442,27 @@ const router = createBrowserRouter([
                 path: 'attendance-analytics',
                 element: <AttendanceAnalytics />
             },
+                {
+        // Top-level and role-agnostic — every signed-in role (Student, Parent,
+        // SubjectTeacher, ClassTeacher, HeadTeacher, Administrator,
+        // SuperAdministrator) can read the school calendar at the same URL,
+        // reached via a "Calendar" nav item in each role's own sidebar.
+        path: 'calendar',
+        element: <ErrorBoundary fallbackMessage="Calendar page error">
+            <Provider store={store}>
+                <CalendarProtectedRoute>
+                    <CalendarLayout />
+                </CalendarProtectedRoute>
+            </Provider>
+        </ErrorBoundary>,
+        children: [
+            { index: true, element: <CalendarPage /> },
+            {
+                path: 'setup',
+                element: <CalendarSetupProtectedRoute><CalendarSetupWizard /></CalendarSetupProtectedRoute>,
+            },
+        ],
+    },
             {
                 path: 'assessment',
                 children: [
@@ -533,6 +570,18 @@ const router = createBrowserRouter([
                     },
                 ],
             },
+            {
+                path: 'reports',
+                children: [
+                    { path: 'settings', element: <ReportCardSettingsPage /> },
+                    { path: 'subject-scores', element: <ReportCardSubjectScoresPage /> },
+                    { path: 'class-cards', element: <ReportCardClassCardsPage /> },
+                    { path: 'class-cards/:cardId', element: <ReportCardEditorPage /> },
+                    { path: 'class-cards/:cardId/print', element: <ReportCardPrintPage /> },
+                    { path: 'class-print', element: <ReportCardClassPrintPage /> },
+                    { path: 'approvals', element: <ReportCardApprovalsPage /> },
+                ],
+            },
         ]
     },
 
@@ -555,6 +604,7 @@ const router = createBrowserRouter([
             { path: "module/quiz-grading", element: <ModuleQuizGrading /> },
             { path: "module/assessment", element: <ModuleAssessment /> },
             { path: "module/subject", element: <ModuleSubject /> },
+            { path: "module/classroom-subjects", element: <ModuleClassroomSubjects /> },
             { path: "module/attendance", element: <ModuleAttendance /> },
             { path: "resume-class", element: <ResumeClass /> },
             { path: "class-info", element: <ClassInfo /> },
@@ -571,7 +621,8 @@ const router = createBrowserRouter([
             { path: "assessment/questionlist/subtopic", element: <SubtopicQuestionList /> },
             { path: "assessment/generate-quiz", element: <GenerateQuiz /> },
             { path: "assessment/upload-scan", element: <UploadScan /> },
-            { path: "assessment/review", element: <ReviewQuestion /> },
+            // The old review screen was sample data only; real review/confirm lives in My Uploads.
+            { path: "assessment/review", element: <Navigate to="/teacher/assessments/My-Uploads" replace /> },
             { path: "assessments/My-Uploads", element: <MyUploads /> },
             {
                 path: 'recorded-class',
@@ -602,6 +653,17 @@ const router = createBrowserRouter([
             { path: "create-syllabus", element: <CreateSyllabus /> },
             { path: "analytics", element: <TeacherAnalytics /> },
             { path: "attendance", element: <Attendance /> },
+            {
+                path: "reports",
+                children: [
+                    { path: "subject-scores", element: <ReportCardSubjectScoresPage /> },
+                    { path: "class-cards", element: <ReportCardClassCardsPage /> },
+                    { path: "class-cards/:cardId", element: <ReportCardEditorPage /> },
+                    { path: "class-cards/:cardId/print", element: <ReportCardPrintPage /> },
+                    { path: "class-print", element: <ReportCardClassPrintPage /> },
+                    { path: "approvals", element: <ReportCardApprovalsPage /> },
+                ],
+            },
         ]
     },
 
@@ -614,6 +676,8 @@ const router = createBrowserRouter([
             { index: true, element: <ParentDashboard /> },
             { path: "attendance", element: <ParentAttendance /> },
             { path: "assessment", element: <ParentQuickAssessment /> },
+            { path: "report-cards", element: <ParentReportCardsPage /> },
+            { path: "report-cards/:cardId/print", element: <ReportCardPrintPage /> },
             {
                 path: "practice-quiz",
                 element: <ParentPracticeQuizLayout />,
@@ -652,7 +716,8 @@ const router = createBrowserRouter([
                 path: "class-room",
                 element: <ClassRoomlayout />,
                 children: [
-                    { index: true, element: <StudentClassRoom /> },
+                    // The old subject-card list is superseded by My Classroom (/student/module).
+                    { index: true, element: <Navigate to="/student/module" replace /> },
                     { path: "create", element: <CreateclassRoom /> },
                     { path: "quiz", element: <ClassQuiz /> },
                     { path: "assessment", element: <ClassAssessment /> },
@@ -661,6 +726,8 @@ const router = createBrowserRouter([
             },
             { path: "module", element: <StudentMyClassroom /> },
             { path: "Settings", element: <StudentSettings /> },
+            { path: "report-cards", element: <StudentReportCardsPage /> },
+            { path: "report-cards/:cardId/print", element: <ReportCardPrintPage /> },
             { path: "recorded-class/:classId/watch", element: <WatchClass /> },
             { path: "recorded-class/:classId/replay", element: <StudentReplay /> },
             { path: "quiz/:quizCode", element: <StudentQuizPage /> },
@@ -701,22 +768,6 @@ const router = createBrowserRouter([
                         element: <SubjectList />
                     }
                 ]
-            },
-            {
-                path: "Discussion-Forum",
-                element: <DiscussionIndex />,
-                children: [
-                    {
-                        index: true,
-                        element: <DiscussionLayout />
-                    },
-                    {
-                        path: ':groupName',
-                        element: <GroupDetailPanel />
-                    },
-                    { path: ':groupName/:groupId', element: <GroupChatRoom /> },
-                ]
-
             },
             {
                 path: "study-groups",

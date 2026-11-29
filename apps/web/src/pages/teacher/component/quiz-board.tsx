@@ -4,7 +4,6 @@ import type Konva from "konva";
 import { Button, Input, Label, Textarea, Dialog, DialogContent, DialogHeader, DialogTitle } from "@bluethub/ui-kit";
 import {
   Check,
-  ChevronDown,
   Eraser,
   Loader2,
   Maximize2,
@@ -19,6 +18,7 @@ import {
 import toast from "react-hot-toast";
 import { LessonMediaType, lessonService } from "@/services/lesson";
 import { QuestionTypeEnum, type CreateOptionPayload } from "@/services/question";
+import { FormSelect } from "@/component/shared/form-select";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Tool = "pen" | "eraser";
@@ -207,8 +207,8 @@ const BoardInner = ({
   setTool, setColor, setWidth, setBoardSessionId, setStrokes, setActiveStroke,
 }: BoardInnerProps) => (
   <>
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-[#D9D9D9] bg-slate-50">
-      <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-[var(--tc-line)] bg-[var(--tc-sunken)]">
+      <div className="flex items-center gap-1 bg-white border border-[var(--tc-line)] rounded-lg p-1">
         <button
           type="button"
           onClick={() => setTool("pen")}
@@ -216,7 +216,7 @@ const BoardInner = ({
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 ${
             tool === "pen"
               ? "bg-chestnut text-white shadow-sm"
-              : "text-slate-500 hover:bg-slate-100"
+              : "text-[var(--tc-subtle)] hover:bg-[var(--tc-brand-softer)]"
           }`}
         >
           <Pen size={13} />
@@ -229,7 +229,7 @@ const BoardInner = ({
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 ${
             tool === "eraser"
               ? "bg-slate-600 text-white shadow-sm"
-              : "text-slate-500 hover:bg-slate-100"
+              : "text-[var(--tc-subtle)] hover:bg-[var(--tc-brand-softer)]"
           }`}
         >
           <Eraser size={13} />
@@ -265,7 +265,7 @@ const BoardInner = ({
               className={`flex items-center justify-center w-7 h-7 rounded-md border transition-all cursor-pointer ${
                 width === w
                   ? "border-indigo-400 bg-indigo-50"
-                  : "border-slate-200 hover:border-slate-300"
+                  : "border-[var(--tc-line)] hover:border-[var(--tc-line-strong)]"
               }`}
               title={`Width ${w}px`}
             >
@@ -284,7 +284,7 @@ const BoardInner = ({
             type="button"
             onClick={undo}
             disabled={strokes.length === 0}
-            className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 disabled:opacity-30 cursor-pointer px-2 py-1.5 rounded-md hover:bg-slate-100 transition-all"
+            className="flex items-center gap-1 text-xs font-semibold text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] disabled:opacity-30 cursor-pointer px-2 py-1.5 rounded-md hover:bg-[var(--tc-brand-softer)] transition-all"
           >
             <RotateCcw size={13} />
             Undo
@@ -302,7 +302,7 @@ const BoardInner = ({
             <button
               type="button"
               onClick={handleResize}
-              className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer px-2 py-1.5 rounded-md hover:bg-slate-100 transition-all"
+              className="flex items-center gap-1 text-xs font-semibold text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] cursor-pointer px-2 py-1.5 rounded-md hover:bg-[var(--tc-brand-softer)] transition-all"
             >
               <Maximize2 size={13} />
             </button>
@@ -318,7 +318,7 @@ const BoardInner = ({
           <button
             type="button"
             onClick={() => { setBoardSessionId(null); setStrokes([]); setActiveStroke(null); }}
-            className="text-xs font-semibold text-slate-400 hover:text-slate-600 cursor-pointer px-2 py-1 rounded-md hover:bg-slate-100 transition-all"
+            className="text-xs font-semibold text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] cursor-pointer px-2 py-1 rounded-md hover:bg-[var(--tc-brand-softer)] transition-all"
           >
             Re-draw
           </button>
@@ -375,8 +375,8 @@ const BoardInner = ({
     </div>
 
     {!boardLocked && (
-      <div className="flex items-center justify-between px-4 py-3 border-t border-[#D9D9D9] bg-slate-50">
-        <span className="text-xs text-slate-400 font-medium">
+      <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--tc-line)] bg-[var(--tc-sunken)]">
+        <span className="text-xs text-[var(--tc-subtle)] font-medium">
           Draw your question on the board above
         </span>
         <Button
@@ -605,7 +605,7 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
   return (
     <div className="flex flex-col gap-4">
       {/* ── Board canvas area (inline) ─────────────────────────────── */}
-      <div className="border border-[#29238280] rounded-2xl overflow-hidden">
+      <div className="border border-[var(--tc-brand)]/50 rounded-2xl overflow-hidden">
         <BoardInner
           containerRef={containerRef}
           stageRef={stageRef}
@@ -650,12 +650,12 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
       </Dialog>
 
       {/* ── Optional text + options + difficulty ───────────────────── */}
-      <div className="border border-[#29238280] rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-[#D9D9D9] bg-white/60">
+      <div className="border border-[var(--tc-brand)]/50 rounded-2xl overflow-hidden">
+        <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-[var(--tc-line)] bg-white/60">
           <h3 className="font-semibold text-chestnut text-sm sm:text-base">
-            Question Details <span className="text-slate-400 font-normal text-xs">(optional)</span>
+            Question Details <span className="text-[var(--tc-subtle)] font-normal text-xs">(optional)</span>
           </h3>
-          <p className="text-[12px] text-slate-400 mt-0.5">
+          <p className="text-[12px] text-[var(--tc-subtle)] mt-0.5">
             You can type question text and options now. Save board before adding to list.
           </p>
         </div>
@@ -664,29 +664,26 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
             <div className="flex flex-col gap-2">
               <Label className="text-sm font-medium text-chestnut">Question Type:</Label>
               <div className="relative">
-                <select
+                <FormSelect
                   value={questionType}
-                  onChange={(e) => setQuestionType(e.target.value)}
-                  className="w-full appearance-none px-4 py-3 text-sm font-medium border border-black/15 rounded-xl bg-white text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50 transition-all duration-200 cursor-pointer"
-                >
-                  {BOARD_QUESTION_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  onValueChange={(v) => setQuestionType(v)}
+                  aria-label="Question type"
+                  options={BOARD_QUESTION_TYPES.map((t) => ({ value: t, label: t }))}
+                  className="h-12 border-black/15 px-4 font-medium focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50"
+                />
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <Label className="text-sm font-medium text-chestnut">
-                Question Text <span className="text-slate-400 font-normal text-xs">(optional)</span>
+                Question Text <span className="text-[var(--tc-subtle)] font-normal text-xs">(optional)</span>
               </Label>
               <Textarea
                 value={questionText}
                 onChange={(e) => setQuestionText(e.target.value)}
                 placeholder="Type the question text that goes with this board drawing..."
                 rows={3}
-                className="w-full px-4 py-3 text-sm text-slate-700 font-medium placeholder:text-slate-300 bg-white border border-black/15 rounded-xl resize-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50 transition-all duration-200"
+                className="w-full px-4 py-3 text-sm text-[var(--tc-muted)] font-medium placeholder:text-slate-300 bg-white border border-black/15 rounded-xl resize-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50 transition-all duration-200"
               />
             </div>
 
@@ -698,7 +695,7 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-medium text-chestnut">Options:</Label>
-                <span className="text-[11px] text-slate-400 font-medium">
+                <span className="text-[11px] text-[var(--tc-subtle)] font-medium">
                   Tick to mark correct answer(s)
                 </span>
               </div>
@@ -718,7 +715,7 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
                       className={`shrink-0 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all cursor-pointer ${
                         isCorrect
                           ? "bg-emerald-500 border-emerald-500"
-                          : "border-slate-300 bg-white hover:border-emerald-400"
+                          : "border-[var(--tc-line-strong)] bg-white hover:border-emerald-400"
                       }`}
                     >
                       {isCorrect && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
@@ -726,7 +723,7 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
 
                     <span
                       className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                        isCorrect ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"
+                        isCorrect ? "bg-emerald-500 text-white" : "bg-[var(--tc-brand-softer)] text-[var(--tc-subtle)]"
                       }`}
                     >
                       {opt.key}
@@ -737,7 +734,7 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
                         value={opt.value}
                         onChange={(e) => updateOption(opt.key, e.target.value)}
                         placeholder={`Enter option ${opt.key}`}
-                        className="w-full px-3 py-4 text-sm text-slate-700 font-medium placeholder:text-slate-300 border-0 bg-transparent focus:ring-0 outline-none pr-8"
+                        className="w-full px-3 py-4 text-sm text-[var(--tc-muted)] font-medium placeholder:text-slate-300 border-0 bg-transparent focus:ring-0 outline-none pr-8"
                       />
                       {options.length > 2 && (
                         <button
@@ -763,11 +760,11 @@ const QuizBoard = ({ onCancel, onSaved, isSubmitting }: QuizBoardProps) => {
               )}
             </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[#D9D9D9]">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[var(--tc-line)]">
             <button
               type="button"
               onClick={onCancel}
-              className="flex items-center justify-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--tc-subtle)] hover:text-[var(--tc-muted)] cursor-pointer"
             >
               <X size={14} />
               Cancel board question

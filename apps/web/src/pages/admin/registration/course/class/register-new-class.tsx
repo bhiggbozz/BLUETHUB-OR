@@ -1,409 +1,327 @@
-import { useEffect, useState } from "react";
-import { X, LayoutGrid, Search, Info, Loader2, ArrowLeft } from "lucide-react";
-import ClassRegistered from "./class-registered";
-import { useNavigate } from "react-router-dom";
-import type { Subject } from "../main";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { AxiosError } from "axios";
+import { motion } from "framer-motion";
+import toast from "react-hot-toast";
+import { Check, Info, Loader2, Plus, School, X } from "lucide-react";
+import type { Subject } from "../main";
 import { schoolService } from "@/services/school";
-
-// const BRAND = "#292382";
-
-
-type SubjectTab = "Major" | "Minor";
+import { cn } from "@/lib/utils";
+import { TcError, TcSkeletonRows, WorkspacePageHeader, tcBtn, tcInput } from "@/pages/teacher/component/ui/primitives";
+import { WsSearch } from "@/component/shell/workspace-ui";
 
 interface ClassPill {
     id: string;
     label: string;
 }
 
-const RegisterNewClass = () => {
-    const [className, setClassName] = useState("");
-    const navigate = useNavigate()
-    const [open, setOpen] = useState(false);
-    const [selectedClasses, setSelectedClasses] = useState<ClassPill[]>([]);
+const messageOf = (error: unknown) =>
+    error instanceof AxiosError
+        ? error.response?.data?.responseMessage ?? error.response?.data?.message ?? error.message
+        : (error as Error).message;
 
-    const [subjectTab, setSubjectTab] = useState<SubjectTab>("Major");
-    const [subjectSearch, setSubjectSearch] = useState("");
-    const [majorSubjects, setMajorSubjects] = useState<Subject[]>([]);
-    const [minorSubjects, setMinorSubjects] = useState<Subject[]>([]);
-    const [errorMsg, setErrorMsg] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [subjectIds, setSubjectIds] = useState<string[]>([])
+/** Create one or more classes and choose each class's subjects. */
+const RegisterNewClass = () => {
+    const navigate = useNavigate();
+    const [className, setClassName] = useState("");
+    const [classes, setClasses] = useState<ClassPill[]>([]);
+    const [activeId, setActiveId] = useState<string | null>(null);
     const [classSubjects, setClassSubjects] = useState<Record<string, string[]>>({});
 
+    const [majorSubjects, setMajorSubjects] = useState<Subject[]>([]);
+    const [minorSubjects, setMinorSubjects] = useState<Subject[]>([]);
+    const [subjectsLoading, setSubjectsLoading] = useState(true);
+    const [subjectsError, setSubjectsError] = useState("");
+    const [subjectSearch, setSubjectSearch] = useState("");
 
+    const [saving, setSaving] = useState(false);
+    const [errorMsg, setErrorMsg] = useState("");
+    const [created, setCreated] = useState<{ label: string; count: number }[] | null>(null);
 
-    const handleAddClass = () => {
-        const trimmed = className.trim();
-        if (!trimmed) return;
-        const id = trimmed.toLowerCase().replace(/\s+/g, "-") + "-" + Date.now();
-        setSelectedClasses(prev => [...prev, { id, label: trimmed }]);
-        setClassName("");
-    };
-
-    const [activeClass, setActiveClass] = useState<ClassPill | null>(null);
-
-    const handleClassClick = (cls: ClassPill) => {
-        setActiveClass(cls);
-        // restore previously assigned subjects for this class
-        setSubjectIds(classSubjects[cls.id] ?? []);
-    };
-
-    const handleRemoveClass = (id: string) => {
-        setSelectedClasses(prev => prev.filter(c => c.id !== id));
-    };
-
-   const filteredMajor = majorSubjects.filter(s =>
-    s.name.toLowerCase().includes(subjectSearch.toLowerCase())
-);
-
-const filteredMinor = minorSubjects.filter(s =>
-    s.name.toLowerCase().includes(subjectSearch.toLowerCase())
-);
-
-    const toggleSubject = (id: string) => {
-        if (!activeClass) return; // no class selected yet — do nothing
-
-        const updated = subjectIds.includes(id)
-            ? subjectIds.filter(x => x !== id)
-            : [...subjectIds, id];
-
-        setSubjectIds(updated);
-
-        // auto-save against the active class immediately
-        setClassSubjects(prev => ({
-            ...prev,
-            [activeClass.id]: updated,
-        }));
-    };
-
-    const isChecked = (id: string) => subjectIds.includes(id);
     const fetchSubjects = async () => {
+        setSubjectsLoading(true);
+        setSubjectsError("");
         try {
-            setLoading(true);
             const response = await schoolService.getAllSubject();
-            const all: Subject[] = response.data.data.subjects; // adjust to actual response key
-
-
-            setMajorSubjects(all.filter(s => s.subjectCategoryName === "Major"));
-            setMinorSubjects(all.filter(s => s.subjectCategoryName === "Minor"));
+            const all: Subject[] = response.data.data.subjects ?? [];
+            setMajorSubjects(all.filter((s) => s.subjectCategoryName === "Major"));
+            setMinorSubjects(all.filter((s) => s.subjectCategoryName === "Minor"));
         } catch (error) {
-            const msg =
-                error instanceof AxiosError
-                    ? error.response?.data?.responseMessage ??
-                    error.response?.data?.message ??
-                    error.message
-                    : (error as Error).message;
-            setErrorMsg(msg);
+            setSubjectsError(messageOf(error));
         } finally {
-            setLoading(false);
+            setSubjectsLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchSubjects();
+        void fetchSubjects();
     }, []);
 
-    const handleSubmit = async () => {
-        // guard — every class must have at least one subject
-        const unassigned = selectedClasses.filter(
-            cls => !classSubjects[cls.id]?.length
-        );
-        if (unassigned.length > 0) {
-            setErrorMsg(`Please assign subjects to: ${unassigned.map(c => c.label).join(", ")}`);
+    const active = classes.find((c) => c.id === activeId) ?? null;
+    const activeSubjects = active ? classSubjects[active.id] ?? [] : [];
+
+    const handleAddClass = () => {
+        const trimmed = className.trim();
+        if (!trimmed) return;
+        if (classes.some((c) => c.label.toLowerCase() === trimmed.toLowerCase())) {
+            setErrorMsg(`“${trimmed}” is already in the list.`);
             return;
         }
+        setErrorMsg("");
+        const id = `${trimmed.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
+        setClasses((prev) => [...prev, { id, label: trimmed }]);
+        setActiveId(id); // go straight to choosing its subjects
+        setClassName("");
+    };
 
+    const handleRemoveClass = (id: string) => {
+        setClasses((prev) => prev.filter((c) => c.id !== id));
+        setClassSubjects(({ [id]: _removed, ...rest }) => rest);
+        if (activeId === id) setActiveId(null);
+    };
+
+    const setSubjectsFor = (ids: string[]) => {
+        if (!active) return;
+        setClassSubjects((prev) => ({ ...prev, [active.id]: ids }));
+    };
+    const toggleSubject = (id: string) =>
+        setSubjectsFor(activeSubjects.includes(id) ? activeSubjects.filter((x) => x !== id) : [...activeSubjects, id]);
+
+    const q = subjectSearch.trim().toLowerCase();
+    const filteredMajor = useMemo(() => majorSubjects.filter((s) => s.name.toLowerCase().includes(q)), [majorSubjects, q]);
+    const filteredMinor = useMemo(() => minorSubjects.filter((s) => s.name.toLowerCase().includes(q)), [minorSubjects, q]);
+    const unassigned = classes.filter((c) => !classSubjects[c.id]?.length);
+
+    const handleSubmit = async () => {
+        if (classes.length === 0) {
+            setErrorMsg("Add at least one class first.");
+            return;
+        }
+        if (unassigned.length > 0) {
+            setErrorMsg(`Choose subjects for: ${unassigned.map((c) => c.label).join(", ")}`);
+            setActiveId(unassigned[0].id);
+            return;
+        }
+        setErrorMsg("");
         const payload = {
-            classrooms: selectedClasses.map(cls => ({
+            classrooms: classes.map((cls) => ({
                 name: cls.label,
                 noOfStudents: 0,
                 subjectIds: classSubjects[cls.id] ?? [],
             })),
         };
-
         try {
-            setLoading(true);
+            setSaving(true);
             await schoolService.createClassRoom(payload);
-            setOpen(true)
+            setCreated(classes.map((c) => ({ label: c.label, count: classSubjects[c.id]?.length ?? 0 })));
+            toast.success(classes.length === 1 ? `${classes[0].label} created` : `${classes.length} classes created`);
         } catch (error) {
-            const msg =
-                error instanceof AxiosError
-                    ? error.response?.data?.responseMessage ??
-                    error.response?.data?.message ??
-                    error.message
-                    : (error as Error).message;
-            setErrorMsg(msg);
+            setErrorMsg(messageOf(error));
         } finally {
-            setLoading(false);
+            setSaving(false);
         }
     };
 
+    const startOver = () => {
+        setCreated(null);
+        setClasses([]);
+        setClassSubjects({});
+        setActiveId(null);
+    };
+
+    const subjectColumn = (title: string, items: Subject[], all: Subject[]) => {
+        const allIds = all.map((s) => s.id);
+        const allChosen = all.length > 0 && allIds.every((id) => activeSubjects.includes(id));
+        return (
+            <div className="min-w-0 flex-1">
+                <div className="mb-2 flex items-center justify-between">
+                    <p className="tc-eyebrow">{title}</p>
+                    {active && all.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setSubjectsFor(allChosen ? activeSubjects.filter((id) => !allIds.includes(id)) : Array.from(new Set([...activeSubjects, ...allIds])))
+                            }
+                            className="text-[12px] font-semibold text-[var(--tc-brand)] hover:underline"
+                        >
+                            {allChosen ? "Clear all" : "Select all"}
+                        </button>
+                    )}
+                </div>
+                <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
+                    {items.length === 0 && <li className="px-2 py-1.5 text-[12.5px] text-[var(--tc-subtle)]">{q ? "No matches" : "None"}</li>}
+                    {items.map((s) => {
+                        const checked = activeSubjects.includes(s.id);
+                        return (
+                            <li key={s.id}>
+                                <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={checked}
+                                    disabled={!active}
+                                    onClick={() => toggleSubject(s.id)}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none transition-colors hover:bg-[var(--tc-brand-softer)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border-2", checked ? "border-[var(--tc-brand)] bg-[var(--tc-brand)]" : "border-[var(--tc-line-strong)]")}>
+                                        {checked && <Check className="size-3 text-white" />}
+                                    </span>
+                                    <span className={checked ? "font-semibold text-[var(--tc-brand)]" : "text-[var(--tc-ink)]"}>{s.name}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </div>
+        );
+    };
+
     return (
-        <>
-            <div className="md:p-3 font-poppins">
-                <div className="backdrop-blur-sm  border border-white/20 overflow-hidden">
-                    {/* ── Top Nav ───────────────────────────────────────────── */}
-                    <div className="flex items-center justify-between px-4 py-3 sticky top-0 z-30 bg-chestnut">
-                        <div className="flex items-center gap-2.5">
-                            <LayoutGrid className="w-6 h-6 text-white hidden md:flex" />
-                            <ArrowLeft  className="lg:hidden text-white"  onClick={() => navigate(-1)}/>
-                            <div>
-                                <p className="text-white font-medium text-sm leading-tight">Register New Class</p>
-                                <p className="text-white/60 text-[10px] leading-tight">Assign class details and configure subjects</p>
-                            </div>
-                        </div>
+        <div className="font-poppins pb-6">
+            <WorkspacePageHeader
+                eyebrow="Users"
+                title="Add classes"
+                description="Name each class, then choose the subjects it takes. You can add several at once."
+                icon={School}
+                back={{ to: "/admin/registration/class", label: "Classes" }}
+            />
+
+            {created ? (
+                <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="tc-card mx-auto max-w-xl p-6 text-center sm:p-8">
+                    <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                        <Check className="size-7" />
+                    </span>
+                    <h2 className="tc-display text-xl font-semibold text-[var(--tc-ink)]">{created.length === 1 ? "Class created" : `${created.length} classes created`}</h2>
+                    <ul className="mx-auto mt-4 max-w-sm divide-y divide-[var(--tc-line)] rounded-2xl border border-[var(--tc-line)] text-left">
+                        {created.map((c) => (
+                            <li key={c.label} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
+                                <span className="font-semibold text-[var(--tc-ink)]">{c.label}</span>
+                                <span className="text-[var(--tc-subtle)]">{c.count} subject{c.count === 1 ? "" : "s"}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="mt-3 text-[12.5px] text-[var(--tc-muted)]">Next, assign a class teacher and enrol students.</p>
+                    <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                        <button type="button" onClick={startOver} className={cn(tcBtn.secondary, "flex-1")}>
+                            <Plus /> Add more classes
+                        </button>
+                        <button type="button" onClick={() => navigate("/admin/registration/class")} className={cn(tcBtn.primary, "flex-1")}>
+                            View classes
+                        </button>
                     </div>
-
-                    {/* ── Body ──────────────────────────────────────────────── */}
-                    <div className="flex flex-col md:flex-row gap-0 bg-white/40 backdrop-blur-sm">
-
-                        {/* ── LEFT PANEL ──────────────────────────────────────── */}
-                        <div className="w-full md:w-64 shrink-0 border-r border-chestnut/10 p-5 flex flex-col gap-4">
-
-                            {/* Class Name input */}
-                            <div className="space-y-1.5">
-                                <label className="text-xs font-medium text-chestnut">
-                                    Class Name
-                                </label>
+                </motion.section>
+            ) : (
+                <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+                    {/* Classes being created */}
+                    <section className="tc-card space-y-4 p-5" aria-labelledby="nc-classes">
+                        <div className="space-y-1.5">
+                            <label htmlFor="nc-name" id="nc-classes" className="text-[12.5px] font-semibold text-[var(--tc-ink)]">
+                                Class name
+                            </label>
+                            <div className="flex gap-2">
                                 <input
+                                    id="nc-name"
                                     value={className}
-                                    onChange={e => setClassName(e.target.value)}
-                                    onKeyDown={e => e.key === "Enter" && handleAddClass()}
-                                    placeholder="e.g. JSS 1A, Primary 3B"
-                                    className="w-full ring-2 ring-chestnut/25 focus:ring-chestnut/50 border-0 rounded-lg px-3 py-2 text-sm text-chestnut font-medium placeholder:text-chestnut/30 outline-none bg-white"
+                                    onChange={(e) => setClassName(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            handleAddClass();
+                                        }
+                                    }}
+                                    placeholder="e.g. JSS 1A"
+                                    className={tcInput}
                                 />
-                                <p className="text-[10px] text-gray-400">
-                                    Enter the official class designation used in your school
-                                </p>
+                                <button type="button" onClick={handleAddClass} disabled={!className.trim()} aria-label="Add class" className={cn(tcBtn.primary, "px-3")}>
+                                    <Plus />
+                                </button>
                             </div>
+                            <p className="text-[11.5px] text-[var(--tc-subtle)]">Press Enter to add. Use the name your school uses.</p>
+                        </div>
 
-                            {/* Add Subject button */}
-                            <button
-                                onClick={handleAddClass}
-                                className="w-full py-2 rounded-lg text-xs font-bold text-white transition-opacity hover:opacity-90 bg-chestnut"
-                            >
-                                Add Class
-                            </button>
-
-                            {/* Selected Class pills */}
-                            <div className="flex flex-col gap-1.5">
-                                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">
-                                    Selected Class
-                                </p>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                    {selectedClasses.map(cls => {
-                                        const assignedCount = classSubjects[cls.id]?.length ?? 0;
-                                        const isActive = activeClass?.id === cls.id;
-
+                        <div>
+                            <p className="tc-eyebrow mb-2">New classes ({classes.length})</p>
+                            {classes.length === 0 ? (
+                                <p className="rounded-xl border border-dashed border-[var(--tc-line-strong)] px-3 py-5 text-center text-[12.5px] text-[var(--tc-subtle)]">No classes added yet</p>
+                            ) : (
+                                <ul className="space-y-1">
+                                    {classes.map((cls) => {
+                                        const count = classSubjects[cls.id]?.length ?? 0;
+                                        const isActive = activeId === cls.id;
                                         return (
-                                            <div
-                                                key={cls.id}
-                                                onClick={() => handleClassClick(cls)}
-                                                className={`flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border-2 cursor-pointer transition-colors ${isActive
-                                                    ? "border-chestnut bg-chestnut text-white"
-                                                    : assignedCount > 0
-                                                        ? "border-chestnut text-chestnut"
-                                                        : "border-chestnut/20 bg-chestnut/5 text-chestnut hover:border-chestnut/50"
-                                                    }`}
-                                            >
-                                                <span className="truncate">{cls.label}</span>
-                                                <div className="flex items-center gap-1 shrink-0">
-                                                    {assignedCount > 0 && (
-                                                        <span className={`text-[10px] font-medium px-1.5 py-0.5 h-full p w-full rounded-full ${isActive ? "bg-white/20 text-white" : "bg-chestnut/10 text-chestnut"
-                                                            }`}>
-                                                            {assignedCount}
-                                                        </span>
+                                            <li key={cls.id}>
+                                                <div
+                                                    className={cn(
+                                                        "flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors",
+                                                        isActive ? "border-[var(--tc-brand)] bg-[var(--tc-brand)] text-white" : "border-[var(--tc-line)] bg-[var(--tc-surface)] hover:border-[var(--tc-brand)]/30",
                                                     )}
-                                                    <button
-                                                        onClick={e => {
-                                                            e.stopPropagation(); // prevent triggering handleClassClick
-                                                            handleRemoveClass(cls.id);
-                                                        }}
-                                                        className="hover:text-red-500 transition-colors"
-                                                    >
-                                                        <X className="w-3 h-3" />
+                                                >
+                                                    <button type="button" onClick={() => setActiveId(cls.id)} aria-pressed={isActive} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-[13px] font-semibold outline-none">
+                                                        <span className="truncate">{cls.label}</span>
+                                                        <span className={cn("tc-num shrink-0 rounded-full px-1.5 text-[11px]", isActive ? "bg-white/20" : count ? "bg-[var(--tc-brand-soft)] text-[var(--tc-brand)]" : "bg-amber-50 text-amber-700")}>
+                                                            {count ? `${count} subjects` : "No subjects"}
+                                                        </span>
+                                                    </button>
+                                                    <button type="button" onClick={() => handleRemoveClass(cls.id)} aria-label={`Remove ${cls.label}`} className={cn("rounded p-0.5", isActive ? "text-white/70 hover:text-white" : "text-[var(--tc-subtle)] hover:text-rose-600")}>
+                                                        <X className="size-3.5" />
                                                     </button>
                                                 </div>
-                                            </div>
+                                            </li>
                                         );
                                     })}
-                                </div>
-                            </div>
+                                </ul>
+                            )}
                         </div>
+                    </section>
 
-                        {/* ── RIGHT PANEL ─────────────────────────────────────── */}
-                        <div className="flex-1 min-w-0 flex flex-col gap-3 p-5">
-
-                            {/* Header: label + Major/Minor toggle */}
-                            <div className="flex items-start justify-between gap-4">
-                                <div>
-                                    <p className="text-xs font-bold text-chestnut">
-                                        {activeClass ? `Subjects for ${activeClass.label}` : "Class — Subjects"}
-                                    </p>
-                                    <p className="text-[10px] text-gray-400 mt-0.5">
-                                        {activeClass
-                                            ? "Select subjects to assign to this class"
-                                            : "Add a class and click on it to assign subjects"
-                                        }
-                                    </p>
-                                </div>
-                                <div className="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5 shrink-0">
-                                    {(["Major", "Minor"] as SubjectTab[]).map(tab => (
-                                        <button
-                                            key={tab}
-                                            onClick={() => setSubjectTab(tab)}
-                                            className="px-4 py-1.5 rounded-md text-xs font-bold transition-all"
-                                            style={{
-                                                backgroundColor: subjectTab === tab ? "#292382" : "transparent",
-                                                color: subjectTab === tab ? "#fff" : "#6b7280",
-                                            }}
-                                        >
-                                            {tab}
-                                        </button>
-                                    ))}
-                                </div>
+                    {/* Subjects for the active class */}
+                    <section className="tc-card overflow-hidden" aria-labelledby="nc-subjects">
+                        <header className="flex flex-col gap-3 border-b border-[var(--tc-line)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h2 id="nc-subjects" className="text-[15px] font-semibold text-[var(--tc-ink)]">{active ? `Subjects for ${active.label}` : "Subjects"}</h2>
+                                <p className="text-xs text-[var(--tc-subtle)]">{active ? `${activeSubjects.length} chosen` : "Add a class, or pick one on the left, to choose its subjects."}</p>
                             </div>
-
-                            {/* Search */}
-                            <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-2">
-                                <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                                <input
-                                    type="text"
-                                    value={subjectSearch}
-                                    onChange={e => setSubjectSearch(e.target.value)}
-                                    placeholder="Search Subjects..."
-                                    className="flex-1 text-xs text-gray-600 placeholder-gray-400 outline-none bg-transparent"
-                                />
-                            </div>
-
-                            {/* Two columns */}
-                            <div className="flex gap-6 relative">
-                                {/* Overlay when no class is selected */}
-                                {!activeClass && selectedClasses.length > 0 && (
-                                    <div className="absolute inset-0 bg-white/80 backdrop-blur-[1px] z-10 flex items-center justify-center rounded-lg">
-                                        <p className="text-sm text-gray-500 font-medium">
-                                            Click on a class to assign subjects
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Major column */}
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-bold text-chestnut mb-2.5">Major course</p>
-                                    <div className="flex flex-col space-y-1 h-72 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-chestnut/30 scrollbar-track-transparent">
-                                        {filteredMajor.map(s => (
-                                            <label
-                                                key={s.id}
-                                                onClick={() => toggleSubject(s.id)}
-                                                className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg transition-colors ${
-                                                    activeClass
-                                                        ? "cursor-pointer hover:bg-chestnut/5"
-                                                        : "cursor-not-allowed opacity-60"
-                                                }`}
-                                            >
-                                                <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border-2 transition-colors ${isChecked(s.id) ? "border-chestnut bg-chestnut" : "border-gray-300 bg-white"
-                                                    }`}>
-                                                    {isChecked(s.id) && (
-                                                        <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                    )}
-                                                </span>
-                                                <span className={`text-xs font-medium select-none ${isChecked(s.id) ? "text-chestnut font-bold" : "text-gray-600"
-                                                    }`}>
-                                                    {s.name}
-                                                </span>
-                                            </label>
-                                        ))}
-                                    </div>
+                            <WsSearch value={subjectSearch} onChange={setSubjectSearch} placeholder="Search subjects" label="Search subjects" className="sm:w-56" />
+                        </header>
+                        <div className="p-5">
+                            {subjectsLoading ? (
+                                <TcSkeletonRows rows={5} />
+                            ) : subjectsError ? (
+                                <TcError message={`Couldn't load subjects: ${subjectsError}`} onRetry={fetchSubjects} />
+                            ) : majorSubjects.length + minorSubjects.length === 0 ? (
+                                <p className="text-[13px] text-[var(--tc-muted)]">
+                                    No subjects exist yet — <Link to="/admin/registration/courses/new" className="font-semibold text-[var(--tc-brand)] hover:underline">add subjects</Link> first.
+                                </p>
+                            ) : (
+                                <div className="flex flex-col gap-6 sm:flex-row">
+                                    {subjectColumn("Major", filteredMajor, majorSubjects)}
+                                    <div className="hidden w-px self-stretch bg-[var(--tc-line)] sm:block" />
+                                    {subjectColumn("Minor", filteredMinor, minorSubjects)}
                                 </div>
-
-                                {/* Divider */}
-                                <div className="w-px bg-chestnut/10 self-stretch" />
-
-                                {/* Minor column */}
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-bold text-gray-500 mb-2.5">Minor course</p>
-                                    <div className="flex flex-col space-y-1 h-72 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-chestnut/30 scrollbar-track-transparent">
-                                        {filteredMinor.map(s => (
-                                            <label
-                                                key={s.id}
-                                                onClick={() => toggleSubject(s.id)}
-                                                className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg transition-colors ${
-                                                    activeClass
-                                                        ? "cursor-pointer hover:bg-chestnut/5"
-                                                        : "cursor-not-allowed opacity-60"
-                                                }`}
-                                            >
-                                                <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border-2 transition-colors ${isChecked(s.id) ? "border-chestnut bg-chestnut" : "border-gray-300 bg-white"
-                                                    }`}>
-                                                    {isChecked(s.id) && (
-                                                        <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                    )}
-                                                </span>
-                                                <span className={`text-xs font-medium select-none ${isChecked(s.id) ? "text-chestnut font-bold" : "text-gray-600"
-                                                    }`}>
-                                                    {s.name}
-                                                </span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
+                            )}
                         </div>
-                    </div>
-
-                    {/* ── Footer ────────────────────────────────────────────── */}
-                    <div className="flex justify-between px-5 py-3 border-t border-gray-100 bg-white/60">
-                        {errorMsg && (
-                            <div
-                                role="alert"
-                                className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-lg px-4 py-3 text-sm mb-5"
-                            >
-                                <Info className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
-                                <span>{errorMsg}</span>
+                        <footer className="flex flex-col gap-3 border-t border-[var(--tc-line)] bg-[var(--tc-sunken)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            {errorMsg ? (
+                                <p role="alert" className="flex items-start gap-1.5 text-[12.5px] font-medium text-rose-600">
+                                    <Info className="mt-0.5 size-3.5 shrink-0" /> {errorMsg}
+                                </p>
+                            ) : (
+                                <p className="text-[12px] text-[var(--tc-muted)]">
+                                    {classes.length === 0 ? "Add a class to begin." : unassigned.length > 0 ? `${unassigned.length} class${unassigned.length === 1 ? "" : "es"} still need subjects.` : "Ready to create."}
+                                </p>
+                            )}
+                            <div className="flex shrink-0 gap-2">
+                                <button type="button" onClick={() => navigate("/admin/registration/class")} className={tcBtn.ghost}>
+                                    Cancel
+                                </button>
+                                <button type="button" onClick={handleSubmit} disabled={saving || classes.length === 0} className={tcBtn.primary}>
+                                    {saving ? <><Loader2 className="animate-spin" /> Creating…</> : `Create ${classes.length > 1 ? `${classes.length} classes` : "class"}`}
+                                </button>
                             </div>
-                        )}
-                        <div className="flex ml-auto items-center justify-end gap-3 ">
-                            <button className="px-5 py-2 rounded-lg text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors">
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleSubmit}
-                                disabled={loading || selectedClasses.length === 0}
-                                className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold text-white transition-opacity hover:opacity-90 bg-chestnut disabled:opacity-60 disabled:cursor-not-allowed"
-                            >
-                                {loading ? (
-                                    <>
-                                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                                        <span>Submitting...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>Submit Registration</span>
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    </div>
+                        </footer>
+                    </section>
                 </div>
-            </div>
-            <ClassRegistered
-                open={open}
-                onClose={() => setOpen(false)}
-                onAddAnother={() => { 
-                    setOpen(false)
-                    setActiveClass(null)
-                    setSubjectIds([])
-                    setSelectedClasses([])
-                }}
-                onViewAll={() => navigate('/admin/registration/courses/view-all-subject')}
-                classRegistered={selectedClasses.length.toString()}
-            />
-        </>
+            )}
+        </div>
     );
 };
 

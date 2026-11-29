@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@bluethub/ui-kit";
-import { Plus, Undo2, Trash2, Loader2 } from "lucide-react";
+import { Trash2, Loader2 } from "lucide-react";
 import BoardCanvas, { type BoardCanvasHandle } from "./board-canvas";
+import BoardToolRail from "./board/board-tool-rail";
+import BoardPageNav from "./board/board-page-nav";
+import { BoardPropertiesPanel, BoardPropertiesTrigger } from "./board/board-properties-panel";
 import { useLiveBoardStrokes } from "@/hooks/useLiveBoardStrokes";
 import type { LiveBoardHubClient, BoardSnapshot } from "@/services/live-board-hub";
 import type { StrokeSegment } from "@/utils/stroke-segmentation";
@@ -56,6 +59,9 @@ interface LiveBoardProps {
   /** `(server time) - (local Date.now())` at join — corrects the local
    * clock to the server's for stamping outgoing strokes. */
   serverOffsetMs: number;
+  /** Class is over: the board stays visible but nothing can be drawn,
+   * cleared, or switched (none of it would be saved any more). */
+  locked?: boolean;
 }
 
 /**
@@ -82,11 +88,13 @@ export default function LiveBoard({
   teacherId,
   startedAtMs,
   serverOffsetMs,
+  locked = false,
 }: LiveBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
   const [color, setColor] = useState(PALETTE[0]);
   const [width, setWidth] = useState(WIDTHS[0]);
+  const [tool, setTool] = useState<"pen" | "eraser">("pen");
   const [isLagging, setIsLagging] = useState(false);
   const schedulerRef = useRef<BoardPlayoutScheduler>(new BoardPlayoutScheduler());
   const lagClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -135,7 +143,7 @@ export default function LiveBoard({
       const msg = decodeBoardMessage(payload);
       if (!msg) return;
 
-      switch (msg.type) {
+      switch (msg.t) {
         case "stroke": {
           const targetTime = startedAtMs + msg.ts + BOARD_PLAYOUT_DELAY_MS;
           schedulerRef.current.schedule(
@@ -170,64 +178,65 @@ export default function LiveBoard({
   }, [canDraw, dataChannel.onBoardData, dataChannel.onReconnected, hub, teacherId, startedAtMs]);
 
   const handleSwitchBoard = (boardIndex: number) => {
+    if (locked) return;
     onLocalBoardSwitch?.(board.currentBoard, boardIndex);
     board.switchBoard(boardIndex);
     void hub.switchBoard(boardIndex);
-    dataChannel.sendBoardData(encodeBoardMessage({ type: "switch", b: boardIndex }));
+    dataChannel.sendBoardData(encodeBoardMessage({ t: "switch", b: boardIndex }));
   };
 
   const handleAddBoard = () => {
+    if (locked) return;
     const from = board.currentBoard;
     const next = board.addBoard();
     onLocalBoardSwitch?.(from, next);
     void hub.switchBoard(next);
-    dataChannel.sendBoardData(encodeBoardMessage({ type: "switch", b: next }));
+    dataChannel.sendBoardData(encodeBoardMessage({ t: "switch", b: next }));
   };
 
-  const handleUndo = () => canvasRef.current?.undoLastStroke();
+  const handleUndo = () => {
+    if (!locked) canvasRef.current?.undoLastStroke();
+  };
 
   const handleClear = () => {
+    if (locked) return;
     board.clearBoard();
     void hub.clearBoard();
-    dataChannel.sendBoardData(encodeBoardMessage({ type: "clear", b: board.currentBoard }));
+    dataChannel.sendBoardData(encodeBoardMessage({ t: "clear", b: board.currentBoard }));
   };
 
   return (
     <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
+      {/* Narrow screens only — on md+ the board switcher and Clear live in the
+          side panel instead, so this row's height goes to the board. */}
       {canDraw && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white/90 px-3 py-2 shadow-sm">
-          <div className="flex items-center gap-1.5">
-            {PALETTE.map((c) => (
-              <button
-                key={c}
-                onClick={() => setColor(c)}
-                aria-label={`Use colour ${c}`}
-                className={`size-7 rounded-full border-2 transition-transform ${
-                  color === c ? "scale-110 border-slate-800" : "border-transparent hover:scale-105"
-                }`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {WIDTHS.map((w) => (
-              <button
-                key={w}
-                onClick={() => setWidth(w)}
-                aria-label={`Use pen width ${w}`}
-                className={`flex size-7 items-center justify-center rounded-full border transition-colors ${
-                  width === w ? "border-slate-800 bg-slate-100" : "border-transparent hover:bg-slate-50"
-                }`}
-              >
-                <span className="rounded-full bg-slate-800" style={{ width: w + 2, height: w + 2 }} />
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={handleUndo} title="Undo your last stroke">
-              <Undo2 className="size-4" />
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleClear} title="Clear this board">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden">
+          <BoardPageNav
+            currentBoard={board.currentBoard}
+            availableBoards={board.availableBoards}
+            onSwitch={handleSwitchBoard}
+            onAdd={handleAddBoard}
+          />
+          <div className="flex shrink-0 items-center gap-2">
+            <BoardPropertiesTrigger
+              tool={tool}
+              width={width}
+              onWidthChange={setWidth}
+              widths={WIDTHS}
+              eraserWidth={30}
+              colorMode="palette"
+              color={color}
+              onColorChange={setColor}
+              palette={PALETTE}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleClear}
+              title="Clear this board"
+              aria-label="Clear this board"
+              className="h-8"
+            >
               <Trash2 className="size-4" />
             </Button>
           </div>
@@ -240,52 +249,61 @@ export default function LiveBoard({
         </div>
       )}
 
-      <div className="min-h-0 flex-1">
-        <BoardCanvas
-          ref={canvasRef}
-          strokes={board.strokes}
-          canDraw={canDraw}
-          color={color}
-          width={width}
-          currentBoard={board.currentBoard}
-          onSegment={(segment) => {
-            board.addStroke(segment); // optimistic local echo — the author never gets one from the hub
-            void hub.sendStroke(segment); // keeps the hub snapshot current for late joiners/reconnects
-            dataChannel.sendBoardData(
-              encodeBoardMessage(strokeSegmentToWireMessage(segment, serverOffsetMs, startedAtMs))
-            ); // the actual live-sync path, riding the same connection as the audio
-            onLocalSegment?.(segment);
-          }}
-          onUndoSegments={(ids) => {
-            board.removeStrokes(ids);
-            ids.forEach((id) => {
-              void hub.removeStroke(id);
-              dataChannel.sendBoardData(encodeBoardMessage({ type: "remove", id }));
-            });
-          }}
-          viewOnlyLabel={canDraw ? undefined : "Teacher's board"}
-        />
-      </div>
-
-      {canDraw && (
-        <div className="flex flex-wrap items-center gap-2">
-          {board.availableBoards.map((n) => (
-            <button
-              key={n}
-              onClick={() => handleSwitchBoard(n)}
-              className={`flex size-8 items-center justify-center rounded-full text-[11px] font-semibold leading-none text-white transition-colors ${
-                board.currentBoard === n ? "bg-green-600 hover:bg-green-700" : "bg-slate-500 hover:bg-slate-600"
-              }`}
-              title={`Switch to board B${n}`}
-            >
-              {n >= 10 ? "B" : `B${n}`}
-            </button>
-          ))}
-          <Button size="sm" variant="outline" onClick={handleAddBoard} className="size-8 rounded-full p-0" title="New board">
-            <Plus className="size-3.5" />
-          </Button>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
+        {canDraw && (
+          <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
+        )}
+        <div className="order-1 min-h-0 flex-1 md:order-none">
+          <BoardCanvas
+            ref={canvasRef}
+            strokes={board.strokes}
+            canDraw={canDraw && !locked}
+            color={color}
+            width={width}
+            tool={tool}
+            currentBoard={board.currentBoard}
+            onSegment={(segment) => {
+              board.addStroke(segment); // optimistic local echo — the author never gets one from the hub
+              void hub.sendStroke(segment); // keeps the hub snapshot current for late joiners/reconnects
+              dataChannel.sendBoardData(
+                encodeBoardMessage(strokeSegmentToWireMessage(segment, serverOffsetMs, startedAtMs))
+              ); // the actual live-sync path, riding the same connection as the audio
+              onLocalSegment?.(segment);
+            }}
+            onUndoSegments={(ids) => {
+              board.removeStrokes(ids);
+              ids.forEach((id) => {
+                void hub.removeStroke(id);
+                dataChannel.sendBoardData(encodeBoardMessage({ t: "remove", id }));
+              });
+            }}
+            viewOnlyLabel={canDraw ? undefined : `Teacher's board · B${board.currentBoard}`}
+          />
         </div>
-      )}
+        {canDraw && (
+          <BoardPropertiesPanel
+            boardNav={
+              <BoardPageNav
+                currentBoard={board.currentBoard}
+                availableBoards={board.availableBoards}
+                onSwitch={handleSwitchBoard}
+                onAdd={handleAddBoard}
+                className="flex-wrap overflow-visible"
+              />
+            }
+            onClear={handleClear}
+            tool={tool}
+            width={width}
+            onWidthChange={setWidth}
+            widths={WIDTHS}
+            eraserWidth={30}
+            colorMode="palette"
+            color={color}
+            onColorChange={setColor}
+            palette={PALETTE}
+          />
+        )}
+      </div>
     </div>
   );
 }

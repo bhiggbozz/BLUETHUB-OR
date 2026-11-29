@@ -7,8 +7,14 @@ import { saveStudentBoardCache, loadStudentBoardCache, clearStudentBoardCache } 
 import toast from "react-hot-toast";
 import {
   Loader2, ArrowLeft, ArrowRight, CheckCircle2,
-  Clock, AlertTriangle, Send, FileQuestion, Pencil, Type,
+  Clock, AlertTriangle, Send, Pencil, Type, Hourglass,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@bluethub/ui-kit";
+import { cn } from "@/lib/utils";
+import { BackLink } from "../component/ui/primitives";
 import StudentAnswerBoard, { type AnswerBoardMeta, type BoardState } from "./student-answer-board";
 import RichTextEditor from "./rich-text-editor";
 import MathText from "@/component/math-text";
@@ -31,6 +37,7 @@ const AttemptPage = () => {
   const [questionBoardMeta, setQuestionBoardMeta] = useState<Record<string, AnswerBoardMeta[]>>({});
   const [boardDataByQuestion, setBoardDataByQuestion] = useState<Record<string, Record<number, BoardState>>>({});
   const [savingBoard, setSavingBoard] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const studentId = user?.id ?? "unknown";
 
@@ -179,51 +186,80 @@ const AttemptPage = () => {
       setSubmitted(true);
       if (timerRef.current) clearInterval(timerRef.current);
       if (assessmentId && attemptId) await clearStudentBoardCache(assessmentId, studentId, attemptId);
-    } catch {} finally { setSubmitting(false); }
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { responseMessage?: string } } };
+      toast.error(e?.response?.data?.responseMessage || "We couldn't submit your answers. Check your connection and try again; your answers are still here.");
+    } finally { setSubmitting(false); }
   };
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-6 w-6 animate-spin text-[#4255db]" /></div>;
+  const isAnswered = (q: (typeof questions)[number]) => {
+    if (q.options.length > 0) return !!selectedOptions[q.questionId];
+    const isDraw = drawModeByQuestion[q.questionId];
+    const meta = questionBoardMeta[q.questionId] ?? [];
+    return isDraw ? meta.length > 0 || !!typedAnswers[q.questionId]?.trim() : !!typedAnswers[q.questionId]?.trim();
+  };
 
-  if (submitted && submitResult) {
-    const obtained = submitResult.autoMarksObtained ?? submitResult.marksObtained ?? 0;
-    const autoPct = hasManualQuestions && totalAutoMarks > 0 ? (obtained / totalAutoMarks) * 100 : submitResult.finalScorePercent;
+  if (loading) {
     return (
-      <div className="mx-auto max-w-[800px] p-6">
-        <div className="rounded-[24px] border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="text-center">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4"><CheckCircle2 className="w-8 h-8 text-emerald-500" /></div>
-            <h2 className="text-xl font-bold text-slate-900">Assessment Submitted</h2>
-            <p className="text-sm text-slate-500 mt-1">Your attempt has been recorded.</p>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-[var(--st-brand-fg)]" />
+      </div>
+    );
+  }
+
+  if (submitted) {
+    const obtained = submitResult?.autoMarksObtained ?? submitResult?.marksObtained ?? 0;
+    const autoPct: number | null = !submitResult
+      ? null
+      : hasManualQuestions && totalAutoMarks > 0
+        ? (obtained / totalAutoMarks) * 100
+        : submitResult.finalScorePercent ?? null;
+    const statusLabel = hasManualQuestions ? "Pending" : submitResult?.isPassed ? "Passed" : "Not passed";
+    const statusTone = hasManualQuestions ? "text-amber-600" : submitResult?.isPassed ? "text-emerald-600" : "text-rose-600";
+    return (
+      <div className="mx-auto max-w-2xl">
+        <div className="st-card overflow-hidden">
+          <div className="h-1.5 bg-gradient-to-r from-[#4F61E8] via-[#7b8af5] to-[#E924A1]" />
+          <div className="p-6 text-center sm:p-8">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="size-8" />
+            </div>
+            <h2 className="st-display text-2xl font-semibold text-[var(--st-text)]">Answers submitted</h2>
+            <p className="mt-1 text-sm text-[var(--st-muted)]">Your attempt has been recorded.</p>
           </div>
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-md mx-auto">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">{hasManualQuestions ? "Auto Score" : "Score"}</p>
-              <p className={`text-xl font-bold ${autoPct >= 50 ? "text-emerald-600" : "text-amber-600"}`}>{autoPct.toFixed(0)}%</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Obtained</p>
-              <p className="text-xl font-bold text-slate-800">{obtained.toFixed(0)}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Total</p>
-              <p className="text-xl font-bold text-slate-800">{submitResult.totalMarks?.toFixed(0)}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase">Status</p>
-              <p className="text-xl font-bold text-amber-600">{hasManualQuestions ? "Pending" : submitResult.isPassed ? "Passed" : "Failed"}</p>
-            </div>
-          </div>
+          {submitResult && (
+            <dl className="grid grid-cols-2 gap-px border-t border-[var(--st-line)] bg-[var(--st-line)] sm:grid-cols-4">
+              {[
+                { k: hasManualQuestions ? "Auto score" : "Score", v: autoPct != null ? `${autoPct.toFixed(0)}%` : "—", tone: "" },
+                { k: "Marks", v: obtained.toFixed(0), tone: "" },
+                { k: "Out of", v: submitResult.totalMarks?.toFixed(0) ?? "—", tone: "" },
+                { k: "Status", v: statusLabel, tone: statusTone },
+              ].map((x) => (
+                <div key={x.k} className="bg-white px-4 py-3.5 text-center">
+                  <dt className="text-[11px] font-medium text-[var(--st-subtle)]">{x.k}</dt>
+                  <dd className={cn("st-num text-lg font-semibold text-[var(--st-text)]", x.tone)}>{x.v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {hasManualQuestions && (
-            <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-center">
-              <p className="text-sm font-medium text-amber-800">Theory questions are pending teacher grading</p>
-              <p className="text-xs text-amber-600 mt-0.5">Your final score may change after your teacher grades the theory questions.</p>
+            <div className="flex items-start gap-3 border-t border-amber-200 bg-amber-50 px-6 py-4 text-left">
+              <Hourglass className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="text-sm font-semibold text-amber-800">Theory answers are waiting for your teacher</p>
+                <p className="text-xs text-amber-700">Your final score may go up once they've been marked.</p>
+              </div>
             </div>
           )}
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <button onClick={() => navigate(`/student/assessment/${assessmentId}/result/${attemptId}`)} className="rounded-full bg-[#4255db] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#3447cc] transition-colors">View Details</button>
-            <button onClick={() => navigate("/student/assessment")} className="rounded-full border border-slate-200 px-6 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors">Back to List</button>
+          <div className="flex flex-col gap-2 border-t border-[var(--st-line)] p-5 sm:flex-row">
+            <button type="button" onClick={() => navigate("/student/assessment")} className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-[var(--st-line)] bg-white text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)]">
+              Back to assessments
+            </button>
+            <button type="button" onClick={() => navigate(`/student/assessment/${assessmentId}/result/${attemptId}`)} className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#4F61E8] text-sm font-semibold text-white transition-colors hover:bg-[#3246C5]">
+              See my result
+            </button>
           </div>
         </div>
       </div>
@@ -231,77 +267,274 @@ const AttemptPage = () => {
   }
 
   if (!attemptData || questions.length === 0) return (
-    <div className="flex flex-col items-center justify-center min-h-screen gap-3 text-slate-500">
-      <AlertTriangle className="h-10 w-10" />
-      <p className="text-sm">No questions available.</p>
-      <button onClick={() => navigate("/student/assessment")} className="text-[#4255db] text-sm font-semibold">Go back</button>
+    <div className="mx-auto max-w-xl">
+      <BackLink to={assessmentId ? `/student/assessment/${assessmentId}` : "/student/assessment"} label="Back to assessment" />
+      <div className="st-card flex flex-col items-center gap-2 px-6 py-10 text-center">
+        <AlertTriangle className="size-6 text-amber-500" />
+        <p className="text-sm font-semibold text-[var(--st-text)]">We couldn't load the questions for this attempt</p>
+        <p className="max-w-sm text-xs text-[var(--st-subtle)]">This can happen if the page was refreshed. Open the assessment again and press Start to continue.</p>
+      </div>
     </div>
   );
 
+  const unanswered = questions.length - answeredCount;
+  const isLast = currentIndex === questions.length - 1;
+  const timerTone =
+    timeLeft == null
+      ? ""
+      : timeLeft < 60
+        ? "bg-rose-50 text-rose-600 ring-rose-200 animate-pulse"
+        : timeLeft < 300
+          ? "bg-amber-50 text-amber-700 ring-amber-200"
+          : "bg-white text-[var(--st-text)] ring-[var(--st-line)]";
+  const kind = currentQuestion.questionType === 4 ? "True / False" : currentQuestion.options.length > 0 ? "Objective" : "Theory";
+  const drawMode = !!drawModeByQuestion[currentQuestion.questionId];
+  const openConfirm = () => setConfirmOpen(true);
+
+  const navigator = (
+    <div className="flex flex-wrap gap-1.5">
+      {questions.map((q, i) => {
+        const ans = isAnswered(q);
+        return (
+          <button
+            key={q.questionId}
+            type="button"
+            onClick={() => setCurrentIndex(i)}
+            aria-label={`Question ${i + 1}${ans ? ", answered" : ""}`}
+            aria-current={i === currentIndex ? "step" : undefined}
+            className={cn(
+              "st-num size-9 rounded-lg text-xs font-semibold transition-all",
+              i === currentIndex
+                ? "bg-[#4F61E8] text-white shadow-[0_6px_16px_-8px_rgba(79,97,232,0.9)]"
+                : ans
+                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:ring-emerald-300"
+                  : "bg-white text-[var(--st-subtle)] ring-1 ring-[var(--st-line)] hover:ring-[#4F61E8]/40"
+            )}
+          >
+            {i + 1}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const submitButton = (
+    <button
+      type="button"
+      onClick={openConfirm}
+      disabled={submitting}
+      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--st-solid)] text-sm font-semibold text-[var(--st-solid-fg)] transition-colors hover:bg-[var(--st-solid-hover)] disabled:opacity-50"
+    >
+      {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+      {submitting ? "Submitting…" : "Submit assessment"}
+    </button>
+  );
+
   return (
-    <div className="mx-auto max-w-[900px] p-4 md:p-6">
-      <div className="rounded-[24px] border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-[#292382] to-[#3D36A8] px-5 py-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-white/80"><FileQuestion className="w-4 h-4" /><span className="text-sm font-medium">Question {currentIndex + 1} of {questions.length}</span></div>
-            <div className="flex items-center gap-4 text-white">
-              <span className="text-xs text-white/60">{answeredCount}/{questions.length} answered</span>
-              {timeLeft != null && <span className={`flex items-center gap-1 text-sm font-mono font-bold ${timeLeft < 60 ? "text-red-300 animate-pulse" : ""}`}><Clock className="w-4 h-4" />{formatTime(timeLeft)}</span>}
+    <div className="mx-auto max-w-6xl">
+      {/* Exam status bar: pinned under the shell's top bar while scrolling */}
+      <div className="st-topbar sticky top-16 z-20 -mx-3 -mt-4 mb-5 border-b border-[var(--st-line)] px-3 py-3 sm:-mx-5 sm:-mt-6 sm:px-5 lg:-mx-8 lg:px-8">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-[var(--st-text)]">
+              Question <span className="st-num">{currentIndex + 1}</span> of <span className="st-num">{questions.length}</span>
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--st-brand-soft)]">
+                <div className="h-full rounded-full bg-[#4F61E8] transition-[width] duration-300" style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
+              </div>
+              <span className="st-num shrink-0 text-[11px] text-[var(--st-subtle)]">
+                {answeredCount}/{questions.length} answered
+              </span>
             </div>
           </div>
-          <div className="mt-2 h-1.5 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white/60 transition-all duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} /></div>
+          {timeLeft != null && (
+            <span role="timer" aria-label={`Time left ${formatTime(timeLeft)}`} className={cn("st-num inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-base font-semibold ring-1", timerTone)}>
+              <Clock className="size-4" />
+              {formatTime(timeLeft)}
+            </span>
+          )}
         </div>
-        <div className="p-5 md:p-6">
-          <div className="flex gap-2 mb-4">
-            {questions.map((q, i) => {
-              const isDraw = drawModeByQuestion[q.questionId];
-              const meta = questionBoardMeta[q.questionId] ?? [];
-              const ans = q.options.length > 0 ? !!selectedOptions[q.questionId] : isDraw ? meta.length > 0 || !!typedAnswers[q.questionId]?.trim() : !!typedAnswers[q.questionId]?.trim();
-              return <button key={q.questionId} onClick={() => setCurrentIndex(i)} className={`w-8 h-8 rounded-lg text-xs font-semibold transition-colors ${i === currentIndex ? "bg-[#4255db] text-white" : ans ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-50 text-slate-400 border border-slate-200"}`}>{i + 1}</button>;
-            })}
-          </div>
-          <div className="border-t border-slate-100 pt-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase">{currentQuestion.questionType === 4 ? "True / False" : currentQuestion.options.length > 0 ? "Objective" : "Theory"} Question</span>
-              <span className="text-[11px] font-semibold text-slate-400">{currentQuestion.marksAllocation} mark{currentQuestion.marksAllocation !== 1 ? "s" : ""}</span>
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_280px]">
+        <div className="min-w-0 space-y-4">
+          <div className="st-card p-3 lg:hidden">{navigator}</div>
+
+          <article className="st-card p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <span className="rounded-full bg-[var(--st-brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--st-brand-ink)]">{kind}</span>
+              <span className="text-xs font-medium text-[var(--st-subtle)]">
+                {currentQuestion.marksAllocation} mark{currentQuestion.marksAllocation !== 1 ? "s" : ""}
+              </span>
             </div>
-            <MathText text={currentQuestion.title} className="block text-sm font-semibold text-slate-800 mb-1" />
-            <MathText text={currentQuestion.textContent} className="block text-sm text-slate-600 mb-4" />
-            {currentQuestion.imageUrl && <div className="mb-4"><img src={currentQuestion.imageUrl} alt="Question image" className="max-w-full max-h-64 rounded-xl border border-slate-200 object-contain" onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} /></div>}
-            {currentQuestion.boardSnapshotUrl && <div className="mb-4"><img src={currentQuestion.boardSnapshotUrl} alt="Board snapshot" className="max-w-full max-h-64 rounded-xl border border-slate-200 object-contain" onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} /></div>}
+            <MathText text={currentQuestion.title} className="mb-1 block text-base font-semibold leading-relaxed text-[var(--st-text)]" />
+            <MathText text={currentQuestion.textContent} className="mb-5 block text-sm leading-relaxed text-[var(--st-muted)]" />
+            {currentQuestion.imageUrl && (
+              <div className="mb-5">
+                <img src={currentQuestion.imageUrl} alt="Question illustration" className="max-h-72 max-w-full rounded-xl border border-[var(--st-line)] object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              </div>
+            )}
+            {currentQuestion.boardSnapshotUrl && (
+              <div className="mb-5">
+                <img src={currentQuestion.boardSnapshotUrl} alt="Board snapshot" className="max-h-72 max-w-full rounded-xl border border-[var(--st-line)] object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              </div>
+            )}
+
             {currentQuestion.options.length > 0 || currentQuestion.questionType === 4 ? (
-              <div className="space-y-2">
-                {(sortedOptions.length > 0 ? sortedOptions : [{ questionId: currentQuestion.questionId, optionId: "true", optionLabel: "A", optionText: "True" }, { questionId: currentQuestion.questionId, optionId: "false", optionLabel: "B", optionText: "False" }]).map((opt: any) => {
+              <div role="radiogroup" aria-label="Answer options" className="space-y-2.5">
+                {(sortedOptions.length > 0
+                  ? sortedOptions
+                  : [
+                      { questionId: currentQuestion.questionId, optionId: "true", optionLabel: "A", optionText: "True" },
+                      { questionId: currentQuestion.questionId, optionId: "false", optionLabel: "B", optionText: "False" },
+                    ]
+                ).map((opt) => {
                   const sel = selectedOptions[currentQuestion.questionId] === opt.optionId;
-                  return <button key={opt.optionId} onClick={() => setSelectedOptions(prev => ({ ...prev, [currentQuestion.questionId]: opt.optionId }))} className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${sel ? "border-[#4255db] bg-[#eef2ff] text-[#4255db]" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}><span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${sel ? "bg-[#4255db] text-white" : "bg-slate-100 text-slate-500"}`}>{opt.optionLabel}</span><MathText text={opt.optionText} className="text-sm" /></button>;
+                  return (
+                    <button
+                      key={opt.optionId}
+                      type="button"
+                      role="radio"
+                      aria-checked={sel}
+                      onClick={() => setSelectedOptions((prev) => ({ ...prev, [currentQuestion.questionId]: opt.optionId }))}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
+                        sel ? "border-[#4F61E8] bg-[var(--st-brand-softer)] ring-2 ring-[#4F61E8]/20" : "border-[var(--st-line)] bg-white hover:border-[#4F61E8]/40 hover:bg-[var(--st-brand-softer)]"
+                      )}
+                    >
+                      <span className={cn("st-num flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold transition-colors", sel ? "bg-[#4F61E8] text-white" : "bg-[var(--st-sunken)] text-[var(--st-muted)]")}>
+                        {opt.optionLabel}
+                      </span>
+                      <MathText text={opt.optionText} className={cn("text-sm", sel ? "font-medium text-[var(--st-brand-ink)]" : "text-[var(--st-text)]")} />
+                      {sel && <CheckCircle2 className="ml-auto size-5 shrink-0 text-[var(--st-brand-fg)]" />}
+                    </button>
+                  );
                 })}
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 w-fit">
-                  <button type="button" onClick={() => setDrawModeByQuestion(prev => ({ ...prev, [currentQuestion.questionId]: false }))} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${!drawModeByQuestion[currentQuestion.questionId] ? "bg-[#4255db] text-white" : "text-slate-500 hover:bg-slate-50"}`}><Type className="w-3.5 h-3.5" />Type Answer</button>
-                  <button type="button" onClick={() => setDrawModeByQuestion(prev => ({ ...prev, [currentQuestion.questionId]: true }))} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${drawModeByQuestion[currentQuestion.questionId] ? "bg-[#4255db] text-white" : "text-slate-500 hover:bg-slate-50"}`}><Pencil className="w-3.5 h-3.5" />Draw Answer</button>
+                <div role="tablist" aria-label="Answer format" className="flex w-fit items-center gap-1 rounded-xl bg-[var(--st-sunken)] p-1 ring-1 ring-[var(--st-line)]">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!drawMode}
+                    onClick={() => setDrawModeByQuestion((prev) => ({ ...prev, [currentQuestion.questionId]: false }))}
+                    className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all", !drawMode ? "bg-white text-[var(--st-brand-ink)] shadow-sm" : "text-[var(--st-subtle)] hover:text-[var(--st-text)]")}
+                  >
+                    <Type className="size-3.5" />
+                    Type answer
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={drawMode}
+                    onClick={() => setDrawModeByQuestion((prev) => ({ ...prev, [currentQuestion.questionId]: true }))}
+                    className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all", drawMode ? "bg-white text-[var(--st-brand-ink)] shadow-sm" : "text-[var(--st-subtle)] hover:text-[var(--st-text)]")}
+                  >
+                    <Pencil className="size-3.5" />
+                    Draw answer
+                  </button>
                 </div>
-                {!drawModeByQuestion[currentQuestion.questionId] ? (
+                {!drawMode ? (
                   <RichTextEditor
                     value={typedAnswers[currentQuestion.questionId] ?? ""}
-                    onChange={(html) => setTypedAnswers(prev => ({ ...prev, [currentQuestion.questionId]: html }))}
+                    onChange={(html) => setTypedAnswers((prev) => ({ ...prev, [currentQuestion.questionId]: html }))}
                   />
                 ) : (
-                  <StudentAnswerBoard key={currentQuestion.questionId} questionId={currentQuestion.questionId} sessionId={sessionId ? `${sessionId}_${currentQuestion.questionId}` : undefined} initialBoards={boardDataByQuestion[currentQuestion.questionId] ?? null} onBoardsChange={meta => setQuestionBoardMeta(prev => ({ ...prev, [currentQuestion.questionId]: meta }))} onStrokesChange={strokes => setBoardDataByQuestion(prev => ({ ...prev, [currentQuestion.questionId]: strokes }))} onSaveBoard={handleSaveBoard} saving={savingBoard} />
+                  <StudentAnswerBoard
+                    key={currentQuestion.questionId}
+                    questionId={currentQuestion.questionId}
+                    sessionId={sessionId ? `${sessionId}_${currentQuestion.questionId}` : undefined}
+                    initialBoards={boardDataByQuestion[currentQuestion.questionId] ?? null}
+                    onBoardsChange={(meta) => setQuestionBoardMeta((prev) => ({ ...prev, [currentQuestion.questionId]: meta }))}
+                    onStrokesChange={(strokes) => setBoardDataByQuestion((prev) => ({ ...prev, [currentQuestion.questionId]: strokes }))}
+                    onSaveBoard={handleSaveBoard}
+                    saving={savingBoard}
+                  />
                 )}
               </div>
             )}
-            <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-100">
-              <button onClick={handlePrev} disabled={currentIndex === 0} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><ArrowLeft className="w-4 h-4" />Previous</button>
-              <div className="flex items-center gap-2">
-                <button onClick={handleSubmit} disabled={submitting} className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 transition-colors disabled:opacity-50"><Send className="w-4 h-4" />{submitting ? "Submitting…" : "Submit All"}</button>
-                {currentIndex < questions.length - 1 && <button onClick={handleNext} className="inline-flex items-center gap-1.5 rounded-full bg-[#4255db] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3447cc] transition-colors">Next<ArrowRight className="w-4 h-4" /></button>}
-              </div>
+
+            <div className="mt-6 flex items-center justify-between gap-2 border-t border-[var(--st-line)] pt-4">
+              <button
+                type="button"
+                onClick={handlePrev}
+                disabled={currentIndex === 0}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--st-line)] bg-white px-4 text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ArrowLeft className="size-4" />
+                Previous
+              </button>
+              {isLast ? (
+                <button type="button" onClick={openConfirm} disabled={submitting} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3246C5] disabled:opacity-50">
+                  <Send className="size-4" />
+                  Review & submit
+                </button>
+              ) : (
+                <button type="button" onClick={handleNext} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3246C5]">
+                  Next
+                  <ArrowRight className="size-4" />
+                </button>
+              )}
             </div>
-          </div>
+          </article>
+
+          {/* Mobile: submit is always reachable without paging to the last question */}
+          <div className="lg:hidden">{submitButton}</div>
         </div>
+
+        <aside className="st-card hidden space-y-4 p-4 lg:sticky lg:top-40 lg:block">
+          <div>
+            <p className="mb-2.5 text-sm font-semibold text-[var(--st-text)]">Questions</p>
+            {navigator}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--st-subtle)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-emerald-100 ring-1 ring-emerald-300" />
+              Answered
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-white ring-1 ring-[var(--st-line-strong)]" />
+              Not yet
+            </span>
+          </div>
+          {submitButton}
+        </aside>
       </div>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="max-w-md rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit your answers?</AlertDialogTitle>
+            <AlertDialogDescription>You won't be able to change anything after you submit.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {unanswered > 0 ? (
+            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                You have <strong>{unanswered}</strong> unanswered question{unanswered === 1 ? "" : "s"}. They'll be marked as skipped.
+              </span>
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+              <CheckCircle2 className="size-4 shrink-0" />
+              All {questions.length} questions answered.
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep working</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOpen(false);
+                void handleSubmit();
+              }}
+            >
+              Submit now
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -1,42 +1,35 @@
-import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, SearchX } from "lucide-react";
 import QuizAttemptPanel from "../component/quiz-attempt-panel";
+import { EmptyState } from "../component/ui/primitives";
 
 const StudentQuizPage = () => {
   const { quizCode } = useParams<{ quizCode: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  if (!quizCode) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <p className="text-lg font-semibold text-slate-700">No quiz code provided</p>
-          <button onClick={() => navigate("/student/recorded-class")} className="mt-2 text-sm text-[#4255db] underline">
-            Back to Recorded Classes
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // Go back to wherever the quiz was opened from (lesson card, quiz list,
+  // dashboard); fall back to the quiz list on a direct link.
+  const goBack = () => (location.key !== "default" ? navigate(-1) : navigate("/student/Quizzes"));
 
   return (
-    <div className="min-h-screen">
-      <div className="mx-auto max-w-4xl px-2  sm:px-6 lg:px-8">
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-800 transition-colors"
-        >
-          <ArrowLeft size={16} />
-          Back
-        </button>
+    <div className="mx-auto max-w-3xl">
+      <button
+        type="button"
+        onClick={goBack}
+        className="mb-4 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-sm font-medium text-[var(--st-muted)] transition-colors hover:text-[var(--st-brand-fg)]"
+      >
+        <ArrowLeft className="size-4" />
+        Back
+      </button>
 
-        <div className="rounded-2xl border border-amber-200 bg-white px-4 py-5 sm:p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h1 className="text-base font-bold text-slate-900">Lesson Quiz — {quizCode}</h1>
-          </div>
-          <QuizAttemptPanel quizCode={quizCode} onClose={() => navigate("/student/recorded-class")} />
+      {quizCode ? (
+        <QuizAttemptPanel quizCode={quizCode} onClose={goBack} />
+      ) : (
+        <div className="st-card">
+          <EmptyState icon={SearchX} title="Quiz not found" hint="This link is missing a quiz code. Open the quiz from your lessons or quiz list." />
         </div>
-      </div>
+      )}
     </div>
   );
 };

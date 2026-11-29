@@ -1,5 +1,5 @@
-import { AlertCircle, FolderOpen } from "lucide-react";
-import { Card, CardContent } from "@bluethub/ui-kit";
+import { FolderOpen } from "lucide-react";
+import { EmptyState, PanelError, SkeletonRows } from "../../component/ui/primitives";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import TopicRow from "./topic-row";
@@ -7,59 +7,6 @@ import { schoolService } from "@/services/school";
 import { getErrorMessage } from "./course-header";
 import { isStudentRoleData, useAuthContext } from "@/contexts/auth-context";
 import type { Topic } from "../interfaces";
-
-// ---------------------------------------------------------------------------
-// Skeleton — mirrors TopicRow's collapsed-state layout
-// ---------------------------------------------------------------------------
-
-function TopicRowSkeleton() {
-  return (
-    <Card className="border-none shadow-sm p-0">
-      <CardContent className="flex items-center gap-3 p-4">
-        <span className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-slate-200" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="h-3.5 w-1/2 animate-pulse rounded bg-slate-200" />
-          <div className="h-3 w-1/4 animate-pulse rounded bg-slate-100" />
-        </div>
-        <span className="h-5 w-5 shrink-0 animate-pulse rounded bg-slate-200" />
-      </CardContent>
-    </Card>
-  );
-}
-
-function TopicListSkeleton({ count = 5 }: { count?: number }) {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <TopicRowSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
-
-function TopicsError({ message }: { message: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl bg-rose-50 p-4">
-      <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
-      <div>
-        <p className="text-sm font-semibold text-rose-700">Couldn&apos;t load topics</p>
-        <p className="text-xs text-rose-500 sm:text-sm">{message}</p>
-      </div>
-    </div>
-  );
-}
-
-function TopicsEmpty() {
-  return (
-    <div className="flex flex-col items-center gap-2 rounded-xl bg-slate-50 py-10 text-center">
-      <FolderOpen className="h-6 w-6 text-slate-400" />
-      <p className="text-sm font-medium text-slate-500">No topics yet</p>
-      <p className="text-xs text-slate-400 sm:text-sm">
-        Topics and lessons for this subject will show up here once your teacher publishes them.
-      </p>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Tab
@@ -72,6 +19,7 @@ function TopicsTab() {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [nonce, setNonce] = useState(0);
 
   const roleData = user?.roleData;
   const studentRoleData = roleData && isStudentRoleData(roleData) ? roleData : null;
@@ -112,7 +60,7 @@ function TopicsTab() {
     return () => {
       isMounted = false;
     };
-  }, [subjectId, classroomId]);
+  }, [subjectId, classroomId, nonce]);
 
   const totalLessons = useMemo(
     () => topics.reduce((sum, t) => sum + t.subTopics.length, 0),
@@ -121,27 +69,33 @@ function TopicsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between px-1">
-        <span className="text-sm font-medium sm:text-base">All Topics</span>
-        {!loading && !errorMessage && (
-          <span className="text-xs font-medium text-[#292382] sm:text-sm">
-            {topics.length} Topics · {totalLessons} Lessons
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="text-[15px] font-semibold text-[var(--st-text)]">Curriculum</h2>
+        {!loading && !errorMessage && topics.length > 0 && (
+          <span className="text-xs text-[var(--st-subtle)]">
+            {topics.length} topic{topics.length === 1 ? "" : "s"} · {totalLessons} subtopic{totalLessons === 1 ? "" : "s"}
           </span>
         )}
       </div>
 
       {loading ? (
-        <TopicListSkeleton />
-      ) : errorMessage ? (
-        <TopicsError message={errorMessage} />
-      ) : topics.length === 0 ? (
-        <TopicsEmpty />
-      ) : (
-        <div className="space-y-3">
-          {topics.map((topic) => (
-            <TopicRow key={topic.id} topic={topic} />
-          ))}
+        <div className="st-card p-5">
+          <SkeletonRows rows={5} />
         </div>
+      ) : errorMessage ? (
+        <div className="st-card p-5">
+          <PanelError message={errorMessage} onRetry={() => setNonce((n) => n + 1)} />
+        </div>
+      ) : topics.length === 0 ? (
+        <div className="st-card">
+          <EmptyState icon={FolderOpen} title="No topics yet" hint="Topics for this subject will show up here once your teacher sets up the curriculum." />
+        </div>
+      ) : (
+        <ol className="space-y-2.5">
+          {topics.map((topic, i) => (
+            <TopicRow key={topic.id} topic={topic} index={i + 1} />
+          ))}
+        </ol>
       )}
     </div>
   );

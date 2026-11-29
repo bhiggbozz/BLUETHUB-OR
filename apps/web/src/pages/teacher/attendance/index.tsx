@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useOutletContext } from "react-router-dom";
+import { TcBadge, TeacherPageHeader } from "../component/ui/primitives";
 import { v4 as uuidv4 } from "uuid";
 import toast from "react-hot-toast";
 import {
@@ -19,7 +19,6 @@ import {
   CloudOff,
   History,
   Loader2,
-  Menu,
   RefreshCw,
   ScanLine,
   Square,
@@ -67,6 +66,7 @@ import {
 import { flushAttendanceSync, getUnsentAttendanceCount } from "@/utils/attendance-sync";
 import QrScannerModal, { type ScanFeedback } from "./qr-scanner-modal";
 import StudentRecords from "./student-records";
+import { FormSelect } from "@/component/shared/form-select";
 
 // ── Types & constants ────────────────────────────────────────────────────────
 
@@ -131,7 +131,6 @@ function readQrTokenFromResponse(res: unknown): string {
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 const TeacherAttendance = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const { user } = useAuthContext();
 
   // ── Sources (teacher classrooms / subjects) ─────────────────────────────
@@ -744,28 +743,25 @@ const TeacherAttendance = () => {
     (mode === AT.SUBTOPIC && !!classroomId && !!subjectId && !!subTopicId);
 
   return (
-    <div className="font-poppins">
-      <div className="border border-white/20 overflow-hidden bg-white/75 backdrop-blur-sm">
-        {/* ── Top bar ── */}
-        <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-30 bg-chestnut">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Menu className="lg:hidden text-white" onClick={openMobileNav} />
-            <ScanLine className="w-5 h-5 hidden lg:inline text-white" />
-            <span className="text-white font-semibold text-sm truncate">Attendance</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {isOnline ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white">
-                <Wifi className="h-3.5 w-3.5" /> Online
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 rounded-full bg-amber-400/90 px-2.5 py-1 text-[11px] font-semibold text-amber-950">
-                <WifiOff className="h-3.5 w-3.5" /> Offline — will queue
-              </span>
-            )}
-          </div>
-        </div>
-
+    <div>
+      <TeacherPageHeader
+        eyebrow="Classroom"
+        title="Take attendance"
+        description="Choose the attendance type, then scan each student's QR code. Scans are saved on this device first, so nothing is lost offline."
+        icon={ScanLine}
+        actions={
+          isOnline ? (
+            <TcBadge tone="good" className="px-3 py-1.5 text-xs">
+              <Wifi /> Online
+            </TcBadge>
+          ) : (
+            <TcBadge tone="warn" className="px-3 py-1.5 text-xs">
+              <WifiOff /> Offline: scans will queue
+            </TcBadge>
+          )
+        }
+      />
+      <div className="tc-card overflow-hidden">
         {!isOnline && (
           <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-medium text-amber-800">
             <CloudOff className="h-4 w-4 shrink-0" />
@@ -774,14 +770,16 @@ const TeacherAttendance = () => {
           </div>
         )}
 
-        <div className="flex gap-1.5 border-b border-slate-100 px-5 pt-3">
+        <div role="tablist" aria-label="Attendance views" className="flex gap-1 border-b border-[var(--tc-line)] bg-[var(--tc-sunken)] p-2">
           <button
             type="button"
+            role="tab"
+            aria-selected={viewTab === "scan"}
             onClick={() => setViewTab("scan")}
-            className={`flex items-center gap-2 rounded-t-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all sm:flex-none ${
               viewTab === "scan"
-                ? "border-b-2 border-chestnut bg-chestnut/[0.06] text-chestnut"
-                : "text-slate-500 hover:text-slate-700"
+                ? "bg-white text-[var(--tc-brand)] shadow-[var(--tc-shadow-sm)] ring-1 ring-[var(--tc-line)]"
+                : "text-[var(--tc-subtle)] hover:text-[var(--tc-ink)]"
             }`}
           >
             <ScanLine className="h-4 w-4" />
@@ -789,11 +787,13 @@ const TeacherAttendance = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={viewTab === "records"}
             onClick={() => setViewTab("records")}
-            className={`flex items-center gap-2 rounded-t-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all sm:flex-none ${
               viewTab === "records"
-                ? "border-b-2 border-chestnut bg-chestnut/[0.06] text-chestnut"
-                : "text-slate-500 hover:text-slate-700"
+                ? "bg-white text-[var(--tc-brand)] shadow-[var(--tc-shadow-sm)] ring-1 ring-[var(--tc-line)]"
+                : "text-[var(--tc-subtle)] hover:text-[var(--tc-ink)]"
             }`}
           >
             <UserSearch className="h-4 w-4" />
@@ -805,7 +805,7 @@ const TeacherAttendance = () => {
           <div className="p-5 sm:p-6 space-y-5">
           {/* ── Mode selection ── */}
           <section>
-            <h2 className="text-sm font-semibold text-[#12122A] mb-3">1 · Choose attendance type</h2>
+            <h2 className="text-sm font-semibold text-[var(--tc-ink)] mb-3">1 · Choose attendance type</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {MODE_OPTIONS.filter((m) => allowedModes.includes(m.value)).map((m) => {
                 const selected = mode === m.value;
@@ -822,11 +822,11 @@ const TeacherAttendance = () => {
                     className={`rounded-xl border p-4 text-left transition-colors ${
                       selected
                         ? "border-chestnut/60 bg-chestnut/[0.06] ring-1 ring-chestnut/40"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                        : "border-[var(--tc-line)] bg-white hover:border-[var(--tc-line-strong)]"
                     }`}
                   >
-                    <p className="text-sm font-semibold text-[#12122A]">{m.label}</p>
-                    <p className="text-xs text-slate-500 mt-1">{m.description}</p>
+                    <p className="text-sm font-semibold text-[var(--tc-ink)]">{m.label}</p>
+                    <p className="text-xs text-[var(--tc-subtle)] mt-1">{m.description}</p>
                   </button>
                 );
               })}
@@ -834,24 +834,24 @@ const TeacherAttendance = () => {
           </section>
 
           {/* ── Context pickers ── */}
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <section className="rounded-xl border border-[var(--tc-line)] bg-white p-4">
             <div className="mb-3">
-              <h3 className="text-sm font-medium text-[#12122A]">
+              <h3 className="text-sm font-medium text-[var(--tc-ink)]">
                 Select the {mode === AT.CLASS ? "class" : "class and lesson scope"} for this attendance
               </h3>
               {!isAdmin && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-[var(--tc-subtle)]">
                   Only the classes assigned to you are listed here.
                 </p>
               )}
             </div>
 
             {user && !isAdmin && !hasAssignedClasses ? (
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
-                <p className="text-sm font-medium text-slate-600">
+              <div className="rounded-lg border border-dashed border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-10 text-center">
+                <p className="text-sm font-medium text-[var(--tc-muted)]">
                   No classes are assigned to your account yet.
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[var(--tc-subtle)]">
                   Attendance can only be taken for classes assigned to you. Contact
                   an administrator if you think this is a mistake.
                 </p>
@@ -927,7 +927,7 @@ const TeacherAttendance = () => {
                 type="button"
                 disabled={!activeSession}
                 onClick={() => void endSession()}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--tc-line)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Square className="h-3.5 w-3.5" />
                 End session
@@ -959,14 +959,14 @@ const TeacherAttendance = () => {
               )}
             </div>
 
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-[var(--tc-subtle)]">
               Scanned students are saved on this device. Review the names below, then press{" "}
               <span className="font-semibold text-emerald-700">“Submit”</span> to send them
               to the server.
             </p>
 
             {!modeEligible && (
-              <p className="mt-3 text-xs text-slate-400">
+              <p className="mt-3 text-xs text-[var(--tc-subtle)]">
                 {mode === AT.CLASS
                   ? "Pick a class to begin."
                   : mode === AT.SUBJECT
@@ -978,16 +978,16 @@ const TeacherAttendance = () => {
 
           {/* ── Active session ── */}
           {activeSession && (
-            <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <section className="rounded-xl border border-[var(--tc-line)] bg-white p-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <h3 className="text-sm font-semibold text-[#12122A]">
+                    <h3 className="text-sm font-semibold text-[var(--tc-ink)]">
                       Session in progress · {MODE_LABEL[activeSession.attendanceType]}
                     </h3>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  <p className="text-xs text-[var(--tc-subtle)] mt-0.5 truncate">
                     {activeSession.classroomName ?? activeSession.classroomId}
                     {activeSession.subjectName && ` · ${activeSession.subjectName}`}
                     {activeSession.subTopicName && ` · ${activeSession.subTopicName}`}
@@ -999,13 +999,13 @@ const TeacherAttendance = () => {
                         : " · will push when online"}
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                <span className="rounded-full bg-[var(--tc-brand-softer)] px-2.5 py-1 text-[11px] font-semibold text-[var(--tc-muted)]">
                   {records.length} scanned
                 </span>
               </div>
 
               {records.length > 0 && (
-                <div className="mt-4 max-h-64 overflow-auto divide-y divide-slate-100 rounded-lg border border-slate-100">
+                <div className="mt-4 max-h-64 overflow-auto divide-y divide-[var(--tc-line)] rounded-lg border border-[var(--tc-line)]">
                   {records
                     .slice()
                     .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime())
@@ -1014,10 +1014,10 @@ const TeacherAttendance = () => {
                         <div className="flex items-center gap-2 min-w-0">
                           <UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-slate-800 truncate">
+                            <p className="text-sm font-medium text-[var(--tc-ink)] truncate">
                               {resolveName(r.qrToken, r.studentName) || "Unknown student"}
                             </p>
-                            <p className="text-[11px] text-slate-400">{formatTime(r.scannedAt)}</p>
+                            <p className="text-[11px] text-[var(--tc-subtle)]">{formatTime(r.scannedAt)}</p>
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -1032,7 +1032,7 @@ const TeacherAttendance = () => {
                             </button>
                           )}
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${SYNC_BADGE[r.syncStatus].className}`}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SYNC_BADGE[r.syncStatus].className}`}
                           >
                             {SYNC_BADGE[r.syncStatus].label}
                           </span>
@@ -1047,7 +1047,7 @@ const TeacherAttendance = () => {
           {/* ── Summary ── */}
           <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <StatCard
-              icon={<Users className="h-4 w-4 text-[#4255db]" />}
+              icon={<Users className="h-4 w-4 text-[var(--tc-brand)]" />}
               label="Marked today"
               value={stats.unique}
             />
@@ -1071,12 +1071,12 @@ const TeacherAttendance = () => {
           </section>
 
           {/* ── Recent attendance records (from backend) ── */}
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <section className="rounded-xl border border-[var(--tc-line)] bg-white p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-[#4255db]" />
-                <h3 className="text-sm font-semibold text-[#12122A]">Recent attendance records</h3>
-                <span className="text-[11px] text-slate-400">
+                <History className="h-4 w-4 text-[var(--tc-brand)]" />
+                <h3 className="text-sm font-semibold text-[var(--tc-ink)]">Recent attendance records</h3>
+                <span className="text-[11px] text-[var(--tc-subtle)]">
                   {history.length} session{history.length === 1 ? "" : "s"}
                   {dateFrom || dateTo
                     ? ` · ${filteredHistory.length} in range`
@@ -1087,7 +1087,7 @@ const TeacherAttendance = () => {
                 type="button"
                 onClick={() => setHistoryReloadKey((k) => k + 1)}
                 disabled={historyLoading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--tc-line)] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] disabled:opacity-50"
               >
                 <RefreshCw className={`h-3 w-3 ${historyLoading ? "animate-spin" : ""}`} />
                 Refresh
@@ -1096,21 +1096,21 @@ const TeacherAttendance = () => {
 
             <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <label className="block min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">From</span>
+                <span className="text-[11px] font-medium text-[var(--tc-subtle)] uppercase tracking-wider">From</span>
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
+                  className="mt-1 w-full text-sm border border-[var(--tc-line)] rounded-xl px-3 py-2 bg-white text-[var(--tc-ink)] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
                 />
               </label>
               <label className="block min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">To</span>
+                <span className="text-[11px] font-medium text-[var(--tc-subtle)] uppercase tracking-wider">To</span>
                 <input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
+                  className="mt-1 w-full text-sm border border-[var(--tc-line)] rounded-xl px-3 py-2 bg-white text-[var(--tc-ink)] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent"
                 />
               </label>
               {(dateFrom || dateTo) && (
@@ -1120,7 +1120,7 @@ const TeacherAttendance = () => {
                     setDateFrom("");
                     setDateTo("");
                   }}
-                  className="self-end justify-self-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:self-auto"
+                  className="self-end justify-self-start rounded-lg border border-[var(--tc-line)] bg-white px-3 py-2 text-xs font-semibold text-[var(--tc-muted)] hover:bg-[var(--tc-sunken)] sm:self-auto"
                 >
                   Clear range
                 </button>
@@ -1129,8 +1129,8 @@ const TeacherAttendance = () => {
 
             {historyLoading && history.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-10">
-                <Loader2 className="h-6 w-6 animate-spin text-[#4255db]" />
-                <p className="text-xs text-slate-500">Loading attendance records…</p>
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--tc-brand)]" />
+                <p className="text-xs text-[var(--tc-subtle)]">Loading attendance records…</p>
               </div>
             ) : historyError && history.length === 0 ? (
               <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -1138,23 +1138,23 @@ const TeacherAttendance = () => {
                 <p className="text-xs text-red-600/80">{historyError}</p>
               </div>
             ) : history.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-10 text-center">
                 <ClipboardList className="h-8 w-8 text-slate-300" />
-                <p className="mt-2 text-sm font-medium text-slate-600">No attendance records yet</p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-2 text-sm font-medium text-[var(--tc-muted)]">No attendance records yet</p>
+                <p className="mt-1 text-xs text-[var(--tc-subtle)]">
                   Records appear here after a session has been synced to the server.
                 </p>
               </div>
             ) : filteredHistory.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--tc-line)] bg-[var(--tc-sunken)] px-4 py-10 text-center">
                 <CalendarDays className="h-8 w-8 text-slate-300" />
-                <p className="mt-2 text-sm font-medium text-slate-600">No records in this date range</p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-2 text-sm font-medium text-[var(--tc-muted)]">No records in this date range</p>
+                <p className="mt-1 text-xs text-[var(--tc-subtle)]">
                   Try widening the “From” / “To” dates above.
                 </p>
               </div>
             ) : (
-              <div className="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+              <div className="max-h-[28rem] divide-y divide-[var(--tc-line)] overflow-y-auto rounded-lg border border-[var(--tc-line)]">
                 {filteredHistory.map((s) => {
                     const expanded = expandedSessionId === s.id;
                     const summary = summaries[s.id];
@@ -1165,42 +1165,42 @@ const TeacherAttendance = () => {
                         <button
                           type="button"
                           onClick={() => void toggleSession(s.id)}
-                          className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50"
+                          className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-[var(--tc-sunken)]"
                         >
-                          <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
+                          <CalendarDays className="h-4 w-4 shrink-0 text-[var(--tc-subtle)]" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-slate-800">
+                            <p className="truncate text-sm font-medium text-[var(--tc-ink)]">
                               {label || "Attendance session"}
                             </p>
-                            <p className="text-[11px] text-slate-400">{formatDateTime(s.startedAt)}</p>
+                            <p className="text-[11px] text-[var(--tc-subtle)]">{formatDateTime(s.startedAt)}</p>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isClosed ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              isClosed ? "bg-[var(--tc-brand-softer)] text-[var(--tc-muted)]" : "bg-emerald-50 text-emerald-700"
                             }`}
                           >
                             {isClosed ? "Closed" : s.status === "open" ? "Open" : s.status}
                           </span>
-                          <span className="shrink-0 text-xs font-semibold text-slate-600">
+                          <span className="shrink-0 text-xs font-semibold text-[var(--tc-muted)]">
                             {s.presentCount ?? 0} present
                           </span>
                         </button>
                         {expanded && (
-                          <div className="border-t border-slate-50 bg-slate-50/60 px-3 py-3">
+                          <div className="border-t border-[var(--tc-line)] bg-[var(--tc-sunken)]/60 px-3 py-3">
                             {summaryLoadingId === s.id ? (
-                              <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500">
+                              <div className="flex items-center justify-center gap-2 py-4 text-xs text-[var(--tc-subtle)]">
                                 <Loader2 className="h-4 w-4 animate-spin" /> Loading students…
                               </div>
                             ) : summary ? (
                               <div className="space-y-3">
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--tc-subtle)]">
                                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
                                     {summary.presentCount ?? 0} present
                                   </span>
                                   <span className="rounded-full bg-rose-50 px-2 py-0.5 font-semibold text-rose-600">
                                     {summary.absentCount ?? 0} absent
                                   </span>
-                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
+                                  <span className="rounded-full bg-[var(--tc-brand-softer)] px-2 py-0.5 font-semibold text-[var(--tc-muted)]">
                                     {summary.rosterCount ?? 0} on roster
                                   </span>
                                 </div>
@@ -1212,13 +1212,13 @@ const TeacherAttendance = () => {
                                     {summary.present && summary.present.length > 0 ? (
                                       <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
                                         {summary.present.map((p) => (
-                                          <p key={p.studentId} className="truncate text-xs font-medium text-slate-700">
+                                          <p key={p.studentId} className="truncate text-xs font-medium text-[var(--tc-muted)]">
                                             {p.studentName}
                                           </p>
                                         ))}
                                       </div>
                                     ) : (
-                                      <p className="text-xs text-slate-400">None recorded</p>
+                                      <p className="text-xs text-[var(--tc-subtle)]">None recorded</p>
                                     )}
                                   </div>
                                   <div>
@@ -1228,19 +1228,19 @@ const TeacherAttendance = () => {
                                     {summary.absent && summary.absent.length > 0 ? (
                                       <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
                                         {summary.absent.map((p) => (
-                                          <p key={p.studentId} className="truncate text-xs font-medium text-slate-500">
+                                          <p key={p.studentId} className="truncate text-xs font-medium text-[var(--tc-subtle)]">
                                             {p.studentName}
                                           </p>
                                         ))}
                                       </div>
                                     ) : (
-                                      <p className="text-xs text-slate-400">None</p>
+                                      <p className="text-xs text-[var(--tc-subtle)]">None</p>
                                     )}
                                   </div>
                                 </div>
                               </div>
                             ) : (
-                              <p className="py-3 text-center text-xs text-slate-400">
+                              <p className="py-3 text-center text-xs text-[var(--tc-subtle)]">
                                 No details available for this session.
                               </p>
                             )}
@@ -1321,21 +1321,14 @@ function SelectField({
 }) {
   return (
     <div>
-      <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-        {label}
-      </label>
-      <select
+      <label className="tc-eyebrow">{label}</label>
+      <FormSelect
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full mt-1 text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent disabled:opacity-50"
-      >
-        <option value="">{placeholder ?? "Select…"}</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+        onValueChange={onChange}
+        placeholder={placeholder ?? "Select…"}
+        options={options.map((o) => ({ value: String(o.id), label: o.name }))}
+        className="mt-1.5 h-11 rounded-xl border-[var(--tc-line)] text-[var(--tc-ink)] focus:border-[var(--tc-brand)]/50 focus:ring-2 focus:ring-[var(--tc-brand)]/15"
+      />
     </div>
   );
 }
@@ -1353,13 +1346,13 @@ function StatCard({
 }) {
   return (
     <div
-      className={`flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3 ${
+      className={`flex flex-col gap-1 rounded-xl border border-[var(--tc-line)] bg-white px-4 py-3 ${
         highlight ? "ring-1 ring-amber-300" : ""
       }`}
     >
       <div className="flex items-center gap-1.5">{icon}</div>
-      <p className="text-2xl font-bold text-[#12122A] leading-none">{value}</p>
-      <p className="text-[11px] font-medium text-slate-500">{label}</p>
+      <p className="tc-num text-2xl font-semibold leading-none text-[var(--tc-ink)]">{value}</p>
+      <p className="text-[11px] font-medium text-[var(--tc-subtle)]">{label}</p>
     </div>
   );
 }

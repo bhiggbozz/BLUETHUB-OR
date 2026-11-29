@@ -75,13 +75,13 @@ export const ReviewModal = ({ open, onOpenChange, lesson }: ReviewModalProps) =>
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-lg p-0 overflow-hidden rounded-2xl">
                 {/* Header */}
-                <div className="flex items-start gap-3 p-5 pb-4 border-b border-[#E8E8E3]">
+                <div className="flex items-start gap-3 p-5 pb-4 border-b border-[var(--tc-line)]">
                     <div className={`${config.iconBg} w-10 h-10 rounded-xl flex items-center justify-center shrink-0`}>
                         {config.icon}
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h2 className="text-[#0F0F0E] font-semibold text-sm leading-tight">{lesson.title}</h2>
-                        <p className="text-[#A8A8A4] text-[11px] mt-0.5">
+                        <h2 className="text-[var(--tc-ink)] font-semibold text-sm leading-tight">{lesson.title}</h2>
+                        <p className="text-[var(--tc-subtle)] text-[11px] mt-0.5">
                             {lesson.teacher} · {lesson.subject}  ·
                         </p>
                     </div>
@@ -97,8 +97,8 @@ export const ReviewModal = ({ open, onOpenChange, lesson }: ReviewModalProps) =>
 
                         ].map(({ label, value }) => (
                             <div key={label}>
-                                <p className="text-[#A8A8A4] text-[11px] font-normal">{label}</p>
-                                <p className="text-[#0F0F0E] font-semibold text-sm mt-0.5">{value}</p>
+                                <p className="text-[var(--tc-subtle)] text-[11px] font-normal">{label}</p>
+                                <p className="text-[var(--tc-ink)] font-semibold text-sm mt-0.5">{value}</p>
                             </div>
                         ))}
                     </div>
@@ -130,15 +130,15 @@ export const ReviewModal = ({ open, onOpenChange, lesson }: ReviewModalProps) =>
                     </div>
 
                     {/* Lesson objectives */}
-                    <div className="bg-gray-50 rounded-xl p-3.5">
-                        <p className="text-[#A8A8A4] text-[11px] font-medium mb-1">Lesson objectives</p>
-                        <p className="text-[#0F0F0E] text-xs leading-relaxed whitespace-pre-wrap break-words">{lesson.objectives}</p>
+                    <div className="bg-[var(--tc-sunken)] rounded-xl p-3.5">
+                        <p className="text-[var(--tc-subtle)] text-[11px] font-medium mb-1">Lesson objectives</p>
+                        <p className="text-[var(--tc-ink)] text-xs leading-relaxed whitespace-pre-wrap break-words">{lesson.objectives}</p>
                     </div>
 
                     {/* Lesson notes */}
-                    <div className="bg-gray-50 rounded-xl p-3.5">
-                        <p className="text-[#A8A8A4] text-[11px] font-medium mb-1">Lesson Notes</p>
-                        <p className="text-[#0F0F0E] text-xs leading-relaxed whitespace-pre-wrap break-words">
+                    <div className="bg-[var(--tc-sunken)] rounded-xl p-3.5">
+                        <p className="text-[var(--tc-subtle)] text-[11px] font-medium mb-1">Lesson Notes</p>
+                        <p className="text-[var(--tc-ink)] text-xs leading-relaxed whitespace-pre-wrap break-words">
 
                             <ReactMarkdown
                                 remarkPlugins={[remarkMath]}
@@ -152,7 +152,7 @@ export const ReviewModal = ({ open, onOpenChange, lesson }: ReviewModalProps) =>
 
                     {/* Activity timeline */}
                     <div>
-                        <p className="text-[#0F0F0E] text-xs font-semibold mb-3">Activity timeline</p>
+                        <p className="text-[var(--tc-ink)] text-xs font-semibold mb-3">Activity timeline</p>
                         <div className="space-y-3">
                             {lesson.timeline.map((t, i) => (
                                 <div key={i} className="flex items-start gap-2.5">
@@ -168,8 +168,8 @@ export const ReviewModal = ({ open, onOpenChange, lesson }: ReviewModalProps) =>
                                         )}
                                     </div>
                                     <div>
-                                        <p className="text-[#0F0F0E] text-xs font-semibold leading-tight">{t.label}</p>
-                                        {t.date && <p className="text-[#A8A8A4] text-[10px] mt-0.5">{t.date}</p>}
+                                        <p className="text-[var(--tc-ink)] text-xs font-semibold leading-tight">{t.label}</p>
+                                        {t.date && <p className="text-[var(--tc-subtle)] text-[10px] mt-0.5">{t.date}</p>}
                                     </div>
                                 </div>
                             ))}

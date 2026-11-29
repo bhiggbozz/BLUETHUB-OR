@@ -102,9 +102,9 @@ function getStatusConfig(status: JobStatusEnum) {
       return {
         icon: Clock,
         label: "Unknown",
-        color: "text-gray-600",
-        bg: "bg-gray-50",
-        border: "border-gray-200",
+        color: "text-[var(--tc-muted)]",
+        bg: "bg-[var(--tc-sunken)]",
+        border: "border-[var(--tc-line)]",
         dot: "bg-gray-500",
       };
   }
@@ -150,10 +150,10 @@ function JobCard({ job, onPreview, onRetry }: JobCardProps) {
 
           {/* Info */}
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-gray-900 text-[15px] truncate pr-2">
+            <h3 className="font-semibold text-[var(--tc-ink)] text-[15px] truncate pr-2">
               {job.fileName}
             </h3>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <p className="text-sm text-[var(--tc-subtle)] mt-0.5">
               {job.subjectName}
             </p>
 
@@ -170,7 +170,7 @@ function JobCard({ job, onPreview, onRetry }: JobCardProps) {
                 </span>
               </div>
               <span className="text-gray-300">•</span>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-[var(--tc-subtle)]">
                 {formatDate(job.createdAt)}
               </span>
             </div>
@@ -212,7 +212,7 @@ function JobCard({ job, onPreview, onRetry }: JobCardProps) {
             config.bg
           )}>
             <Sparkles className="w-4 h-4 text-purple-500" />
-            <span className="text-sm font-medium text-gray-700">
+            <span className="text-sm font-medium text-[var(--tc-muted)]">
               {job.questionsExtracted} question{job.questionsExtracted !== 1 ? "s" : ""} extracted
             </span>
             {isPreviewable && (
@@ -235,10 +235,10 @@ function EmptyState({ onUpload }: { onUpload: () => void }) {
       <div className="w-20 h-20 bg-gradient-to-br from-purple-100 to-purple-200 rounded-3xl flex items-center justify-center mb-5">
         <ScanLine className="w-10 h-10 text-purple-600" />
       </div>
-      <h2 className="text-xl font-bold text-gray-900 mb-2">
+      <h2 className="text-xl font-bold text-[var(--tc-ink)] mb-2">
         No scans yet
       </h2>
-      <p className="text-gray-500 text-sm max-w-[280px] mb-6">
+      <p className="text-[var(--tc-subtle)] text-sm max-w-[280px] mb-6">
         Upload an image or PDF of your questions and extract them automatically
       </p>
       <Button
@@ -364,18 +364,18 @@ const QuestionBankScan = () => {
   const hasJobs = jobs.length > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[var(--tc-sunken)]">
       {/* Header - Fixed */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-100">
+      <header className="sticky top-0 z-40 bg-white border-b border-[var(--tc-line)]">
         <div className="px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate(-1)}
-              className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200 transition-colors"
+              className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center hover:bg-[var(--tc-brand-softer)] active:bg-gray-200 transition-colors"
             >
-              <ChevronLeft className="w-5 h-5 text-gray-700" />
+              <ChevronLeft className="w-5 h-5 text-[var(--tc-muted)]" />
             </button>
-            <h1 className="text-lg font-bold text-gray-900">Question Bank</h1>
+            <h1 className="text-lg font-bold text-[var(--tc-ink)]">Question Bank</h1>
           </div>
 
           {/* Quota Pill */}
@@ -430,7 +430,7 @@ const QuestionBankScan = () => {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16">
             <Loader2 className="w-8 h-8 animate-spin text-purple-500 mb-3" />
-            <p className="text-gray-500 text-sm">Loading your scans...</p>
+            <p className="text-[var(--tc-subtle)] text-sm">Loading your scans...</p>
           </div>
         ) : !hasJobs ? (
           <EmptyState onUpload={() => setShowUploadModal(true)} />
@@ -441,7 +441,7 @@ const QuestionBankScan = () => {
               <section>
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                  <h3 className="text-sm font-semibold text-gray-700">
+                  <h3 className="text-sm font-semibold text-[var(--tc-muted)]">
                     Processing ({activeJobs.length})
                   </h3>
                 </div>
@@ -463,7 +463,7 @@ const QuestionBankScan = () => {
               <section>
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <h3 className="text-sm font-semibold text-gray-700">
+                  <h3 className="text-sm font-semibold text-[var(--tc-muted)]">
                     Ready for Review ({completedJobs.length})
                   </h3>
                 </div>
@@ -485,7 +485,7 @@ const QuestionBankScan = () => {
               <section>
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-2 h-2 rounded-full bg-red-500" />
-                  <h3 className="text-sm font-semibold text-gray-700">
+                  <h3 className="text-sm font-semibold text-[var(--tc-muted)]">
                     Failed ({failedJobs.length})
                   </h3>
                 </div>

@@ -177,7 +177,7 @@ function StepTwo({ form, setForm }: { form: ForumForm; setForm: React.Dispatch<R
                 })}
             </div>
 
-            <p className="text-[11px] text-[#4F61E8]">
+            <p className="text-[11px] text-[var(--st-brand-fg)]">
                 Click a student to add them. You must invite at least 1 classmate.
             </p>
 

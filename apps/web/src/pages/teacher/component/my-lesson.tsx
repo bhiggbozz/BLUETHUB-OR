@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   EllipsisVertical,
   Plus,
@@ -9,8 +9,11 @@ import {
   ChevronLeft,
   ChevronRight as ChevronR,
   Play,
-  Menu,
   Sparkles,
+  Library,
+  Clock3,
+  XCircle,
+  Radio,
   X,
   CheckCircle2,
   BookOpen, FileText,
@@ -18,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import {
-  Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, DropdownMenu,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow, DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -28,6 +31,7 @@ import { imageGenerationService, type GeneratedLessonImage } from "@/services/im
 import { useAuthContext } from "@/contexts/auth-context";
 import { ReviewModal, type RLesson } from "./review-modal";
 import PreClassModal from "./pre-class-modal";
+import { TcError, TcSkeletonRows, TcStat, TeacherPageHeader, tcBtn } from "./ui/primitives";
 import toast from "react-hot-toast";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -65,7 +69,7 @@ const STATUS_STYLE: Record<string, { dot: string; text: string; border: string; 
   Approved: { dot: "bg-green-500", text: "text-green-600", border: "border-l-green-400", badge: "bg-green-50 text-green-600" },
   Rejected: { dot: "bg-red-500", text: "text-red-500", border: "border-l-red-400", badge: "bg-red-50 text-red-500" },
   Published: { dot: "bg-blue-500", text: "text-blue-600", border: "border-l-blue-400", badge: "bg-blue-50 text-blue-600" },
-  Draft: { dot: "bg-gray-400", text: "text-gray-500", border: "border-l-gray-300", badge: "bg-gray-100 text-gray-500" },
+  Draft: { dot: "bg-gray-400", text: "text-[var(--tc-subtle)]", border: "border-l-gray-300", badge: "bg-[var(--tc-brand-softer)] text-[var(--tc-subtle)]" },
 };
 const DEFAULT_STYLE = STATUS_STYLE.PendingApproval;
 
@@ -102,32 +106,11 @@ function toRLesson(lesson: LessonItem, teacherName: string): RLesson {
 
 // ── Stat card ──────────────────────────────────────────────────────────────────
 
-interface StatCardProps {
-  count: number;
-  label: string;
-  sub: string;
-  subColor?: string;
-  highlight?: boolean;
-}
-function StatCard({ count, label, sub, subColor = "text-gray-400", highlight }: StatCardProps) {
-  return (
-    <div className={` font-poppins rounded-md p-5 transition  ${highlight ? "bg-chestnut border border-chestnut" : "bg-white border border-[#D9D9D9]"
-      }`}>
-      <p className={`font-semibold text-xl leading-none tracking-tight text-center w-full ${highlight ? "text-white" : "text-[#0F0F0E]"}`}>
-        {count}
-      </p>
-      <p className={`text-xs mt-2 text-center w-full ${highlight ? "text-white/70" : "text-[#3A3A3A80]"}`}>{label}</p>
-      <p className={`text-[10px] font-bold italic mt-1 text-center w-full ${highlight ? "text-white/60" : subColor}`}>{sub}</p>
-    </div>
-  );
-}
-
 // ── Main component ─────────────────────────────────────────────────────────────
 
 const MyLesson = () => {
   const navigate = useNavigate();
   const { user } = useAuthContext();
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const teacherName = user ? `${user.firstName} ${user.lastName}`.trim() : "Teacher";
   // The watch-status endpoint is gated server-side to Administrator,
   // SuperAdministrator and HeadTeacher — ClassTeacher/SubjectTeacher would
@@ -346,49 +329,30 @@ const MyLesson = () => {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <>
-      <div className="">
-        <div className="overflow-hidden">
-
-          {/* Header bar */}
-          <div className="flex items-center justify-between px-4 sm:px-6 py-5 bg-chestnut">
-            <h3 className="flex items-center gap-2 text-white font-semibold text-sm">
-              <Menu className="lg:hidden  w-5 h-5 text-white " onClick={openMobileNav} />
-              <span className="text-sm">My Lessons</span>
-            </h3>
-            <button className="text-white p-1 rounded hover:bg-white/10 transition">
-              <EllipsisVertical size={18} />
-            </button>
-          </div>
-
-          <div className="bg-white min-h-screen rounded-b-md overflow-hidden p-4 sm:p-6 space-y-5">
-
-            {/* Title row */}
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-semibold text-base leading-7 text-[#0F0F0E]">Lesson approvals</h2>
-                <p className="text-[#666666] font-medium text-xs mt-0.5">
-                  Track your submitted lessons and their approval status
-                </p>
-              </div>
-              <Button
-                onClick={() => navigate("/teacher/submit-lesson")}
-                className="shrink-0 flex items-center gap-2 text-white bg-chestnut font-semibold text-xs px-4 py-2.5 rounded-lg hover:bg-chestnut/90 transition"
-              >
-                <Plus className="size-4" />
-                <span className="hidden sm:inline">Submit New Lesson</span>
-                <span className="sm:hidden">Submit</span>
-              </Button>
-            </div>
+      <div>
+        <div>
+          <div className="space-y-5">
+            <TeacherPageHeader
+              eyebrow="Lessons"
+              title="My lessons"
+              description="Track your submitted lessons and where each one is in the approval process."
+              icon={Library}
+              className="mb-1"
+              actions={
+                <button type="button" onClick={() => navigate("/teacher/submit-lesson")} className={tcBtn.primary}>
+                  <Plus />
+                  Submit new lesson
+                </button>
+              }
+            />
 
             {/* Stat cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              <StatCard highlight count={summary.total} label="Total submissions" sub="+this term" />
-              <StatCard count={summary.pendingApproval} label="Pending review" sub="Processing" subColor="text-orange-400" />
-              <StatCard count={summary.approved} label="Approved" sub="Completed" subColor="text-green-500" />
-              <StatCard count={summary.rejected} label="Rejected" sub="Needs revision" subColor="text-red-500" />
-              {summary.published > 0 && (
-                <StatCard count={summary.published} label="Published" sub="Live" subColor="text-blue-500" />
-              )}
+              <TcStat label="Total submissions" value={summary.total} tone="brand" icon={Library} />
+              <TcStat label="Waiting for review" value={summary.pendingApproval} tone="warn" icon={Clock3} />
+              <TcStat label="Approved" value={summary.approved} tone="good" icon={CheckCircle2} />
+              <TcStat label="Needs revision" value={summary.rejected} tone="bad" icon={XCircle} />
+              {summary.published > 0 && <TcStat label="Published to students" value={summary.published} tone="accent" icon={Radio} />}
             </div>
 
             {/* Filter pills */}
@@ -399,7 +363,7 @@ const MyLesson = () => {
                   onClick={() => handleFilterChange(f.value)}
                   className={`px-4 py-1.5 rounded-full text-xs font-med transition-all ${activeFilter === f.value
                     ? "bg-chestnut text-white shadow-sm"
-                    : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    : "bg-[var(--tc-brand-softer)] text-[var(--tc-subtle)] hover:bg-[var(--tc-brand-soft)]"
                     }`}
                 >
                   {f.label}
@@ -409,25 +373,17 @@ const MyLesson = () => {
 
             {/* Content area */}
             {loading ? (
-              <div className="flex items-center justify-center py-16 gap-3 text-chestnut/60">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span className="text-sm">Loading lessons…</span>
+              <div className="tc-card p-5">
+                <TcSkeletonRows rows={5} />
               </div>
             ) : error ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
-                <AlertCircle className="w-8 h-8 text-red-400" />
-                <p className="text-sm text-gray-500">{error}</p>
-                <button
-                  onClick={() => fetchLessons(activeFilter, page)}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-chestnut hover:underline"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Retry
-                </button>
+              <div className="tc-card p-5">
+                <TcError message={error} onRetry={() => fetchLessons(activeFilter, page)} />
               </div>
             ) : (
               <>
                 {/* ── Desktop/tablet table ── */}
-                <div className="hidden sm:block border border-[#E8E8E3] rounded-2xl overflow-hidden ">
+                <div className="tc-card hidden overflow-hidden sm:block">
                   <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <Table>
                       {/* ── Header ── */}
@@ -454,10 +410,10 @@ const MyLesson = () => {
                           <TableRow>
                             <TableCell colSpan={4} className="py-16 text-center">
                               <div className="flex flex-col items-center gap-2">
-                                <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                                <div className="w-10 h-10 rounded-full bg-[var(--tc-brand-softer)] flex items-center justify-center">
                                   <BookOpen className="w-5 h-5 text-gray-300" />
                                 </div>
-                                <p className="text-[13px] text-gray-400 font-medium">No lessons found</p>
+                                <p className="text-[13px] text-[var(--tc-subtle)] font-medium">No lessons found</p>
                                 <p className="text-[11.5px] text-gray-300">Submit a lesson to get started</p>
                               </div>
                             </TableCell>
@@ -470,13 +426,13 @@ const MyLesson = () => {
                             return (
                               <TableRow
                                 key={lesson.id}
-                                className={`hover:bg-gray-50/60 transition-colors border-l-[3px]  ${style.border}`}
+                                className={`hover:bg-[var(--tc-sunken)]/60 transition-colors border-l-[3px]  ${style.border}`}
                               >
                                 {/* ── Lesson title ── */}
                                 {/* ── Lesson title ── */}
                                 {/* ── Lesson title ── */}
                                 <TableCell className="px-5 py-4 align-top w-[45%] max-w-0">
-                                  <p className="text-[#0F0F0E] font-semibold text-[13.5px] leading-snug whitespace-normal break-words">
+                                  <p className="text-[var(--tc-ink)] font-semibold text-[13.5px] leading-snug whitespace-normal break-words">
                                     {buildLessonTitle(lesson)}
                                   </p>
                                   {lesson.subjectName && (
@@ -485,7 +441,7 @@ const MyLesson = () => {
                                     </span>
                                   )}
                                   {lesson.aim && (
-                                    <p className="text-[#A8A8A4] text-[11.5px] mt-1.5 leading-relaxed line-clamp-2 whitespace-normal break-words">
+                                    <p className="text-[var(--tc-subtle)] text-[11.5px] mt-1.5 leading-relaxed line-clamp-2 whitespace-normal break-words">
                                       {lesson.aim}
                                     </p>
                                   )}
@@ -493,7 +449,7 @@ const MyLesson = () => {
 
                                 {/* ── Submitted date ── */}
                                 <TableCell className="align-middle">
-                                  <p className="text-[#0F0F0E] text-[12.5px] font-medium whitespace-nowrap">
+                                  <p className="text-[var(--tc-ink)] text-[12.5px] font-medium whitespace-nowrap">
                                     {formatDate(lesson.createdAt)}
                                   </p>
                                 </TableCell>
@@ -510,15 +466,15 @@ const MyLesson = () => {
                                 <TableCell className="pr-5 align-middle text-right">
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                      <button className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E8E8E3] bg-white hover:border-chestnut/30 hover:bg-chestnut/5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-chestnut/20">
-                                        <EllipsisVertical size={15} className="text-gray-400" />
+                                      <button className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--tc-line)] bg-white hover:border-chestnut/30 hover:bg-chestnut/5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-chestnut/20">
+                                        <EllipsisVertical size={15} className="text-[var(--tc-subtle)]" />
                                       </button>
                                     </DropdownMenuTrigger>
 
                                     <DropdownMenuContent
                                       align="end"
                                       sideOffset={6}
-                                      className="w-44 rounded-xl border border-[#E8E8E3] shadow-xl shadow-black/5 bg-white p-1.5"
+                                      className="w-44 rounded-xl border border-[var(--tc-line)] shadow-xl shadow-black/5 bg-white p-1.5"
                                     >
                                       {/* Start Class — Approved only */}
                                       {lesson.status === "Approved" && (
@@ -561,9 +517,9 @@ const MyLesson = () => {
                                       {/* Review */}
                                       <DropdownMenuItem
                                         onClick={() => setReviewLesson(toRLesson(lesson, teacherName))}
-                                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[12.5px] font-medium cursor-pointer text-[#0F0F0E] hover:bg-gray-50 focus:bg-gray-50"
+                                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[12.5px] font-medium cursor-pointer text-[var(--tc-ink)] hover:bg-[var(--tc-sunken)] focus:bg-[var(--tc-sunken)]"
                                       >
-                                        <FileText size={13} className="shrink-0 text-gray-400" />
+                                        <FileText size={13} className="shrink-0 text-[var(--tc-subtle)]" />
                                         Review Lesson
                                       </DropdownMenuItem>
                                     </DropdownMenuContent>
@@ -581,24 +537,24 @@ const MyLesson = () => {
                 {/* ── Mobile card list ── */}
                 <div className="sm:hidden space-y-3">
                   {lessons.length === 0 ? (
-                    <p className="text-center text-xs text-gray-400 py-10">No lessons found</p>
+                    <p className="text-center text-xs text-[var(--tc-subtle)] py-10">No lessons found</p>
                   ) : (
                     lessons.map((lesson) => {
                       const style = STATUS_STYLE[lesson.status] ?? DEFAULT_STYLE;
                       return (
                         <div
                           key={lesson.id}
-                          className={`bg-white rounded-md border border-[#E8E8E3] border-l-4 ${style.border} p-4 shadow-sm`}
+                          className={`bg-white rounded-md border border-[var(--tc-line)] border-l-4 ${style.border} p-4 shadow-sm`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="font-semibold text-sm text-[#0F0F0E] leading-tight line-clamp-2">
+                              <p className="font-semibold text-sm text-[var(--tc-ink)] leading-tight line-clamp-2">
                                 {buildLessonTitle(lesson)}
                               </p>
                               {lesson.subjectName && (
                                 <p className="text-[10px] font-semibold text-chestnut/70 mt-0.5">{lesson.subjectName}</p>
                               )}
-                              <p className="text-[11px] text-[#A8A8A4] mt-1 leading-relaxed whitespace-pre-wrap break-words">
+                              <p className="text-[11px] text-[var(--tc-subtle)] mt-1 leading-relaxed whitespace-pre-wrap break-words">
                                 {lesson.aim}
                               </p>
                             </div>
@@ -608,7 +564,7 @@ const MyLesson = () => {
                             </span>
                           </div>
                           <div className="flex items-center justify-between mt-3">
-                            <span className="text-[11px] text-gray-400">{formatDate(lesson.createdAt)}</span>
+                            <span className="text-[11px] text-[var(--tc-subtle)]">{formatDate(lesson.createdAt)}</span>
                             <div className="flex items-center gap-2">
                               {lesson.status === "Approved" && (() => {
                                 const isChecking = checkingLessonIds[lesson.id] === true;
@@ -651,7 +607,7 @@ const MyLesson = () => {
                               )}
                               <button
                                 onClick={() => setReviewLesson(toRLesson(lesson, teacherName))}
-                                className="border border-[#E8E8E3] text-[#0F0F0E] text-xs font-medium px-3 py-1.5
+                                className="border border-[var(--tc-line)] text-[var(--tc-ink)] text-xs font-medium px-3 py-1.5
                                   rounded-lg hover:border-chestnut/30 hover:text-chestnut transition-colors"
                               >
                                 Review
@@ -667,15 +623,15 @@ const MyLesson = () => {
                 {/* Pagination */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2">
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-[var(--tc-subtle)]">
                       Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, totalCount)} of {totalCount}
                     </p>
                     <div className="flex items-center gap-2 md:gap-1">
                       <button
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                         disabled={page === 1}
-                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200
-                          text-gray-500 hover:border-chestnut/40 hover:text-chestnut transition-colors disabled:opacity-30"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--tc-line)]
+                          text-[var(--tc-subtle)] hover:border-chestnut/40 hover:text-chestnut transition-colors disabled:opacity-30"
                       >
                         <ChevronLeft size={14} />
                       </button>
@@ -685,7 +641,7 @@ const MyLesson = () => {
                           <button
                             key={p}
                             onClick={() => setPage(p)}
-                            className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors ${p === page ? "bg-chestnut text-white" : "border border-gray-200 text-gray-500 hover:border-chestnut/40"
+                            className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors ${p === page ? "bg-chestnut text-white" : "border border-[var(--tc-line)] text-[var(--tc-subtle)] hover:border-chestnut/40"
                               }`}
                           >
                             {p}
@@ -695,8 +651,8 @@ const MyLesson = () => {
                       <button
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                         disabled={page === totalPages}
-                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200
-                          text-gray-500 hover:border-chestnut/40 hover:text-chestnut transition-colors disabled:opacity-30"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-[var(--tc-line)]
+                          text-[var(--tc-subtle)] hover:border-chestnut/40 hover:text-chestnut transition-colors disabled:opacity-30"
                       >
                         <ChevronR size={14} />
                       </button>
@@ -761,13 +717,13 @@ const MyLesson = () => {
               ) : aiImagesError ? (
                 <div className="text-center py-10 space-y-2">
                   <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
-                  <p className="text-sm text-gray-500">{aiImagesError}</p>
+                  <p className="text-sm text-[var(--tc-subtle)]">{aiImagesError}</p>
                 </div>
               ) : aiImages.length === 0 ? (
                 <div className="text-center py-10 space-y-2">
                   <Sparkles className="w-8 h-8 text-violet-300 mx-auto" />
-                  <p className="text-sm font-medium text-gray-700">No materials yet</p>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-sm font-medium text-[var(--tc-muted)]">No materials yet</p>
+                  <p className="text-xs text-[var(--tc-subtle)]">
                     If you requested images with this lesson, they'll appear here once generated.
                   </p>
                 </div>
@@ -787,7 +743,7 @@ const MyLesson = () => {
                         className="rounded-xl overflow-hidden border-2 border-violet-200 bg-white transition-all hover:border-violet-400 hover:shadow-md"
                       >
                         <img src={img.imageUrl} alt={img.promptText} className="w-full h-28 object-cover" />
-                        <p className="text-[10px] text-gray-500 px-2 py-1.5 line-clamp-2">{img.promptText}</p>
+                        <p className="text-[10px] text-[var(--tc-subtle)] px-2 py-1.5 line-clamp-2">{img.promptText}</p>
                       </a>
                     ))}
                   </div>
@@ -842,36 +798,36 @@ const MyLesson = () => {
               ) : watchStatusError ? (
                 <div className="text-center py-10 space-y-2">
                   <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
-                  <p className="text-sm text-gray-500">{watchStatusError}</p>
+                  <p className="text-sm text-[var(--tc-subtle)]">{watchStatusError}</p>
                 </div>
               ) : watchStatus ? (
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
-                      <Users className="w-4 h-4 text-slate-400 mx-auto mb-1" />
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase">Students</p>
-                      <p className="text-lg font-bold text-slate-800">{watchStatus.totalStudents}</p>
+                    <div className="rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)] p-3 text-center">
+                      <Users className="w-4 h-4 text-[var(--tc-subtle)] mx-auto mb-1" />
+                      <p className="text-[10px] font-semibold text-[var(--tc-subtle)] uppercase">Students</p>
+                      <p className="text-lg font-bold text-[var(--tc-ink)]">{watchStatus.totalStudents}</p>
                     </div>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+                    <div className="rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)] p-3 text-center">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase">Watched</p>
+                      <p className="text-[10px] font-semibold text-[var(--tc-subtle)] uppercase">Watched</p>
                       <p className="text-lg font-bold text-emerald-600">{watchStatus.watchedCount}</p>
                     </div>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+                    <div className="rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)] p-3 text-center">
                       <Eye className="w-4 h-4 text-blue-400 mx-auto mb-1" />
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase">Rate</p>
+                      <p className="text-[10px] font-semibold text-[var(--tc-subtle)] uppercase">Rate</p>
                       <p className="text-lg font-bold text-blue-600">{watchStatus.watchedRate.toFixed(0)}%</p>
                     </div>
                   </div>
-                  <p className="text-[11px] text-slate-400">{watchStatus.classroomName}</p>
+                  <p className="text-[11px] text-[var(--tc-subtle)]">{watchStatus.classroomName}</p>
 
                   {watchStatus.students.length === 0 ? (
-                    <p className="text-center text-xs text-gray-400 py-6">No students found for this classroom.</p>
+                    <p className="text-center text-xs text-[var(--tc-subtle)] py-6">No students found for this classroom.</p>
                   ) : (
-                    <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+                    <div className="divide-y divide-[var(--tc-line)] border border-[var(--tc-line)] rounded-xl overflow-hidden">
                       {watchStatus.students.map((s) => (
                         <div key={s.studentId} className="flex items-center justify-between px-3.5 py-2.5 bg-white">
-                          <p className="text-sm text-slate-700 truncate">{s.studentName}</p>
+                          <p className="text-sm text-[var(--tc-muted)] truncate">{s.studentName}</p>
                           {s.hasWatched ? (
                             <span className="shrink-0 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
                               <CheckCircle2 className="w-3.5 h-3.5" />

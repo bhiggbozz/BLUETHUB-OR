@@ -5,6 +5,7 @@ import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
 import { schoolService } from "@/services/school";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { FormSelect } from "@/component/shared/form-select";
 
 type TabMode = "existing" | "new";
 
@@ -323,25 +324,25 @@ const subjects: SelectItem[] = useMemo(() => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F5F8FF] via-[#F8FAFF] to-[#FFFFFF] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+    <div className="min-h-screen bg-gradient-to-b from-[var(--tc-brand-softer)] via-[var(--tc-surface)] to-[var(--tc-surface)] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="relative overflow-hidden rounded-3xl border border-[#D9E4FF] bg-white shadow-[0_20px_50px_-30px_rgba(29,78,216,0.35)]">
-          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#DBEAFE] blur-3xl" />
-          <div className="absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-[#E0F2FE] blur-3xl" />
+        <div className="relative overflow-hidden rounded-3xl border border-[var(--tc-line-strong)] bg-white shadow-[0_20px_50px_-30px_rgba(29,78,216,0.35)]">
+          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[var(--tc-brand-softer)] blur-3xl" />
+          <div className="absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-[var(--tc-brand-softer)] blur-3xl" />
 
           <div className="relative p-4 sm:p-6 lg:p-8">
             {isLoading ? (
               <div className="flex min-h-96 items-center justify-center">
                 <div className="flex flex-col items-center gap-3">
                   <Loader2 className="h-8 w-8 animate-spin text-[#1D4ED8]" />
-                  <p className="text-sm text-[#6B7280]">Loading your classroom data...</p>
+                  <p className="text-sm text-[var(--tc-muted)]">Loading your classroom data...</p>
                 </div>
               </div>
             ) : classrooms.length === 0 ? (
               <div className="flex min-h-96 items-center justify-center">
-                <div className="rounded-lg border border-[#FED7AA] bg-[#FFFBEB] p-6 text-center">
-                  <p className="text-sm font-medium text-[#92400E]">No classrooms assigned</p>
-                  <p className="mt-2 text-xs text-[#B45309]">Please contact your administrator to assign classrooms.</p>
+                <div className="rounded-lg border border-amber-200 bg-[var(--tc-accent-soft)] p-6 text-center">
+                  <p className="text-sm font-medium text-[var(--tc-accent-ink)]">No classrooms assigned</p>
+                  <p className="mt-2 text-xs text-[var(--tc-accent-ink)]">Please contact your administrator to assign classrooms.</p>
                 </div>
               </div>
             ) : (
@@ -349,52 +350,42 @@ const subjects: SelectItem[] = useMemo(() => {
                 <div className="mb-6 flex items-start justify-between gap-3 sm:mb-8">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2563EB]">Teacher Setup</p>
-                    <h1 className="mt-2 text-2xl font-bold text-[#111827] sm:text-3xl">Submit Lesson</h1>
-                    <p className="mt-2 text-sm text-[#4B5563] sm:text-base">
+                    <h1 className="mt-2 text-2xl font-bold text-[var(--tc-ink)] sm:text-3xl">Submit Lesson</h1>
+                    <p className="mt-2 text-sm text-[var(--tc-muted)] sm:text-base">
                       Create topics and subtopics for your lesson, then submit all at once.
                     </p>
                   </div>
-                  <div className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] sm:flex">
+                  <div className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tc-brand-softer)] text-[#1D4ED8] sm:flex">
                     <Layers className="h-6 w-6" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label className="text-sm font-semibold text-[#1F2937]">Classroom</Label>
-                    <select
+                    <Label className="text-sm font-semibold text-[var(--tc-ink)]">Classroom</Label>
+                    <FormSelect
                       value={classroomId}
-                      onChange={(event) => setClassroomId(event.target.value)}
-                      className="h-12 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 text-sm text-[#111827] outline-none transition focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE]"
-                    >
-                      <option value="">Select classroom</option>
-                      {classrooms.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={setClassroomId}
+                      placeholder="Select classroom"
+                      options={classrooms.map((item) => ({ value: String(item.id), label: item.label }))}
+                      className="h-12 border-[var(--tc-line)] px-4 text-[var(--tc-ink)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)]"
+                    />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-semibold text-[#1F2937]">Subject</Label>
-                    <select
+                    <Label className="text-sm font-semibold text-[var(--tc-ink)]">Subject</Label>
+                    <FormSelect
                       value={subjectId}
-                      onChange={(event) => setSubjectId(event.target.value)}
+                      onValueChange={setSubjectId}
                       disabled={!classroomId}
-                      className="h-12 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 text-sm text-[#111827] outline-none transition focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE] disabled:cursor-not-allowed disabled:bg-[#F3F4F6]"
-                    >
-                      <option value="">{classroomId ? "Select subject" : "Select classroom first"}</option>
-                      {subjects.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={classroomId ? "Select subject" : "Select classroom first"}
+                      options={subjects.map((item) => ({ value: String(item.id), label: item.label }))}
+                      className="h-12 border-[var(--tc-line)] px-4 text-[var(--tc-ink)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)] disabled:bg-[var(--tc-sunken)]"
+                    />
                   </div>
                 </div>
 
-                <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 sm:p-4">
+                <div className="mt-6 rounded-2xl border border-[var(--tc-line)] bg-[var(--tc-sunken)] p-3 sm:p-4">
                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-white p-1">
                     <button
                       type="button"
@@ -406,7 +397,7 @@ const subjects: SelectItem[] = useMemo(() => {
                         "h-11 rounded-lg text-sm font-semibold transition",
                         tabMode === "existing"
                           ? "bg-[#1D4ED8] text-white shadow"
-                          : "bg-transparent text-[#374151] hover:bg-[#F3F4F6]"
+                          : "bg-transparent text-[var(--tc-ink)] hover:bg-[var(--tc-sunken)]"
                       )}
                     >
                       Existing Topic
@@ -421,7 +412,7 @@ const subjects: SelectItem[] = useMemo(() => {
                         "h-11 rounded-lg text-sm font-semibold transition",
                         tabMode === "new"
                           ? "bg-[#1D4ED8] text-white shadow"
-                          : "bg-transparent text-[#374151] hover:bg-[#F3F4F6]"
+                          : "bg-transparent text-[var(--tc-ink)] hover:bg-[var(--tc-sunken)]"
                       )}
                     >
                       New Topic
@@ -431,43 +422,33 @@ const subjects: SelectItem[] = useMemo(() => {
                   <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {tabMode === "existing" ? (
                       <div className="space-y-2">
-                        <Label className="text-sm font-semibold text-[#1F2937]">Topic</Label>
-                        <select
+                        <Label className="text-sm font-semibold text-[var(--tc-ink)]">Topic</Label>
+                        <FormSelect
                           value={topicId}
-                          onChange={(event) => setTopicId(event.target.value)}
+                          onValueChange={setTopicId}
                           disabled={!subjectId || loadingTopics}
-                          className="h-12 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 text-sm text-[#111827] outline-none transition focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE] disabled:cursor-not-allowed disabled:bg-[#F3F4F6]"
-                        >
-                          <option value="">
-                            {!subjectId
-                              ? "Select subject first"
-                              : loadingTopics
-                                ? "Loading topics..."
-                                : "Select topic"}
-                          </option>
-                          {topics.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder={!subjectId ? "Select subject first" : loadingTopics ? "Loading topics..." : "Select topic"}
+                          emptyMessage="No topics yet"
+                          options={topics.map((item) => ({ value: String(item.id), label: item.label }))}
+                          className="h-12 border-[var(--tc-line)] px-4 text-[var(--tc-ink)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)] disabled:bg-[var(--tc-sunken)]"
+                        />
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <Label className="text-sm font-semibold text-[#1F2937]">New Topic Name</Label>
+                        <Label className="text-sm font-semibold text-[var(--tc-ink)]">New Topic Name</Label>
                         <input
                           type="text"
                           value={newTopicName}
                           onChange={(event) => setNewTopicName(event.target.value)}
                           placeholder="Type new topic"
                           disabled={!subjectId}
-                          className="h-12 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 text-sm text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE] disabled:cursor-not-allowed disabled:bg-[#F3F4F6]"
+                          className="h-12 w-full rounded-xl border border-[var(--tc-line)] bg-white px-4 text-sm text-[var(--tc-ink)] outline-none transition placeholder:text-[var(--tc-subtle)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-[var(--tc-sunken)]"
                         />
                       </div>
                     )}
 
                     <div className="space-y-2">
-                      <Label className="text-sm font-semibold text-[#1F2937]">
+                      <Label className="text-sm font-semibold text-[var(--tc-ink)]">
                         {tabMode === "new" ? "Sub-topic (optional)" : "Sub-topic (required)"}
                       </Label>
                       <input
@@ -476,13 +457,13 @@ const subjects: SelectItem[] = useMemo(() => {
                         onChange={(event) => setSubTopicName(event.target.value)}
                         placeholder={tabMode === "new" ? "Add sub-topics after creating draft" : "Type sub-topic"}
                         disabled={!subjectId}
-                        className="h-12 w-full rounded-xl border border-[#D1D5DB] bg-white px-4 text-sm text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE] disabled:cursor-not-allowed disabled:bg-[#F3F4F6]"
+                        className="h-12 w-full rounded-xl border border-[var(--tc-line)] bg-white px-4 text-sm text-[var(--tc-ink)] outline-none transition placeholder:text-[var(--tc-subtle)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-[var(--tc-sunken)]"
                       />
                     </div>
                   </div>
 
                   <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-2 text-xs text-[#6B7280] sm:text-sm">
+                    <div className="flex items-center gap-2 text-xs text-[var(--tc-muted)] sm:text-sm">
                       <BookOpen className="h-4 w-4" />
                       Draft appears instantly below. Add more sub-topics in its card, then save all together.
                     </div>
@@ -496,9 +477,9 @@ const subjects: SelectItem[] = useMemo(() => {
                   </div>
                 </div>
 
-                <div className="mt-6 rounded-2xl border border-[#C7D2FE] bg-gradient-to-br from-[#EEF2FF] to-white p-4 sm:p-5">
+                <div className="mt-6 rounded-2xl border border-[var(--tc-line-strong)] bg-gradient-to-br from-[var(--tc-brand-softer)] to-white p-4 sm:p-5">
                   <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-sm font-bold text-[#1E1B4B] sm:text-base">
+                    <h2 className="text-sm font-bold text-[var(--tc-ink)] sm:text-base">
                       Draft Queue ({draftTopics.length})
                     </h2>
                     <div className="flex gap-2">
@@ -523,7 +504,7 @@ const subjects: SelectItem[] = useMemo(() => {
                   </div>
 
                   {draftTopics.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#A5B4FC] bg-white p-6 text-center text-sm text-[#475569]">
+                    <div className="rounded-xl border border-dashed border-[var(--tc-line-strong)] bg-white p-6 text-center text-sm text-[var(--tc-muted)]">
                       Your draft list is empty. Create a topic draft and add sub-topics before saving.
                     </div>
                   ) : (
@@ -531,12 +512,12 @@ const subjects: SelectItem[] = useMemo(() => {
                       {draftTopics.map((draft) => (
                         <div
                           key={draft.draftKey}
-                          className="rounded-xl border border-[#C7D2FE] bg-white p-4 shadow-sm"
+                          className="rounded-xl border border-[var(--tc-line-strong)] bg-white p-4 shadow-sm"
                         >
                           <div className="mb-3 flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-sm font-bold text-[#111827]">{draft.topicName}</p>
-                              <p className="text-xs text-[#64748B]">
+                              <p className="text-sm font-bold text-[var(--tc-ink)]">{draft.topicName}</p>
+                              <p className="text-xs text-[var(--tc-muted)]">
                                 {draft.mode === "new" ? "New topic draft" : "Existing topic"}
                               </p>
                             </div>
@@ -552,7 +533,7 @@ const subjects: SelectItem[] = useMemo(() => {
 
                           <div className="mb-3 flex flex-wrap gap-2">
                             {draft.subTopics.length === 0 ? (
-                              <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-medium text-[#92400E]">
+                              <span className="rounded-full bg-[var(--tc-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--tc-accent-ink)]">
                                 Add at least one sub-topic
                               </span>
                             ) : (
@@ -561,7 +542,7 @@ const subjects: SelectItem[] = useMemo(() => {
                                   key={subTopic}
                                   type="button"
                                   onClick={() => removeSubTopicFromDraft(draft.draftKey, subTopic)}
-                                  className="rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-medium text-[#1D4ED8]"
+                                  className="rounded-full border border-[var(--tc-line-strong)] bg-[var(--tc-brand-softer)] px-3 py-1 text-xs font-medium text-[#1D4ED8]"
                                 >
                                   {subTopic} x
                                 </button>
@@ -577,7 +558,7 @@ const subjects: SelectItem[] = useMemo(() => {
                                 updatePendingDraftSubTopic(draft.draftKey, event.target.value)
                               }
                               placeholder="Add another sub-topic"
-                              className="h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#BFDBFE]"
+                              className="h-10 w-full rounded-lg border border-[var(--tc-line)] bg-white px-3 text-sm text-[var(--tc-ink)] outline-none transition placeholder:text-[var(--tc-subtle)] focus:border-[var(--tc-brand)] focus:ring-2 focus:ring-[var(--ring)]"
                             />
                             <Button
                               onClick={() => appendSubTopicToDraft(draft.draftKey)}

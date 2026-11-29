@@ -21,6 +21,16 @@ export interface StrokeSegment {
   w: number;
   ts: number;
   currentBoard: number;
+  /** "eraser" renders with destination-out compositing instead of a normal
+   * stroke. Optional/absent means "stroke" — additive, backward compatible
+   * with any stroke that predates this field. */
+  strokeType?: "stroke" | "eraser";
+  /** Present on resolution-independent strokes: pts are 0..1 board fractions
+   * and w is in 1/10000 of board width (see utils/board-space.ts). Absent =
+   * legacy pixel stroke. Additive; relayed opaquely like strokeType. */
+  cs?: "board-normalized-v1";
+  /** Board aspect ratio (width / height) the stroke was drawn on. */
+  ar?: number;
 }
 
 export interface StrokeSegmenterOptions {
@@ -28,6 +38,13 @@ export interface StrokeSegmenterOptions {
   color: string;
   width: number;
   currentBoard: number;
+  strokeType?: "stroke" | "eraser";
+  /** Stamped on every segment for normalized boards (see StrokeSegment.cs/ar). */
+  coordSpace?: "board-normalized-v1";
+  aspect?: number;
+  /** Decimal places kept per coordinate. Default 1 (pixels); normalized 0..1
+   * boards need more (4 ≈ 0.4px on a 4000px board). */
+  decimals?: number;
   onSegment: (segment: StrokeSegment) => void;
   /** Max points buffered before an immediate flush. Default 300. */
   maxPointsPerSegment?: number;
@@ -39,7 +56,7 @@ export interface StrokeSegmenterOptions {
 
 export const STROKE_SEGMENT_SIZE_LIMIT_BYTES = 256 * 1024;
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
+const roundTo = (n: number, factor: number): number => Math.round(n * factor) / factor;
 
 export function estimateSegmentBytes(segment: StrokeSegment): number {
   return JSON.stringify(segment).length;
@@ -58,12 +75,14 @@ export class StrokeSegmenter {
   private readonly maxPointsPerSegment: number;
   private readonly flushIntervalMs: number;
   private readonly sampleIntervalMs: number;
+  private readonly roundFactor: number;
 
   constructor(options: StrokeSegmenterOptions) {
     this.options = options;
     this.maxPointsPerSegment = options.maxPointsPerSegment ?? 300;
     this.flushIntervalMs = options.flushIntervalMs ?? 130;
     this.sampleIntervalMs = options.sampleIntervalMs ?? 1000 / 30;
+    this.roundFactor = 10 ** (options.decimals ?? 1);
 
     this.flushTimer = setInterval(() => {
       if (this.buffer.length > 0) this.flush();
@@ -71,11 +90,11 @@ export class StrokeSegmenter {
   }
 
   /** Feed a raw pointer position. Internally throttled to ~30Hz and rounded
-   * to 1 decimal place; call on every pointer-move, don't pre-throttle. */
+   * to `decimals` places (1 by default); call on every pointer-move, don't pre-throttle. */
   addPoint(x: number, y: number, now: number = Date.now()): void {
     if (this.buffer.length > 0 && now - this.lastSampleAt < this.sampleIntervalMs) return;
     this.lastSampleAt = now;
-    this.buffer.push([round1(x), round1(y)]);
+    this.buffer.push([roundTo(x, this.roundFactor), roundTo(y, this.roundFactor)]);
     if (this.buffer.length >= this.maxPointsPerSegment) this.flush();
   }
 
@@ -84,7 +103,7 @@ export class StrokeSegmenter {
    * points, so the visual line stays connected across segments). */
   flush(): void {
     if (this.buffer.length === 0) return;
-    const { penId, color, width, currentBoard, onSegment } = this.options;
+    const { penId, color, width, currentBoard, strokeType, coordSpace, aspect, onSegment } = this.options;
     const segment: StrokeSegment = {
       id: `${penId}:${this.segmentIndex++}`,
       pts: this.buffer,
@@ -92,6 +111,8 @@ export class StrokeSegmenter {
       w: width,
       ts: Date.now(),
       currentBoard,
+      strokeType,
+      ...(coordSpace ? { cs: coordSpace, ar: aspect } : {}),
     };
     // Next segment continues from the last point already sent.
     this.buffer = this.buffer.length > 0 ? [this.buffer[this.buffer.length - 1]] : [];

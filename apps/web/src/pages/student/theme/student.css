@@ -1,0 +1,356 @@
+/*
+ * Student portal design tokens + surfaces ("Indigo Lumen").
+ *
+ * Brand stays the Bluethub student indigo (#4F61E8 — `student-chestnut`),
+ * with the logo's magenta (#E924A1) as a sparing accent. Everything is scoped
+ * to `.student-ui` so other roles are untouched. Rules are intentionally
+ * unlayered: the global stylesheet forces Poppins on bare elements with
+ * unlayered selectors, so scoped selectors must out-rank them.
+ */
+
+/*
+ * Tokens live on <html> (attribute set by the student shell) rather than on
+ * `.student-ui`, so portalled menus, sheets, dialogs and toasts inherit them.
+ * Dark mode = the shared `data-theme="dark"` attribute from AppThemeProvider.
+ */
+:root[data-student-ui] {
+  /* ── Ink & neutrals ─────────────────────────────── */
+  --st-text: #141a3d;
+  --st-muted: #565d7e;
+  --st-subtle: #7a809e;
+  --st-faint: #a8adc6;
+  --st-canvas: #f4f6fe;
+  --st-surface: #ffffff;
+  --st-sunken: #f7f8fd;
+  --st-line: #e4e7f4;
+  --st-line-strong: #d3d8ec;
+
+  /* ── Brand ──────────────────────────────────────── */
+  --st-brand: #4f61e8;
+  --st-brand-deep: #3246c5;
+  --st-brand-fg: #4f61e8; /* brand-coloured text/icons on surfaces */
+  --st-brand-ink: #3246c5; /* text on brand-soft chips */
+  --st-brand-soft: #eef0fe;
+  --st-brand-soft-hover: #e0e4fd;
+  --st-brand-softer: #f5f6ff;
+  --st-accent: #e924a1;
+  --st-glow: #8a97ff;
+
+  /* High-contrast "solid" button (e.g. Submit assessment) */
+  --st-solid: #141a3d;
+  --st-solid-hover: #1a2150;
+  --st-solid-fg: #ffffff;
+
+  /* ── Chrome & texture ───────────────────────────── */
+  --st-rail-bg: rgba(255, 255, 255, 0.82);
+  --st-topbar-bg: rgba(244, 246, 254, 0.78);
+  --st-dot: rgba(20, 26, 61, 0.07);
+  --st-skeleton: #eceef8;
+  --st-shimmer: rgba(255, 255, 255, 0.75);
+  --st-scroll-thumb: #cfd4ea;
+  --st-canvas-glow-1: rgba(79, 97, 232, 0.12);
+  --st-canvas-glow-2: rgba(233, 36, 161, 0.05);
+
+  /* ── Radii & elevation ──────────────────────────── */
+  --st-radius: 18px;
+  --st-radius-sm: 12px;
+  --st-shadow-sm: 0 1px 2px rgba(20, 26, 61, 0.05);
+  --st-shadow: 0 1px 2px rgba(20, 26, 61, 0.04), 0 12px 32px -16px rgba(50, 70, 197, 0.22);
+  --st-shadow-lg: 0 2px 4px rgba(20, 26, 61, 0.05), 0 28px 60px -24px rgba(50, 70, 197, 0.38);
+
+  /* shadcn tokens for every @bluethub/ui-kit primitive in the portal */
+  --primary: #4f61e8;
+  --primary-foreground: #ffffff;
+  --ring: rgba(79, 97, 232, 0.45);
+  --accent: #eef0fe;
+  --accent-foreground: #141a3d;
+  --muted-foreground: #565d7e;
+  --border: #e4e7f4;
+  --input: #d3d8ec;
+}
+
+/*
+ * Dark: deep indigo night, not neutral grey, so the brand still reads.
+ * Brand text is lifted (#8f9bff) to keep WCAG AA on dark surfaces; filled
+ * brand buttons keep #4F61E8 with white text.
+ */
+:root[data-student-ui][data-theme="dark"] {
+  color-scheme: dark;
+
+  --st-text: #e8eaff;
+  --st-muted: #b0b5d3;
+  --st-subtle: #8c92b6;
+  --st-faint: #5f6690;
+  --st-canvas: #0a0d24;
+  --st-surface: #12163a;
+  --st-sunken: #0e1230;
+  --st-line: #242a55;
+  --st-line-strong: #333b6e;
+
+  --st-brand: #6b7bf5;
+  --st-brand-deep: #4f61e8;
+  --st-brand-fg: #8f9bff;
+  --st-brand-ink: #c3c9ff;
+  --st-brand-soft: rgba(110, 124, 255, 0.16);
+  --st-brand-soft-hover: rgba(110, 124, 255, 0.26);
+  --st-brand-softer: rgba(110, 124, 255, 0.08);
+
+  --st-solid: #e8eaff;
+  --st-solid-hover: #ffffff;
+  --st-solid-fg: #0f1435;
+
+  --st-rail-bg: rgba(14, 18, 48, 0.86);
+  --st-topbar-bg: rgba(10, 13, 36, 0.78);
+  --st-dot: rgba(160, 170, 255, 0.07);
+  --st-skeleton: #1b2050;
+  --st-shimmer: rgba(140, 150, 255, 0.12);
+  --st-scroll-thumb: #2c3366;
+  --st-canvas-glow-1: rgba(79, 97, 232, 0.22);
+  --st-canvas-glow-2: rgba(233, 36, 161, 0.08);
+
+  --st-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --st-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 34px -18px rgba(0, 0, 0, 0.7);
+  --st-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.4), 0 30px 60px -24px rgba(0, 0, 0, 0.8);
+
+  --primary: #6b7bf5;
+  --primary-foreground: #ffffff;
+  --ring: rgba(143, 155, 255, 0.5);
+  --background: #0a0d24;
+  --foreground: #e8eaff;
+  --card: #12163a;
+  --card-foreground: #e8eaff;
+  --popover: #141940;
+  --popover-foreground: #e8eaff;
+  --accent: rgba(110, 124, 255, 0.16);
+  --accent-foreground: #e8eaff;
+  --muted: #1b2050;
+  --muted-foreground: #b0b5d3;
+  --secondary: #1b2050;
+  --secondary-foreground: #e8eaff;
+  --border: #242a55;
+  --input: #333b6e;
+}
+
+.student-ui {
+  color: var(--st-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Typography ──────────────────────────────────── */
+.student-ui .st-num,
+.student-ui .st-display {
+  font-family: "Space Grotesk", "Poppins", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.student-ui .st-eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--st-subtle);
+}
+
+/* ── Canvas ──────────────────────────────────────── */
+.student-ui .st-canvas {
+  background:
+    radial-gradient(900px 420px at 85% -10%, var(--st-canvas-glow-1), transparent 60%),
+    radial-gradient(600px 300px at 0% 0%, var(--st-canvas-glow-2), transparent 60%),
+    var(--st-canvas);
+}
+
+.student-ui .st-grid-fade {
+  background-image: radial-gradient(var(--st-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+/* ── Surfaces ────────────────────────────────────── */
+.student-ui .st-card {
+  background: var(--st-surface);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius);
+  box-shadow: var(--st-shadow);
+}
+
+.student-ui .st-card-interactive {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.student-ui .st-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(79, 97, 232, 0.35);
+  box-shadow: var(--st-shadow-lg);
+}
+
+.student-ui .st-card-interactive:active {
+  transform: translateY(0);
+}
+
+/* Deep indigo hero: brand gradient, faint grid, a single soft glow. */
+.student-ui .st-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  border-radius: calc(var(--st-radius) + 4px);
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgba(233, 36, 161, 0.32), transparent 65%),
+    radial-gradient(600px 320px at 0% 120%, rgba(138, 151, 255, 0.45), transparent 60%),
+    linear-gradient(135deg, #2a36a8 0%, #4f61e8 55%, #5d6cf0 100%);
+  box-shadow: 0 30px 60px -30px rgba(50, 70, 197, 0.65);
+}
+
+.student-ui .st-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 70% 30%, black 10%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse at 70% 30%, black 10%, transparent 70%);
+}
+
+.student-ui .st-glass {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Sidebar rail */
+.student-ui .st-rail {
+  background: var(--st-rail-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 1px solid var(--st-line);
+}
+
+.student-ui .st-topbar {
+  background: var(--st-topbar-bg);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+
+/* ── Keyboard hint ───────────────────────────────── */
+.st-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line-strong, #d3d8ec);
+  background: var(--st-surface, #fff);
+  color: var(--st-subtle, #7a809e);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: "Space Grotesk", ui-monospace, monospace;
+}
+
+/* ── Skeleton shimmer ────────────────────────────── */
+.student-ui .st-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--st-skeleton);
+  border-radius: 10px;
+}
+
+.student-ui .st-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--st-shimmer), transparent);
+  animation: st-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes st-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ── Live pulse ──────────────────────────────────── */
+.student-ui .st-live-dot {
+  position: relative;
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.student-ui .st-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: st-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes st-ping {
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* ── Thin scrollbars ─────────────────────────────── */
+.student-ui .st-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--st-scroll-thumb) transparent;
+}
+
+.student-ui .st-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.student-ui .st-scroll::-webkit-scrollbar-thumb {
+  background: var(--st-scroll-thumb);
+  border-radius: 999px;
+}
+
+.student-ui .st-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Focus ring ──────────────────────────────────── */
+.student-ui :where(a, button, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--st-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-ui .st-skeleton::after,
+  .student-ui .st-live-dot::after {
+    animation: none;
+  }
+
+  .student-ui .st-card-interactive,
+  .student-ui .st-card-interactive:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Dark: the hero keeps its brand gradient, a shade deeper so it doesn't glare. */
+:root[data-student-ui][data-theme="dark"] .student-ui .st-hero {
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgba(233, 36, 161, 0.22), transparent 65%),
+    radial-gradient(600px 320px at 0% 120%, rgba(138, 151, 255, 0.28), transparent 60%),
+    linear-gradient(135deg, #1b2378 0%, #3443c2 55%, #4453d6 100%);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+}

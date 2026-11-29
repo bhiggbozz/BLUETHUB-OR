@@ -37,32 +37,32 @@ const EndSummary = () => {
   }, [id, liveClass]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center bg-gray-50/50 p-6 font-poppins">
-      <div className="mt-10 w-full max-w-lg rounded-2xl border border-gray-100 bg-white p-6 text-center">
+    <div className="flex flex-col items-center px-1 py-6 sm:py-10">
+      <div className="tc-card w-full max-w-lg p-6 text-center sm:p-8">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
           <CheckCircle2 size={32} className="text-emerald-500" />
         </div>
-        <h1 className="mb-1 text-lg font-bold text-gray-900">Class ended</h1>
-        <p className="mb-6 text-sm text-gray-500">
+        <h1 className="tc-display mb-1 text-2xl font-semibold text-[var(--tc-ink)]">Class ended</h1>
+        <p className="mb-6 text-sm text-[var(--tc-subtle)]">
           {liveClass?.title || "Your live class"} has ended
           {endReason === "TimeUp" ? " — the 40-minute limit was reached." : "."}
         </p>
 
         {liveClass && (
           <div className="mb-6 grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-xl bg-gray-50 p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-xs text-gray-400">
+            <div className="rounded-xl bg-[var(--tc-sunken)] p-3">
+              <p className="mb-1 flex items-center gap-1.5 text-xs text-[var(--tc-subtle)]">
                 <Clock size={12} /> Duration
               </p>
-              <p className="text-sm font-semibold text-gray-800">
+              <p className="tc-num text-lg font-semibold text-[var(--tc-ink)]">
                 {formatDuration(liveClass.startedAt, liveClass.endedAt)}
               </p>
             </div>
-            <div className="rounded-xl bg-gray-50 p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-xs text-gray-400">
+            <div className="rounded-xl bg-[var(--tc-sunken)] p-3">
+              <p className="mb-1 flex items-center gap-1.5 text-xs text-[var(--tc-subtle)]">
                 <Users size={12} /> Students joined
               </p>
-              <p className="text-sm font-semibold text-gray-800">
+              <p className="text-sm font-semibold text-[var(--tc-ink)]">
                 {liveClass.students.filter((s) => s.firstJoinedAt).length} / {liveClass.students.length}
               </p>
             </div>
@@ -78,7 +78,7 @@ const EndSummary = () => {
             </span>
           </div>
         ) : (
-          <div className="mb-6 rounded-xl bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
+          <div className="mb-6 rounded-xl bg-[var(--tc-brand-soft)] px-3 py-2.5 text-xs text-[var(--tc-brand)]">
             The recording has been saved and will appear as a replay once the lesson publishes.
           </div>
         )}

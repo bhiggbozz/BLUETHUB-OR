@@ -4,6 +4,9 @@ import { moduleService } from "@/services/module";
 import { schoolService } from "@/services/school";
 import { UserRole } from "@/utils/validate";
 import AttendanceStatsPanel from "@/component/attendance-stats-panel";
+import { FormSelect } from "@/component/shared/form-select";
+import { cn } from "@/lib/utils";
+import { tcSelect } from "../component/ui/primitives";
 
 interface ClassroomOption {
   id: string;
@@ -27,8 +30,7 @@ interface Option {
   name: string;
 }
 
-const inputCls =
-  "mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-[#12122A] font-medium focus:outline-none focus:ring-2 focus:ring-chestnut/30 focus:border-transparent disabled:opacity-50";
+const inputCls = cn("mt-1.5", tcSelect);
 
 const StudentRecords = ({
   classrooms,
@@ -132,75 +134,57 @@ const StudentRecords = ({
   const studentName = students.find((s) => s.id === studentId)?.name ?? "";
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="mb-4 flex items-center gap-2">
-        <Users className="h-4 w-4 text-[#4255db]" />
+    <section className="tc-card p-5 sm:p-6">
+      <div className="mb-5 flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tc-brand-soft)] text-[var(--tc-brand)]">
+          <Users className="size-5" />
+        </span>
         <div>
-          <h3 className="text-sm font-semibold text-[#12122A]">Student attendance records</h3>
-          <p className="text-[11px] text-slate-500">
-            View a student's attendance for a chosen period.
-          </p>
+          <h2 className="text-[15px] font-semibold text-[var(--tc-ink)]">Student attendance records</h2>
+          <p className="text-xs text-[var(--tc-subtle)]">Pick a class, then a student, to see their attendance for a period.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Class
-          </label>
-          <select
+          <label className="tc-eyebrow">Class</label>
+          <FormSelect
             value={classroomId}
-            onChange={(e) => setClassroomId(e.target.value)}
+            onValueChange={setClassroomId}
+            placeholder={classroomsLoading ? "Loading classes…" : "Choose a class…"}
+            emptyMessage={classroomsLoading ? "Loading classes…" : "No classes found"}
+            options={classrooms.map((c) => ({ value: String(c.id), label: c.name }))}
             className={inputCls}
-          >
-            <option value="">
-              {classroomsLoading ? "Loading classes…" : "Choose a class…"}
-            </option>
-            {classrooms.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            aria-label="Class"
+          />
         </div>
 
         <div>
-          <label className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Student
-          </label>
-          <select
+          <label className="tc-eyebrow">Student</label>
+          <FormSelect
             value={studentId}
-            onChange={(e) => setStudentId(e.target.value)}
-            className={inputCls}
+            onValueChange={setStudentId}
             disabled={!classroomId}
-          >
-            <option value="">
-              {!classroomId
-                ? "Choose a class first…"
-                : studentsLoading
-                  ? "Loading students…"
-                  : "Choose a student…"}
-            </option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            placeholder={!classroomId ? "Choose a class first…" : studentsLoading ? "Loading students…" : "Choose a student…"}
+            emptyMessage={studentsLoading ? "Loading students…" : "No students in this class"}
+            options={students.map((s) => ({ value: String(s.id), label: s.name }))}
+            className={inputCls}
+            aria-label="Student"
+          />
           {studentsError && (
-            <p className="mt-1 flex items-center gap-1 text-[11px] text-red-500">
-              <AlertTriangle className="h-3 w-3" /> {studentsError}
+            <p className="mt-1.5 flex items-center gap-1 text-xs text-rose-600">
+              <AlertTriangle className="size-3.5" /> {studentsError}
             </p>
           )}
         </div>
       </div>
 
       {!classroomId ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-xs text-slate-400">
+        <p className="mt-6 rounded-2xl border border-dashed border-[var(--tc-line-strong)] bg-[var(--tc-sunken)] px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
           Choose a class above to see a student's attendance records.
         </p>
       ) : !studentId ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-xs text-slate-400">
+        <p className="mt-6 rounded-2xl border border-dashed border-[var(--tc-line-strong)] bg-[var(--tc-sunken)] px-4 py-10 text-center text-sm text-[var(--tc-subtle)]">
           Choose a student above to see their attendance for the selected period.
         </p>
       ) : (

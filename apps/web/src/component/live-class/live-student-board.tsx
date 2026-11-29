@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@bluethub/ui-kit";
-import { Plus, Undo2, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import BoardCanvas, { type BoardCanvasHandle } from "./board-canvas";
+import BoardToolRail from "./board/board-tool-rail";
+import BoardPageNav from "./board/board-page-nav";
+import { BoardPropertiesPanel, BoardPropertiesTrigger } from "./board/board-properties-panel";
 import { useLiveBoardStrokes } from "@/hooks/useLiveBoardStrokes";
 import type { LiveBoardHubClient, HubStroke } from "@/services/live-board-hub";
 
 const PALETTE = ["#000000", "#ef4444", "#3b82f6", "#22c55e", "#eab308"];
 const WIDTHS = [2, 4, 8];
+/** Fixed, deliberately outside `PALETTE` so a teacher's annotation on a
+ * student's board can never collide with a color the student themself
+ * could pick — the two authors stay visually distinguishable on the same
+ * board without needing to tag/transmit an explicit author field per stroke. */
+const TEACHER_INK_COLOR = "#f97316";
 
 interface LiveStudentBoardProps {
   hub: LiveBoardHubClient;
@@ -26,13 +34,18 @@ interface LiveStudentBoardProps {
   initialSnapshot?: { strokes: HubStroke[]; currentBoard: number } | null;
   viewOnlyLabel?: string;
   className?: string;
+  /** Class is over: visible, but no more drawing/clearing/switching. */
+  locked?: boolean;
 }
 
 /**
  * One student's private board. Used three ways: a student drawing on their
  * own board, a teacher drawing on a chosen student's board, and a read-only
  * view (e.g. the board currently "shared to class"). Self-contained like
- * `LiveBoard` — mount one per focused student, not one per student at once.
+ * `LiveBoard`. Callers should mount one instance per student for the whole
+ * class and just toggle visibility/`canDraw` — unmounting on every focus
+ * change throws away the live stroke cache and forces a refetch, which reads
+ * to the user as the board losing everything.
  */
 export default function LiveStudentBoard({
   hub,
@@ -42,20 +55,35 @@ export default function LiveStudentBoard({
   initialSnapshot,
   viewOnlyLabel,
   className,
+  locked = false,
 }: LiveStudentBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
-  const [color, setColor] = useState(PALETTE[0]);
+  // Teacher annotating a student's board always draws in the fixed teacher
+  // ink color (no picker, no risk of matching whatever the student used on
+  // their own board) — the student's own board keeps the full palette.
+  const [color, setColor] = useState(isOwnBoard ? PALETTE[0] : TEACHER_INK_COLOR);
   const [width, setWidth] = useState(WIDTHS[0]);
+  const [tool, setTool] = useState<"pen" | "eraser">("pen");
+  // The authoritative board number only becomes known once GetStudentBoard
+  // resolves (or `initialSnapshot` is handed in). Drawing before that would
+  // stamp strokes with whatever `currentBoard` defaulted to (1), which can
+  // silently diverge from the student's real current board and land the
+  // stroke in a bucket nobody's looking at. Gate actual drawing on it.
+  const [loaded, setLoaded] = useState(!!initialSnapshot);
 
   useEffect(() => {
     if (initialSnapshot) {
       board.loadSnapshot(initialSnapshot.strokes, initialSnapshot.currentBoard);
+      setLoaded(true);
       return;
     }
     let cancelled = false;
+    setLoaded(false);
     void hub.getStudentBoard(studentId).then((data) => {
-      if (!cancelled && data) board.loadSnapshot(data.strokes, data.currentBoard);
+      if (cancelled) return;
+      if (data) board.loadSnapshot(data.strokes, data.currentBoard);
+      setLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -93,16 +121,21 @@ export default function LiveStudentBoard({
     isOwnBoard ? hub.removeMyStroke(id) : hub.removeStudentBoardStroke(studentId, id);
   const clear = () => (isOwnBoard ? hub.clearMyBoard() : hub.clearStudentBoard(studentId));
 
-  const handleUndo = () => canvasRef.current?.undoLastStroke();
+  const handleUndo = () => {
+    if (!locked) canvasRef.current?.undoLastStroke();
+  };
   const handleClear = () => {
+    if (locked) return;
     board.clearBoard();
     void clear();
   };
   const handleSwitchBoard = (boardIndex: number) => {
+    if (locked) return;
     board.switchBoard(boardIndex);
     void hub.switchMyBoard(boardIndex);
   };
   const handleAddBoard = () => {
+    if (locked) return;
     const next = board.addBoard();
     void hub.switchMyBoard(next);
   };
@@ -110,84 +143,96 @@ export default function LiveStudentBoard({
   return (
     <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
       {canDraw && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white/90 px-3 py-2 shadow-sm">
-          <div className="flex items-center gap-1.5">
-            {PALETTE.map((c) => (
-              <button
-                key={c}
-                onClick={() => setColor(c)}
-                aria-label={`Use colour ${c}`}
-                className={`size-7 rounded-full border-2 transition-transform ${
-                  color === c ? "scale-110 border-slate-800" : "border-transparent hover:scale-105"
-                }`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {WIDTHS.map((w) => (
-              <button
-                key={w}
-                onClick={() => setWidth(w)}
-                aria-label={`Use pen width ${w}`}
-                className={`flex size-7 items-center justify-center rounded-full border transition-colors ${
-                  width === w ? "border-slate-800 bg-slate-100" : "border-transparent hover:bg-slate-50"
-                }`}
-              >
-                <span className="rounded-full bg-slate-800" style={{ width: w + 2, height: w + 2 }} />
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={handleUndo} title="Undo your last stroke">
-              <Undo2 className="size-4" />
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleClear} title="Clear this board">
+        // Narrow screens only — on md+ these move into the side panel.
+        <div className={`flex items-center gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden ${isOwnBoard ? "justify-between" : "justify-end"}`}>
+          {isOwnBoard && (
+            <BoardPageNav
+              currentBoard={board.currentBoard}
+              availableBoards={board.availableBoards}
+              onSwitch={handleSwitchBoard}
+              onAdd={handleAddBoard}
+            />
+          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <BoardPropertiesTrigger
+              tool={tool}
+              width={width}
+              onWidthChange={setWidth}
+              widths={WIDTHS}
+              eraserWidth={30}
+              colorMode={isOwnBoard ? "palette" : "fixed"}
+              color={color}
+              onColorChange={setColor}
+              palette={PALETTE}
+              fixedColor={TEACHER_INK_COLOR}
+              fixedColorLabel="Teacher's ink"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleClear}
+              title="Clear this board"
+              aria-label="Clear this board"
+              className="h-8"
+            >
               <Trash2 className="size-4" />
             </Button>
           </div>
         </div>
       )}
 
-      <div className="min-h-0 flex-1">
-        <BoardCanvas
-          ref={canvasRef}
-          strokes={board.strokes}
-          canDraw={canDraw}
-          color={color}
-          width={width}
-          currentBoard={board.currentBoard}
-          onSegment={(segment) => {
-            board.addStroke(segment); // optimistic local echo — no server echo for the author
-            void sendStroke(segment);
-          }}
-          onUndoSegments={(ids) => {
-            board.removeStrokes(ids);
-            ids.forEach((id) => void removeStroke(id));
-          }}
-          viewOnlyLabel={viewOnlyLabel}
-        />
-      </div>
-
-      {isOwnBoard && canDraw && (
-        <div className="flex flex-wrap items-center gap-2">
-          {board.availableBoards.map((n) => (
-            <button
-              key={n}
-              onClick={() => handleSwitchBoard(n)}
-              className={`flex size-8 items-center justify-center rounded-full text-[11px] font-semibold leading-none text-white transition-colors ${
-                board.currentBoard === n ? "bg-green-600 hover:bg-green-700" : "bg-slate-500 hover:bg-slate-600"
-              }`}
-              title={`Switch to board B${n}`}
-            >
-              {n >= 10 ? "B" : `B${n}`}
-            </button>
-          ))}
-          <Button size="sm" variant="outline" onClick={handleAddBoard} className="size-8 rounded-full p-0" title="New board">
-            <Plus className="size-3.5" />
-          </Button>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
+        {canDraw && (
+          <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
+        )}
+        <div className="order-1 min-h-0 flex-1 md:order-none">
+          <BoardCanvas
+            ref={canvasRef}
+            strokes={board.strokes}
+            canDraw={canDraw && loaded && !locked}
+            color={color}
+            width={width}
+            tool={tool}
+            currentBoard={board.currentBoard}
+            onSegment={(segment) => {
+              board.addStroke(segment); // optimistic local echo — no server echo for the author
+              void sendStroke(segment);
+            }}
+            onUndoSegments={(ids) => {
+              board.removeStrokes(ids);
+              ids.forEach((id) => void removeStroke(id));
+            }}
+            viewOnlyLabel={canDraw && !loaded ? "Loading board…" : viewOnlyLabel}
+          />
         </div>
-      )}
+        {canDraw && (
+          <BoardPropertiesPanel
+            boardNav={
+              isOwnBoard ? (
+                <BoardPageNav
+                  currentBoard={board.currentBoard}
+                  availableBoards={board.availableBoards}
+                  onSwitch={handleSwitchBoard}
+                  onAdd={handleAddBoard}
+                  className="flex-wrap overflow-visible"
+                />
+              ) : undefined
+            }
+            onClear={handleClear}
+            tool={tool}
+            width={width}
+            onWidthChange={setWidth}
+            widths={WIDTHS}
+            eraserWidth={30}
+            colorMode={isOwnBoard ? "palette" : "fixed"}
+            color={color}
+            onColorChange={setColor}
+            palette={PALETTE}
+            fixedColor={TEACHER_INK_COLOR}
+            fixedColorLabel="Teacher's ink"
+          />
+        )}
+      </div>
     </div>
   );
 }

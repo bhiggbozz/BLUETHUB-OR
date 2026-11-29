@@ -11,7 +11,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  Button,
 } from "@bluethub/ui-kit";
 import { AlertTriangle, ArrowLeft, ArrowRight, Clock, FileQuestion, Loader2, Send } from "lucide-react";
 import parentQuizService, {
@@ -138,25 +137,28 @@ const StudentParentQuizAttempt = () => {
 
   if (phase === "loading") {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center gap-2 text-slate-500">
-        <Loader2 className="h-6 w-6 animate-spin text-[#4255db]" />
-        <span className="text-sm">Loading your quiz…</span>
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[var(--st-subtle)]">
+        <Loader2 className="size-5 animate-spin text-[var(--st-brand-fg)]" />
+        Loading your quiz…
       </div>
     );
   }
 
   if (phase === "blocked" || phase === "error") {
     return (
-      <div className="mx-auto max-w-lg p-4 md:p-6">
-        <div className="flex flex-col items-center gap-3 rounded-[24px] border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <AlertTriangle className="h-10 w-10 text-amber-500" />
-          <p className="text-sm text-slate-600">{message}</p>
-          <div className="mt-2 flex gap-3">
-            <Button variant="outline" onClick={() => navigate("/student/parent-quiz")} className="rounded-full">
+      <div className="mx-auto max-w-lg">
+        <div className="st-card flex flex-col items-center gap-3 p-8 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+            <AlertTriangle className="size-6" />
+          </span>
+          <p className="text-sm text-[var(--st-muted)]">{message}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => navigate("/student/parent-quiz")} className="inline-flex h-10 items-center rounded-xl border border-[var(--st-line)] bg-white px-4 text-sm font-semibold text-[var(--st-text)] hover:border-[#4F61E8]/40">
               Back to list
-            </Button>
+            </button>
             {phase === "blocked" && quizId && (
-              <Button
+              <button
+                type="button"
                 onClick={async () => {
                   try {
                     const res = await parentQuizService.getMyQuizResult(quizId);
@@ -168,10 +170,10 @@ const StudentParentQuizAttempt = () => {
                     toast.error(extractMessage(err, "The result isn't ready yet."));
                   }
                 }}
-                className="rounded-full bg-[#4255db] hover:bg-[#3447cc]"
+                className="inline-flex h-10 items-center rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white hover:bg-[#3246C5]"
               >
                 See result
-              </Button>
+              </button>
             )}
           </div>
         </div>
@@ -187,133 +189,148 @@ const StudentParentQuizAttempt = () => {
 
   const options = sortOptions(currentQuestion.options, currentQuestion.questionType);
   const selected = answers[currentQuestion.questionId];
+  const isLast = currentIndex === totalCount - 1;
+  const submitting = phase === "submitting";
 
   return (
-    <div className="mx-auto max-w-[900px] p-4 md:p-6">
-      <p aria-live="polite" className="sr-only">{announcement}</p>
+    <div className="mx-auto max-w-3xl">
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
 
-      <div className="rounded-[24px] border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-[#292382] to-[#3D36A8] px-5 py-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-white/80">
-              <FileQuestion className="w-4 h-4" />
-              <span className="text-sm font-medium">Question {currentIndex + 1} of {totalCount}</span>
-            </div>
-            <div className="flex items-center gap-4 text-white">
-              <span className="text-xs text-white/60">{answeredCount}/{totalCount} answered</span>
-              {timerDisplay && (
-                <span className={`flex items-center gap-1 text-sm font-mono font-bold ${secondsLeft !== null && secondsLeft < 60 ? "text-red-300 animate-pulse" : ""}`}>
-                  <Clock className="w-4 h-4" /> {timerDisplay}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="mt-2 h-1.5 rounded-full bg-white/20 overflow-hidden">
-            <div className="h-full rounded-full bg-white/60 transition-all duration-300" style={{ width: `${((currentIndex + 1) / totalCount) * 100}%` }} />
-          </div>
-        </div>
-
-        <div className="p-5 md:p-6">
-          <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Jump to question">
-            {questions.map((q, i) => {
-              const isAnswered = Boolean(answers[q.questionId]);
-              return (
-                <button
-                  key={q.questionId}
-                  type="button"
-                  onClick={() => setCurrentIndex(i)}
-                  aria-current={i === currentIndex}
-                  aria-label={`Question ${i + 1}${isAnswered ? ", answered" : ", not answered"}`}
-                  className={`w-9 h-9 rounded-lg text-xs font-semibold transition-colors ${
-                    i === currentIndex
-                      ? "bg-[#4255db] text-white"
-                      : isAnswered
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-slate-50 text-slate-400 border border-slate-200"
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="border-t border-slate-100 pt-4">
-            <RichContent
-              text={currentQuestion.title}
-              html={currentQuestion.questionHtml}
-              contentParts={currentQuestion.contentParts}
-              className="block text-sm font-semibold text-slate-800 mb-1"
-            />
-            {currentQuestion.textContent && !currentQuestion.questionHtml && (
-              <RichContent text={currentQuestion.textContent} className="block text-sm text-slate-600 mb-4" />
-            )}
-            {currentQuestion.imageUrl && (
-              <div className="mb-4">
-                <img
-                  src={currentQuestion.imageUrl}
-                  alt="Question"
-                  className="max-w-full max-h-64 rounded-xl border border-slate-200 object-contain"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                />
+      <div className="st-topbar sticky top-16 z-20 -mx-3 -mt-4 mb-5 border-b border-[var(--st-line)] px-3 py-3 sm:-mx-5 sm:-mt-6 sm:px-5 lg:-mx-8 lg:px-8">
+        <div className="mx-auto flex max-w-3xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--st-text)]">
+              <FileQuestion className="size-4 text-pink-500" />
+              Question <span className="st-num">{currentIndex + 1}</span> of <span className="st-num">{totalCount}</span>
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--st-brand-soft)]">
+                <div className="h-full rounded-full bg-[#4F61E8] transition-[width] duration-300" style={{ width: `${(answeredCount / totalCount) * 100}%` }} />
               </div>
-            )}
-
-            <div className="space-y-2">
-              {options.map((opt) => {
-                const isSelected = selected === opt.optionId;
-                return (
-                  <button
-                    key={opt.optionId}
-                    type="button"
-                    onClick={() => handleAnswer(currentQuestion.questionId, opt.optionId)}
-                    aria-pressed={isSelected}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                      isSelected ? "border-[#4255db] bg-[#eef2ff] text-[#4255db]" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                    }`}
-                  >
-                    <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${isSelected ? "bg-[#4255db] text-white" : "bg-slate-100 text-slate-500"}`}>
-                      {opt.optionLabel}
-                    </span>
-                    <RichContent text={opt.optionText} html={opt.optionHtml} contentParts={opt.contentParts} className="text-sm" />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-100">
-              <Button
-                variant="outline"
-                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                disabled={currentIndex === 0}
-                className="inline-flex items-center gap-1.5 rounded-full border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-30"
-              >
-                <ArrowLeft className="w-4 h-4" /> Previous
-              </Button>
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={() => setConfirmOpen(true)}
-                  disabled={phase === "submitting"}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-4 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50"
-                >
-                  <Send className="w-4 h-4" /> {phase === "submitting" ? "Submitting…" : "Submit"}
-                </Button>
-                {currentIndex < totalCount - 1 && (
-                  <Button
-                    onClick={() => setCurrentIndex((i) => Math.min(totalCount - 1, i + 1))}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#4255db] px-4 text-sm font-semibold text-white hover:bg-[#3447cc]"
-                  >
-                    Next <ArrowRight className="w-4 h-4" />
-                  </Button>
-                )}
-              </div>
+              <span className="st-num shrink-0 text-[11px] text-[var(--st-subtle)]">
+                {answeredCount}/{totalCount} answered
+              </span>
             </div>
           </div>
+          {timerDisplay && (
+            <span
+              role="timer"
+              className={`st-num inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-base font-semibold ring-1 ${
+                secondsLeft !== null && secondsLeft < 60 ? "animate-pulse bg-rose-50 text-rose-600 ring-rose-200" : "bg-white text-[var(--st-text)] ring-[var(--st-line)]"
+              }`}
+            >
+              <Clock className="size-4" /> {timerDisplay}
+            </span>
+          )}
         </div>
       </div>
 
+      <div className="st-card mb-4 p-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jump to question">
+          {questions.map((q, i) => {
+            const isAnswered = Boolean(answers[q.questionId]);
+            return (
+              <button
+                key={q.questionId}
+                type="button"
+                onClick={() => setCurrentIndex(i)}
+                aria-current={i === currentIndex}
+                aria-label={`Question ${i + 1}${isAnswered ? ", answered" : ", not answered"}`}
+                className={`st-num size-9 rounded-lg text-xs font-semibold transition-all ${
+                  i === currentIndex
+                    ? "bg-[#4F61E8] text-white"
+                    : isAnswered
+                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                      : "bg-white text-[var(--st-subtle)] ring-1 ring-[var(--st-line)] hover:ring-[#4F61E8]/40"
+                }`}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <article className="st-card p-5 sm:p-6">
+        <RichContent
+          text={currentQuestion.title}
+          html={currentQuestion.questionHtml}
+          contentParts={currentQuestion.contentParts}
+          className="mb-1 block text-base font-semibold leading-relaxed text-[var(--st-text)]"
+        />
+        {currentQuestion.textContent && !currentQuestion.questionHtml && (
+          <RichContent text={currentQuestion.textContent} className="mb-5 block text-sm leading-relaxed text-[var(--st-muted)]" />
+        )}
+        {currentQuestion.imageUrl && (
+          <img
+            src={currentQuestion.imageUrl}
+            alt="Question illustration"
+            className="mb-5 max-h-72 max-w-full rounded-xl border border-[var(--st-line)] object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+        )}
+
+        <div role="radiogroup" aria-label="Answer options" className="space-y-2.5">
+          {options.map((opt) => {
+            const isSelected = selected === opt.optionId;
+            return (
+              <button
+                key={opt.optionId}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => handleAnswer(currentQuestion.questionId, opt.optionId)}
+                className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                  isSelected ? "border-[#4F61E8] bg-[var(--st-brand-softer)] ring-2 ring-[#4F61E8]/20" : "border-[var(--st-line)] bg-white hover:border-[#4F61E8]/40 hover:bg-[var(--st-brand-softer)]"
+                }`}
+              >
+                <span className={`st-num flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${isSelected ? "bg-[#4F61E8] text-white" : "bg-[var(--st-sunken)] text-[var(--st-muted)]"}`}>
+                  {opt.optionLabel}
+                </span>
+                <RichContent text={opt.optionText} html={opt.optionHtml} contentParts={opt.contentParts} className={`text-sm ${isSelected ? "font-medium text-[var(--st-brand-ink)]" : "text-[var(--st-text)]"}`} />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-6 flex items-center justify-between gap-2 border-t border-[var(--st-line)] pt-4">
+          <button
+            type="button"
+            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+            disabled={currentIndex === 0}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--st-line)] bg-white px-4 text-sm font-semibold text-[var(--st-text)] hover:border-[#4F61E8]/40 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ArrowLeft className="size-4" /> Previous
+          </button>
+          {isLast ? (
+            <button type="button" onClick={() => setConfirmOpen(true)} disabled={submitting} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white hover:bg-[#3246C5] disabled:opacity-50">
+              <Send className="size-4" /> {submitting ? "Submitting…" : "Review & submit"}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setCurrentIndex((i) => Math.min(totalCount - 1, i + 1))} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F61E8] px-4 text-sm font-semibold text-white hover:bg-[#3246C5]">
+              Next <ArrowRight className="size-4" />
+            </button>
+          )}
+        </div>
+      </article>
+
+      {!isLast && (
+        <button
+          type="button"
+          onClick={() => setConfirmOpen(true)}
+          disabled={submitting}
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--st-solid)] text-sm font-semibold text-[var(--st-solid-fg)] hover:bg-[var(--st-solid-hover)] disabled:opacity-50"
+        >
+          <Send className="size-4" /> {submitting ? "Submitting…" : "Submit quiz"}
+        </button>
+      )}
+
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Submit your answers?</AlertDialogTitle>
             <AlertDialogDescription>

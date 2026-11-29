@@ -5,6 +5,7 @@ import { lessonService } from "@/services/lesson";
 import { localData } from "@/utils";
 import type { SchoolInfo } from "@/services";
 import type { StrokeSegment } from "@/utils/stroke-segmentation";
+import { BOARD_COORD_SPACE, manifestBoardDimensions, manifestCoordFields } from "@/utils/board-space";
 import {
   saveStrokeBatch,
   markStrokeBatchSent,
@@ -168,9 +169,14 @@ export function useLiveClassRecorder() {
     }
   }, [elapsedMs]);
 
+  // Board ratio of the recorded (normalized) strokes, for the manifest, so a
+  // replay draws the board at the shape it was live-drawn at.
+  const boardAspectRef = useRef<number | null>(null);
+
   const recordStroke = useCallback(
     (segment: StrokeSegment) => {
       if (!ctxRef.current) return;
+      if (segment.cs === BOARD_COORD_SPACE && segment.ar) boardAspectRef.current = segment.ar;
       pendingStrokesRef.current.push(segment);
       boardStrokeCountsRef.current[segment.currentBoard] =
         (boardStrokeCountsRef.current[segment.currentBoard] ?? 0) + 1;
@@ -264,6 +270,7 @@ export function useLiveClassRecorder() {
       startedAtRef.current = Date.now();
       batchIndexRef.current = 0;
       pendingStrokesRef.current = [];
+      boardAspectRef.current = null;
       pendingStartMsRef.current = 0;
       pendingBoardSwitchesRef.current = [];
       sentBatchesRef.current = [];
@@ -400,12 +407,19 @@ export function useLiveClassRecorder() {
       const schoolId = localData.retrieve<SchoolInfo>("schoolInfo")?.id ?? "";
       const boards = Object.entries(boardStrokeCountsRef.current).map(([index, strokeCount]) => ({
         index: Number(index),
-        dimensions: { width: 1600, height: 1200 }, // nominal — live boards size responsively per viewer
+        // Normalized live boards: a size with the board's ratio. Legacy: the old nominal size.
+        dimensions: boardAspectRef.current
+          ? manifestBoardDimensions({ screenWidth: 1600, screenHeight: 1200, coordSpace: BOARD_COORD_SPACE, boardAspectRatio: boardAspectRef.current })
+          : { width: 1600, height: 1200 },
         strokeCount,
       }));
 
       const manifest: SessionManifestPayload = {
         version: MANIFEST_VERSION,
+        // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+        ...(boardAspectRef.current
+          ? manifestCoordFields({ coordSpace: BOARD_COORD_SPACE, boardAspectRatio: boardAspectRef.current })
+          : {}),
         session: {
           id: ctx.sessionId,
           lessonId: ctx.lessonId,

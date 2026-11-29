@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FormSelect } from "@/component/shared/form-select";
 import { useNavigate, useParams } from "react-router-dom";
 import { v4 as uuidv4 } from "uuid";
 import { AxiosError } from "axios";
@@ -15,13 +16,13 @@ import {
   Loader2,
   PenLine,
   PencilRuler,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react";
 import { schoolService } from "@/services/school";
 import { lessonService, resolveMediaType, type CloudinarySignature, type SupabaseUploadToken } from "@/services/lesson";
 import { groupService, type GroupContentMediaFile } from "@/services/groups";
+import { BackLink, PageHeader } from "../component/ui/primitives";
 import { runConcurrent, uploadToCloudinary, uploadToSupabase } from "@/utils/media-upload-helpers";
 import { launchStudentBoard } from "@/utils/launch-student-board";
 import BoardSnapshotTool from "./board-snapshot-tool";
@@ -337,18 +338,21 @@ const SubmitContentPage = () => {
 
   if (loadingGroup) {
     return (
-      <div className="flex items-center justify-center gap-2 py-24 text-[#6B6B85]">
-        <Loader2 className="w-5 h-5 animate-spin" />
-        <p className="text-xs">Loading group...</p>
+      <div className="flex items-center justify-center gap-2 py-24 text-sm text-[var(--st-subtle)]">
+        <Loader2 className="size-5 animate-spin text-[var(--st-brand-fg)]" />
+        Loading group…
       </div>
     );
   }
 
   if (groupLoadError) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-24 text-center">
-        <AlertCircle className="w-8 h-8 text-red-300" />
-        <p className="text-sm font-medium text-[#3A3A3A]">{groupLoadError}</p>
+      <div className="mx-auto max-w-xl">
+        <BackLink to={groupDetailPath} label="Back to group" />
+        <div className="st-card flex flex-col items-center gap-2 px-6 py-10 text-center">
+          <AlertCircle className="size-6 text-rose-400" />
+          <p className="text-sm font-medium text-[var(--st-text)]">{groupLoadError}</p>
+        </div>
       </div>
     );
   }
@@ -363,7 +367,7 @@ const SubmitContentPage = () => {
           <button
             type="button"
             onClick={() => setShowBoardTool(false)}
-            className="flex items-center gap-1 text-xs text-[#6B6B85] hover:text-student-chestnut transition-colors"
+            className="flex items-center gap-1 text-xs text-[#6B6B85] hover:text-[var(--st-brand-fg)] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back
           </button>
@@ -383,25 +387,11 @@ const SubmitContentPage = () => {
   }
 
   return (
-    <div className="font-Poppins min-h-screen pb-10">
-      <button
-        type="button"
-        onClick={() => navigate(groupDetailPath)}
-        className="flex items-center gap-1 text-xs text-[#6B6B85] hover:text-student-chestnut transition-colors mb-3 px-2 lg:px-0"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" /> {groupName || "Group"}
-      </button>
+    <div className="mx-auto max-w-3xl pb-10">
+      <BackLink to={groupDetailPath} label={groupName || "Back to group"} />
+      <PageHeader eyebrow="Study group" title="Share study content" description={groupName ? `Post notes, files or a board explanation for ${groupName}. Your class teacher reviews it before it goes live.` : undefined} />
 
-      <div className="max-w-3xl mx-auto lg:rounded-2xl overflow-hidden border border-white/20 bg-white/80 backdrop-blur-sm">
-        <div className="bg-gradient-to-r from-student-chestnut to-student-chestnut/90 px-5 sm:px-6 py-5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-white font-bold text-base leading-tight">Share Study Content</h1>
-            <p className="text-white/70 text-xs mt-0.5">{groupName}</p>
-          </div>
-        </div>
+      <div className="st-card overflow-hidden">
 
         <div className="p-5 sm:p-6 space-y-5">
           {submittedContent ? (
@@ -444,41 +434,42 @@ const SubmitContentPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-gray-700">Subject *</Label>
-                  <select
+                  <FormSelect
                     value={subjectId}
-                    onChange={(e) => setSubjectId(e.target.value)}
+                    onValueChange={setSubjectId}
+                    options={subjects.map((s) => ({ value: s.id, label: s.label }))}
+                    placeholder={loadingSubjects ? "Loading..." : "Select subject"}
+                    emptyMessage="No subjects available"
                     disabled={loadingSubjects}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="">{loadingSubjects ? "Loading..." : "Select subject"}</option>
-                    {subjects.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                  </select>
+                    aria-label="Subject"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-gray-700">Topic</Label>
-                  <select
+                  <FormSelect
                     value={topicId}
-                    onChange={(e) => setTopicId(e.target.value)}
+                    onValueChange={setTopicId}
+                    options={topics.map((t) => ({ value: t.id, label: t.label }))}
+                    placeholder={loadingTopics ? "Loading..." : subjectId ? "Select topic" : "Select subject first"}
+                    emptyMessage="No topics for this subject"
                     disabled={!subjectId || loadingTopics}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="">{loadingTopics ? "Loading..." : subjectId ? "Select topic" : "Select subject first"}</option>
-                    {topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
+                    aria-label="Topic"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-gray-700">Sub-topic</Label>
                 {subTopics.length > 0 ? (
-                  <select
-                    value={subTopic}
-                    onChange={(e) => setSubTopic(e.target.value)}
-                    className="w-full h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-student-chestnut/20 bg-white"
-                  >
-                    <option value="">None</option>
-                    {subTopics.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  <FormSelect
+                    value={subTopic || "__none__"}
+                    onValueChange={(v) => setSubTopic(v === "__none__" ? "" : v)}
+                    options={[{ value: "__none__", label: "None" }, ...subTopics.map((s) => ({ value: s, label: s }))]}
+                    aria-label="Sub-topic"
+                    className="h-11 rounded-lg border-gray-200 text-sm text-gray-700"
+                  />
                 ) : (
                   <input
                     value={subTopic}
@@ -563,7 +554,7 @@ const SubmitContentPage = () => {
                 onClick={() => setShowBoardTool(true)}
                 disabled={!subjectId}
                 title={!subjectId ? "Select a subject first" : undefined}
-                className="flex px-2 items-center justify-center gap-1.5 border-2 border-dashed border-gray-200 rounded-xl py-3 text-sm font-semibold text-gray-500 hover:border-student-chestnut/40 hover:bg-student-chestnut/5 hover:text-student-chestnut transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-transparent disabled:hover:text-gray-500"
+                className="flex px-2 items-center justify-center gap-1.5 border-2 border-dashed border-gray-200 rounded-xl py-3 text-sm font-semibold text-gray-500 hover:border-student-chestnut/40 hover:bg-student-chestnut/5 hover:text-[var(--st-brand-fg)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-transparent disabled:hover:text-gray-500"
               >
                 <PencilRuler className="w-4 h-4" />
                 Write on a board (no recording)
@@ -572,7 +563,7 @@ const SubmitContentPage = () => {
               {!hasBoardSnapshot && (
                 <div className="flex items-start gap-3 bg-student-chestnut/5 border border-student-chestnut/15 rounded-xl px-4 py-3.5">
                   <div className="w-8 h-8 rounded-lg bg-student-chestnut/10 flex items-center justify-center shrink-0">
-                    <PenLine className="w-4 h-4 text-student-chestnut" />
+                    <PenLine className="w-4 h-4 text-[var(--st-brand-fg)]" />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-gray-800">Whiteboard recording</p>
@@ -591,7 +582,7 @@ const SubmitContentPage = () => {
                   onClick={() => handleSubmit(false)}
                   className={`h-11 rounded-lg font-semibold text-sm ${hasBoardSnapshot
                       ? "flex-1 bg-student-chestnut hover:bg-student-chestnut/90 text-white"
-                      : "flex-1 border border-student-chestnut/30 bg-white hover:bg-student-chestnut/5 text-student-chestnut"
+                      : "flex-1 border border-student-chestnut/30 bg-white hover:bg-student-chestnut/5 text-[var(--st-brand-fg)]"
                     }`}
                 >
                   {submittingAction === "approval" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

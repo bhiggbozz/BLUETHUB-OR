@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import toast from "react-hot-toast";
-import { Download, Loader2, Printer, RefreshCw } from "lucide-react";
+import { Download, Loader2, Printer, QrCode, RefreshCw } from "lucide-react";
 import { useAuthContext } from "@/contexts/auth-context";
 import { isStudentRoleData } from "@/contexts/auth-context";
 import { attendanceService } from "@/services/attendance";
@@ -94,7 +94,8 @@ const StudentQrCard = () => {
 
   const handleRefresh = () => {
     if (!studentId) return;
-    void fetchToken().catch(() => undefined);
+    setRefreshing(true);
+    void fetchToken(true).catch(() => undefined);
   };
 
   const openPrintWindow = () => {
@@ -134,81 +135,66 @@ const StudentQrCard = () => {
   };
 
   if (!user || !studentId) {
-    return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-400">
-        Log in to see your attendance QR code.
-      </div>
-    );
+    return <div className="st-card p-5 text-center text-sm text-[var(--st-subtle)]">Sign in to see your attendance QR code.</div>;
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="flex items-center gap-2 justify-between mb-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-800">Attendance QR</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Print this and paste it inside your locker — the teacher scans it to
-            mark your presence.
-          </p>
+    <section className="st-card p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-brand-soft)] text-[var(--st-brand-fg)]">
+          <QrCode className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[15px] font-semibold text-[var(--st-text)]">Attendance QR</h3>
+          <p className="text-xs leading-relaxed text-[var(--st-subtle)]">Print it and keep it in your locker. Your teacher scans it to mark you present.</p>
         </div>
+      </div>
+
+      <div className="flex justify-center rounded-2xl border border-dashed border-[var(--st-line-strong)] bg-[var(--st-sunken)] p-4">
+        {loading && !qrToken ? (
+          <div className="flex size-[180px] items-center justify-center">
+            <Loader2 className="size-6 animate-spin text-[var(--st-brand-fg)]" />
+          </div>
+        ) : (
+          <QRCodeCanvas ref={canvasRef} value={qrValue} size={180} level="M" includeMargin marginSize={2} className="rounded-lg bg-white" />
+        )}
+      </div>
+
+      <div className="mt-3 text-center">
+        <p className="text-sm font-semibold capitalize text-[var(--st-text)]">{fullName}</p>
+        {className && <p className="text-xs text-[var(--st-subtle)]">{className}</p>}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex items-center gap-1 text-xs font-medium text-[#4255db] hover:underline disabled:opacity-50"
-          title="Refresh QR token"
+          onClick={openPrintWindow}
+          disabled={loading}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--st-line)] bg-white text-sm font-semibold text-[var(--st-text)] transition-colors hover:border-[#4F61E8]/40 hover:text-[var(--st-brand-fg)] disabled:opacity-50"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
+          <Printer className="size-4" />
+          Print
+        </button>
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={loading}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#4F61E8] text-sm font-semibold text-white transition-colors hover:bg-[#3246C5] disabled:opacity-50"
+        >
+          <Download className="size-4" />
+          Save image
         </button>
       </div>
-
-      <div className="flex flex-col  items-center gap-3">
-        <div className="flex w-full items-center justify-center p-3 rounded-xl border border-slate-100 bg-white">
-          {loading && !qrToken ? (
-            <div className="flex items-center justify-center w-full h-24">
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-            </div>
-          ) : (
-            <QRCodeCanvas
-              ref={canvasRef}
-              value={qrValue}
-              size={180}
-              level="M"
-              includeMargin
-              marginSize={2}
-              className="rounded"
-            />
-          )}
-        </div>
-
-        <div className="text-center">
-          <p className="text-sm font-semibold text-slate-800 capitalize">{fullName}</p>
-          {className && <p className="text-xs text-slate-500">{className}</p>}
-        </div>
-
-        <div className="flex w-full gap-2">
-          <button
-            type="button"
-            onClick={openPrintWindow}
-            disabled={loading}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            <span>Print</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={loading}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#546cdb] px-2 py-3 text-xs font-semibold text-white hover:bg-[#4255c9] disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Save image</span>
-          </button>
-        </div>
-      </div>
-    </div>
+      <button
+        type="button"
+        onClick={handleRefresh}
+        disabled={refreshing}
+        className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium text-[var(--st-subtle)] transition-colors hover:text-[var(--st-brand-fg)] disabled:opacity-60"
+      >
+        <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+        {refreshing ? "Refreshing…" : "Refresh code"}
+      </button>
+    </section>
   );
 };
 

@@ -1,223 +1,156 @@
-import { schoolService } from "@/services/school";
+import { useEffect, useMemo, useState } from "react";
+import { ClipboardList, FileText } from "lucide-react";
+import { Card, Skeleton } from "@bluethub/ui-kit";
 import { performanceService, type ClassroomAssessmentPerformanceDto } from "@/services/performance";
-import { Loader2, FileText, Users, CheckCircle2, XCircle, Clock, TrendingUp, BarChart3, Menu } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { WorkspacePageHeader } from "@/pages/teacher/component/ui/primitives";
+import { EmptyCard, FilterSelect, PASS_MARK, Stat, fmtPercent, scoreTone, useClassrooms } from "./shared";
 
-interface ClassroomInfo {
-  classroomId: string;
-  className: string;
-}
-
+/** Every assessment given to a class, with how the class did on each. */
 const AssessmentByClass = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
-  const [classrooms, setClassrooms] = useState<ClassroomInfo[]>([]);
-  const [selectedClassroomId, setSelectedClassroomId] = useState<string>("");
+  const { classrooms, loading: loadingClasses, selectedId, setSelectedId } = useClassrooms();
   const [assessments, setAssessments] = useState<ClassroomAssessmentPerformanceDto[]>([]);
-  const [loadingClassrooms, setLoadingClassrooms] = useState(true);
-  const [loadingAssessments, setLoadingAssessments] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setLoadingClassrooms(true);
-    schoolService.getAllClassRooms({ pageNumber: 1, pageSize: 200 })
-      .then((res) => {
-        const d = (res.data as any)?.data ?? {};
-        const rows: any[] = d.classrooms ?? d.Classrooms ?? [];
-        const mapped = rows.map((c: any) => ({
-          classroomId: String(c.id ?? c.Id ?? c.classroomId ?? ""),
-          className: String(c.name ?? c.Name ?? c.className ?? ""),
-        })).filter((c: ClassroomInfo) => !!c.classroomId);
-        setClassrooms(mapped);
-        if (mapped.length > 0) setSelectedClassroomId(mapped[0].classroomId);
-      })
-      .catch(() => setClassrooms([]))
-      .finally(() => setLoadingClassrooms(false));
-  }, []);
-
-  useEffect(() => {
-    if (!selectedClassroomId) return;
-    setLoadingAssessments(true);
-    performanceService.getClassroomAssessmentPerformance(selectedClassroomId)
+    if (!selectedId) return;
+    let cancelled = false;
+    setLoading(true);
+    performanceService
+      .getClassroomAssessmentPerformance(selectedId)
       .then((res) => {
         const data = (res.data as any)?.data ?? [];
-        setAssessments(Array.isArray(data) ? data : []);
+        if (!cancelled) setAssessments(Array.isArray(data) ? data : []);
       })
-      .catch(() => setAssessments([]))
-      .finally(() => setLoadingAssessments(false));
-  }, [selectedClassroomId]);
+      .catch(() => !cancelled && setAssessments([]))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
-  const fmtPercent = (val: number | null | undefined) => {
-    if (val == null || isNaN(val)) return "---";
-    return `${Math.round(val)}%`;
-  };
+  const className = classrooms.find((c) => c.classroomId === selectedId)?.className ?? "";
 
-  const scoreColor = (val: number | null | undefined) => {
-    if (val == null) return "text-gray-400";
-    return val >= 50 ? "text-green-600" : "text-red-600";
-  };
-
-  const selectedClassName = classrooms.find((c) => c.classroomId === selectedClassroomId)?.className ?? "";
-
-  if (loadingClassrooms) {
-    return (
-      <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
-          <span className="text-sm text-gray-400">Loading classrooms...</span>
-        </div>
-      </div>
-    );
-  }
+  // Class-wide summary across the assessments that have attempts.
+  const summary = useMemo(() => {
+    const withAttempts = assessments.filter((a) => a.totalAttempts > 0);
+    const avg = (key: "averageScorePercent" | "passRate") =>
+      withAttempts.length ? withAttempts.reduce((s, a) => s + (a[key] ?? 0), 0) / withAttempts.length : null;
+    return {
+      count: assessments.length,
+      attempted: withAttempts.length,
+      avgScore: avg("averageScorePercent"),
+      avgPass: avg("passRate"),
+      inProgress: assessments.reduce((s, a) => s + (a.inProgressAttempts ?? 0), 0),
+    };
+  }, [assessments]);
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-6">
-          <div className="flex items-start gap-3">
-            <Menu
-              className="lg:hidden text-chestnut mt-1 shrink-0 cursor-pointer"
-              onClick={openMobileNav}
-            />
-            <div>
-              <h1 className="text-lg sm:text-2xl font-bold text-[#292382]">
-                Assessment by Class
-              </h1>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                View assessment performance metrics for each class
-              </p>
+    <div className="font-poppins mx-auto max-w-5xl pb-6">
+      <div>
+        <WorkspacePageHeader eyebrow="Assessment results" title="Results by class" description="How a class did on each assessment it was given." icon={ClipboardList} />
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <div className="sm:max-w-xs">
+              <FilterSelect
+                label="Class"
+                value={selectedId}
+                onChange={setSelectedId}
+                options={classrooms.map((c) => ({ id: c.classroomId, name: c.className }))}
+                placeholder={loadingClasses ? "Loading classes…" : "Choose a class"}
+                disabled={loadingClasses}
+              />
             </div>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3 mt-4">
-            <div className="flex-1 sm:max-w-xs">
-              <label className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">Class</label>
-              <select
-                value={selectedClassroomId}
-                onChange={(e) => setSelectedClassroomId(e.target.value)}
-                className="w-full mt-1 text-sm border border-gray-300 rounded-xl px-3 py-2.5 bg-white text-[#292382] font-medium focus:outline-none focus:ring-2 focus:ring-[#292382]/20 focus:border-transparent appearance-none"
-              >
-                {classrooms.map((c) => (
-                  <option key={c.classroomId} value={c.classroomId}>{c.className}</option>
+          </Card>
+
+          {loading || loadingClasses ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-20 rounded-xl" />
                 ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {loadingAssessments && (
-          <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-7 h-7 animate-spin text-[#292382]" />
-            <span className="text-sm text-gray-400">Loading assessments...</span>
-          </div>
-        )}
-
-        {!loadingAssessments && assessments.length === 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-16 text-center">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-              <FileText className="w-7 h-7 text-gray-400" />
-            </div>
-            <p className="text-sm text-gray-400 font-medium">
-              No assessments assigned to <span className="text-[#292382]">{selectedClassName}</span> yet.
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Assessments assigned to this class will appear here once created.
-            </p>
-          </div>
-        )}
-
-        {!loadingAssessments && assessments.length > 0 && (
-          <div className="space-y-4">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200/60 p-4 sm:p-5">
-              <div className="flex items-center gap-2 mb-1">
-                <BarChart3 className="w-4 h-4 text-[#292382]" />
-                <span className="text-sm font-semibold text-[#292382]">
-                  {selectedClassName}
-                </span>
               </div>
-              <p className="text-xs text-gray-400">
-                {assessments.length} assessment{assessments.length !== 1 ? "s" : ""} found
-              </p>
+              <Skeleton className="h-36 w-full rounded-xl" />
             </div>
+          ) : assessments.length === 0 ? (
+            <EmptyCard icon={FileText} title={`No assessments for ${className || "this class"} yet`} line="Assessments given to this class will appear here." />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Stat label="Assessments" value={summary.count} hint={`${summary.attempted} with attempts`} />
+                <Stat label="Average score" value={fmtPercent(summary.avgScore)} tone={scoreTone(summary.avgScore)} hint="Across attempted assessments" />
+                <Stat label="Average pass rate" value={fmtPercent(summary.avgPass)} tone={scoreTone(summary.avgPass)} />
+                <Stat label="In progress" value={summary.inProgress} hint="Attempts not yet submitted" />
+              </div>
 
-            {assessments.map((a) => (
-              <div
-                key={a.assessmentId}
-                className="bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden"
-              >
-                <div className="p-4 sm:p-5 border-b border-gray-100">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm sm:text-base font-bold text-[#292382]">{a.title}</h3>
-                      <p className="text-[11px] text-gray-400 mt-0.5 font-mono">{a.code}</p>
-                    </div>
-                    <div className={`text-sm font-bold ${scoreColor(a.averageScorePercent)}`}>
-                      {fmtPercent(a.averageScorePercent)}
-                    </div>
-                  </div>
-                </div>
-
-                {a.totalAttempts === 0 ? (
-                  <div className="p-6 sm:p-8 text-center">
-                    <FileText className="w-6 h-6 mx-auto mb-2 text-gray-300" />
-                    <p className="text-sm text-gray-400">No attempts yet</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-gray-100">
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <Users className="w-4 h-4 mx-auto mb-1 text-[#292382]" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Students</p>
-                        <p className="text-base sm:text-lg font-bold text-[#292382]">{a.totalStudents}</p>
-                      </div>
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <TrendingUp className="w-4 h-4 mx-auto mb-1 text-blue-500" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Attempts</p>
-                        <p className="text-base sm:text-lg font-bold text-blue-600">
-                          {a.completedAttempts}
-                          <span className="text-xs text-gray-400 font-normal">/{a.totalAttempts}</span>
-                        </p>
-                      </div>
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <CheckCircle2 className="w-4 h-4 mx-auto mb-1 text-green-500" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Passed</p>
-                        <p className="text-base sm:text-lg font-bold text-green-600">{a.passedCount}</p>
-                      </div>
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <XCircle className="w-4 h-4 mx-auto mb-1 text-red-500" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Failed</p>
-                        <p className="text-base sm:text-lg font-bold text-red-600">{a.failedCount}</p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-px bg-gray-100">
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <div className="h-2 rounded-full bg-gray-200 flex-1 max-w-[160px] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-green-500"
-                              style={{ width: `${Math.min(a.passRate ?? 0, 100)}%` }}
-                            />
+              <ul className="space-y-3">
+                {assessments.map((a) => {
+                  const notStarted = Math.max(0, a.totalStudents - a.totalAttempts);
+                  return (
+                    <li key={a.assessmentId}>
+                      <Card className="gap-0 overflow-hidden py-0">
+                        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-semibold text-foreground">{a.title}</h3>
+                            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{a.code}</p>
                           </div>
-                          <span className={`text-sm font-bold ${scoreColor(a.passRate)}`}>
-                            {fmtPercent(a.passRate)}
-                          </span>
+                          <div className="text-right">
+                            <p className={`text-lg font-semibold tabular-nums ${scoreTone(a.totalAttempts ? a.averageScorePercent : null)}`}>
+                              {a.totalAttempts ? fmtPercent(a.averageScorePercent) : "—"}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">average</p>
+                          </div>
                         </div>
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider mt-1">Pass Rate</p>
-                      </div>
-                      <div className="bg-white p-3 sm:p-4 text-center">
-                        <Clock className="w-4 h-4 mx-auto mb-1 text-amber-500" />
-                        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">In Progress</p>
-                        <p className="text-base sm:text-lg font-bold text-amber-600">{a.inProgressAttempts}</p>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+
+                        {a.totalAttempts === 0 ? (
+                          <p className="px-4 py-5 text-center text-xs text-muted-foreground sm:px-5">
+                            None of the {a.totalStudents} student{a.totalStudents === 1 ? "" : "s"} have started this yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-3 px-4 py-4 sm:px-5">
+                            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+                              <Mini label="Students" value={a.totalStudents} />
+                              <Mini label="Submitted" value={`${a.completedAttempts}/${a.totalAttempts}`} />
+                              <Mini label="Passed" value={a.passedCount} tone="text-emerald-600 dark:text-emerald-400" />
+                              <Mini label="Failed" value={a.failedCount} tone="text-red-600 dark:text-red-400" />
+                              <Mini label="Not started" value={notStarted} tone={notStarted > 0 ? "text-amber-600 dark:text-amber-400" : undefined} />
+                            </div>
+                            <div>
+                              <div className="flex justify-between text-[11px] text-muted-foreground">
+                                <span>Pass rate (pass mark {PASS_MARK}%)</span>
+                                <span className={`font-semibold ${scoreTone(a.passRate)}`}>{fmtPercent(a.passRate)}</span>
+                              </div>
+                              <div className="mt-1 h-2 overflow-hidden rounded-full bg-chestnut/10">
+                                <div
+                                  className={`h-full rounded-full ${(a.passRate ?? 0) >= PASS_MARK ? "bg-emerald-500" : "bg-red-500"}`}
+                                  style={{ width: `${Math.min(100, Math.max(0, a.passRate ?? 0))}%` }}
+                                />
+                              </div>
+                            </div>
+                            {a.inProgressAttempts > 0 && (
+                              <p className="text-[11px] text-amber-700 dark:text-amber-400">{a.inProgressAttempts} still in progress</p>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
 };
+
+function Mini({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
+  return (
+    <div className="rounded-lg border border-border px-2.5 py-2">
+      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 text-sm font-semibold tabular-nums ${tone ?? "text-foreground"}`}>{value}</p>
+    </div>
+  );
+}
 
 export default AssessmentByClass;

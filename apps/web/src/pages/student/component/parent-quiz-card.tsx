@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Heart } from "lucide-react";
+import { ChevronRight, Heart } from "lucide-react";
 import parentQuizService, { type ParentQuizSummaryDto } from "@/services/parent-quiz";
 
 /**
@@ -40,17 +40,19 @@ export function ParentQuizDashboardCard() {
     <button
       type="button"
       onClick={() => navigate("/student/parent-quiz")}
-      className="flex w-full items-center gap-3 rounded-2xl border border-pink-100 bg-pink-50/60 p-4 text-left shadow-sm transition-colors hover:border-pink-200"
+      className="st-card st-card-interactive group flex w-full items-center gap-3 p-4 text-left"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink-100 text-pink-600">
-        <Heart className="h-5 w-5" />
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#e924a1] to-[#f472b6] text-white shadow-sm">
+        <Heart className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-800">
-          {actionable.length === 1 ? "Your parent set you a practice quiz" : `${actionable.length} practice quizzes from your parent`}
+        <p className="st-eyebrow">From your parent</p>
+        <p className="truncate text-sm font-semibold text-[var(--st-text)]">
+          {actionable.length === 1 ? "A practice quiz is waiting" : `${actionable.length} practice quizzes waiting`}
         </p>
-        <p className="truncate text-xs text-slate-500">{latest.title}</p>
+        <p className="truncate text-xs text-[var(--st-subtle)]">Latest: {latest.title}</p>
       </div>
+      <ChevronRight className="size-4 shrink-0 text-[var(--st-faint)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--st-brand-fg)]" />
     </button>
   );
 }

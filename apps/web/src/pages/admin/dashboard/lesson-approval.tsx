@@ -1,47 +1,56 @@
-import { useEffect, useState } from "react";
-import {
-  Clock,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  User,
-  BookOpen,
-  GraduationCap,
-  Loader2,
-  RefreshCw,
-  ChevronRight,
-  Inbox,
-  AlertCircle,
-  Menu,
-} from "lucide-react";
-import { lessonService, type ApprovalItemDto } from "@/services/lesson";
-import LessonReviewModal from "./lesson-review-modal";
-import toast from "react-hot-toast";
+import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileText,
+  GraduationCap,
+  Inbox,
+  Menu,
+  Paperclip,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  X,
+  XCircle,
+} from "lucide-react";
+import { Button, Card, Input, Label, Skeleton } from "@bluethub/ui-kit";
+import { lessonService, type ApprovalItemDto } from "@/services/lesson";
+import LessonReviewModal, { StatusBadge, buildLessonTitle } from "./lesson-review-modal";
 
-type FilterTab = "all" | "pending" | "approved" | "rejected";
+type FilterTab = "pending" | "approved" | "rejected" | "all";
 
-const buildApprovalLessonTitle = (approval: ApprovalItemDto): string => {
-  const lesson = approval.lesson;
-  if (!lesson) return "Lesson Submission";
+const DAY_MS = 86_400_000;
 
-  const parts = [
-    lesson.subjectName,
-    lesson.topicName,
-    lesson.subTopic ?? lesson.subTopicName,
-  ]
-    .map((value) => (typeof value === "string" ? value.trim() : ""))
-    .filter((value) => value.length > 0);
+const timeAgo = (iso: string) => {
+  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
+};
 
-  return parts.length > 0 ? parts.join(" - ") : "Lesson Submission";
+/** "Expires in 2d" / "Expires today" / "Expired", plus whether it's urgent (< 2 days). */
+const expiryInfo = (iso?: string | null): { label: string; urgent: boolean } | null => {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(ms)) return null;
+  if (ms <= 0) return { label: "Expired", urgent: true };
+  const days = Math.floor(ms / DAY_MS);
+  return { label: days === 0 ? "Expires today" : `Expires in ${days}d`, urgent: ms < 2 * DAY_MS };
 };
 
 const LessonApproval = () => {
-   const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
+  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const [approvals, setApprovals] = useState<ApprovalItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>("pending");
+  const [query, setQuery] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedApproval, setSelectedApproval] = useState<ApprovalItemDto | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -54,7 +63,7 @@ const LessonApproval = () => {
       const data = (res.data as any)?.data;
       setApprovals(data?.items ?? []);
     } catch (err) {
-      setError("Failed to load approvals. Please try again.");
+      setError("Approvals couldn't be loaded. Check your connection and try again.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -62,24 +71,40 @@ const LessonApproval = () => {
   };
 
   useEffect(() => {
-    fetchApprovals();
+    void fetchApprovals();
   }, []);
 
-  // Stats
-  const pending = approvals.filter((a) => a.status === "Pending").length;
-  const approved = approvals.filter((a) => a.status === "Approved").length;
-  const rejected = approvals.filter((a) => a.status === "Rejected").length;
+  const counts = useMemo(
+    () => ({
+      pending: approvals.filter((a) => a.status === "Pending").length,
+      approved: approvals.filter((a) => a.status === "Approved").length,
+      rejected: approvals.filter((a) => a.status === "Rejected").length,
+      all: approvals.length,
+    }),
+    [approvals]
+  );
 
-  // Filtered list
-  const visible = approvals.filter((a) => {
-    if (filter === "all") return true;
-    if (filter === "pending") return a.status === "Pending";
-    if (filter === "approved") return a.status === "Approved";
-    if (filter === "rejected") return a.status === "Rejected";
-    return true;
-  });
+  // Pending: oldest first (waiting longest gets reviewed first). Others: newest first.
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return approvals
+      .filter((a) => (filter === "all" ? true : a.status.toLowerCase() === filter))
+      .filter(
+        (a) =>
+          !q ||
+          [a.requestedByName, a.requestedByEmail, a.lesson?.subjectName, a.lesson?.topicName, a.lesson?.subTopic, a.lesson?.subTopicName, a.lesson?.className]
+            .join(" ")
+            .toLowerCase()
+            .includes(q)
+      )
+      .sort((a, b) => {
+        const ta = new Date(a.createdAt).getTime();
+        const tb = new Date(b.createdAt).getTime();
+        return filter === "pending" ? ta - tb : tb - ta;
+      });
+  }, [approvals, filter, query]);
 
-  const handleReview = (approval: ApprovalItemDto) => {
+  const openReview = (approval: ApprovalItemDto) => {
     setSelectedApproval(approval);
     setReviewOpen(true);
   };
@@ -88,11 +113,11 @@ const LessonApproval = () => {
     setActionLoading(true);
     try {
       await lessonService.respondToApproval(approvalId, { approved: true });
-      toast.success("Lesson approved successfully");
+      toast.success("Lesson approved and published");
       setReviewOpen(false);
-      fetchApprovals();
+      void fetchApprovals();
     } catch (err) {
-      toast.error("Failed to approve lesson");
+      toast.error("The lesson couldn't be approved. Try again.");
       console.error(err);
     } finally {
       setActionLoading(false);
@@ -101,321 +126,227 @@ const LessonApproval = () => {
 
   const handleReject = async (approvalId: string, reason: string) => {
     if (!reason.trim()) {
-      toast.error("Please provide a rejection reason");
+      toast.error("Add a reason before rejecting");
       return;
     }
     setActionLoading(true);
     try {
-      await lessonService.respondToApproval(approvalId, {
-        approved: false,
-        rejectionReason: reason,
-      });
-      toast.success("Lesson rejected");
+      await lessonService.respondToApproval(approvalId, { approved: false, rejectionReason: reason });
+      toast.success("Rejection sent to the teacher");
       setReviewOpen(false);
-      fetchApprovals();
+      void fetchApprovals();
     } catch (err) {
-      toast.error("Failed to reject lesson");
+      toast.error("The rejection couldn't be sent. Try again.");
       console.error(err);
     } finally {
       setActionLoading(false);
     }
   };
 
-  const getTimeAgo = (iso: string) => {
-    const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-    if (diff < 60) return "just now";
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-  };
-
-  const filterTabs: { key: FilterTab; label: string; count: number }[] = [
-    { key: "pending", label: "Pending", count: pending },
-    { key: "approved", label: "Approved", count: approved },
-    { key: "rejected", label: "Rejected", count: rejected },
-    { key: "all", label: "All", count: approvals.length },
+  const tiles: { key: FilterTab; label: string; hint: string; icon: typeof Clock; tone: string }[] = [
+    { key: "pending", label: "Pending", hint: "Waiting for review", icon: Clock, tone: "text-amber-600 dark:text-amber-400" },
+    { key: "approved", label: "Approved", hint: "Published to students", icon: CheckCircle2, tone: "text-emerald-600 dark:text-emerald-400" },
+    { key: "rejected", label: "Rejected", hint: "Sent back to teacher", icon: XCircle, tone: "text-red-500 dark:text-red-400" },
+    { key: "all", label: "All", hint: "Every submission", icon: FileText, tone: "text-chestnut" },
   ];
 
   return (
-    <>
-      <div className="min-h-screen bg-gray-50/50 p-4 sm:p-6 font-poppins">
-        {/* Header */}
-        <div className="mb-6">
-            <Menu
-              className="lg:hidden shrink-0 mb-2 text-chestnut cursor-pointer"
-              onClick={openMobileNav}
-            />
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-base font-bold text-gray-900">
-                Lesson Approvals
-              </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Review and approve teacher lesson submissions
+    <div className="font-poppins">
+      <div className="overflow-hidden border border-border/60 bg-background lg:rounded-2xl">
+        {/* ── Header ── */}
+        <header className="flex items-center justify-between gap-3 bg-chestnut px-4 py-4 sm:px-6 sm:py-5 dark:bg-chestnut/20">
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" onClick={openMobileNav} className="shrink-0 text-white lg:hidden" aria-label="Open navigation">
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white lg:flex">
+              <ShieldCheck className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold text-white">Lesson approval</h1>
+              <p className="hidden truncate text-xs text-white/70 sm:block">
+                Check each lesson teachers submit before students can see it.
               </p>
             </div>
-            <button
-              onClick={fetchApprovals}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              Refresh
-            </button>
           </div>
-        </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchApprovals()}
+            disabled={loading}
+            className="shrink-0 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+          >
+            <RefreshCw className={loading ? "animate-spin" : ""} /> Refresh
+          </Button>
+        </header>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          <div className="bg-gradient-to-br from-chestnut to-chestnut/80 rounded-2xl p-4 sm:p-5 text-white">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                <FileText size={18} />
-              </div>
-              <span className="text-xs font-medium bg-white/20 px-2 py-1 rounded-full">
-                Total
-              </span>
-            </div>
-            <p className="text-3xl font-bold">{approvals.length}</p>
-            <p className="text-white/70 text-xs mt-1">Total submissions</p>
-          </div>
-
-          <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-                <Clock size={18} className="text-amber-500" />
-              </div>
-              <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded-full">
-                Pending
-              </span>
-            </div>
-            <p className="text-3xl font-bold text-gray-900">{pending}</p>
-            <p className="text-gray-400 text-xs mt-1">Awaiting review</p>
-          </div>
-
-          <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <CheckCircle2 size={18} className="text-emerald-500" />
-              </div>
-              <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
-                Approved
-              </span>
-            </div>
-            <p className="text-3xl font-bold text-gray-900">{approved}</p>
-            <p className="text-gray-400 text-xs mt-1">Approved lessons</p>
-          </div>
-
-          <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
-                <XCircle size={18} className="text-red-400" />
-              </div>
-              <span className="text-xs font-semibold text-red-500 bg-red-50 px-2 py-1 rounded-full">
-                Rejected
-              </span>
-            </div>
-            <p className="text-3xl font-bold text-gray-900">{rejected}</p>
-            <p className="text-gray-400 text-xs mt-1">Requires revision</p>
-          </div>
-        </div>
-
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-2">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
-                filter === tab.key
-                  ? "bg-chestnut text-white shadow-lg shadow-chestnut/20"
-                  : "bg-white border border-gray-200 text-gray-600 hover:border-chestnut/30"
-              }`}
-            >
-              {tab.label}
-              <span
-                className={`text-xs px-1.5 py-0.5 rounded-md ${
-                  filter === tab.key
-                    ? "bg-white/20"
-                    : "bg-gray-100 text-gray-500"
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Content */}
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 size={32} className="animate-spin text-chestnut mb-3" />
-            <p className="text-sm text-gray-500">Loading approvals...</p>
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
-              <AlertCircle size={28} className="text-red-400" />
-            </div>
-            <p className="text-sm text-gray-600 mb-4">{error}</p>
-            <button
-              onClick={fetchApprovals}
-              className="px-4 py-2 rounded-xl bg-chestnut text-white text-sm font-medium hover:bg-chestnut/90 transition-colors"
-            >
-              Try Again
-            </button>
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <Inbox size={32} className="text-gray-400" />
-            </div>
-            <p className="text-lg font-semibold text-gray-700 mb-1">
-              No {filter !== "all" ? filter : ""} approvals
-            </p>
-            <p className="text-sm text-gray-400">
-              {filter === "pending"
-                ? "All caught up! No lessons waiting for your review."
-                : "No lessons found in this category."}
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {visible.map((approval) => {
-              const isPending = approval.status === "Pending";
-              const isApproved = approval.status === "Approved";
-              const isRejected = approval.status === "Rejected";
-
+        <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+          {/* ── Counts (also filters) ── */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {tiles.map((t) => {
+              const active = filter === t.key;
               return (
-                <div
-                  key={approval.id}
-                  className={`bg-white rounded-2xl border overflow-hidden transition-all hover:shadow-md ${
-                    isPending
-                      ? "border-amber-200 hover:border-amber-300"
-                      : isApproved
-                      ? "border-emerald-200"
-                      : "border-red-200"
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setFilter(t.key)}
+                  aria-pressed={active}
+                  className={`rounded-xl border p-3 text-left transition-colors sm:p-4 ${
+                    active ? "border-chestnut/40 bg-chestnut/5 ring-1 ring-chestnut/20" : "border-border bg-card hover:border-chestnut/25"
                   }`}
                 >
-                  {/* Status accent bar */}
-                  <div
-                    className={`h-1 ${
-                      isPending
-                        ? "bg-gradient-to-r from-amber-400 to-amber-500"
-                        : isApproved
-                        ? "bg-gradient-to-r from-emerald-400 to-emerald-500"
-                        : "bg-gradient-to-r from-red-400 to-red-500"
-                    }`}
-                  />
-
-                  <div className="p-4 sm:p-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      {/* Left: Lesson info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start gap-3">
-                          {/* Icon */}
-                          <div
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                              isPending
-                                ? "bg-amber-50"
-                                : isApproved
-                                ? "bg-emerald-50"
-                                : "bg-red-50"
-                            }`}
-                          >
-                            {isPending && (
-                              <Clock size={20} className="text-amber-500" />
-                            )}
-                            {isApproved && (
-                              <CheckCircle2
-                                size={20}
-                                className="text-emerald-500"
-                              />
-                            )}
-                            {isRejected && (
-                              <XCircle size={20} className="text-red-400" />
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            {/* Topic / Title */}
-                            <h3 className="font-bold text-gray-900 text-sm sm:text-base truncate">
-                              {buildApprovalLessonTitle(approval)}
-                            </h3>
-
-                            {/* Meta row */}
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-gray-500">
-                              <span className="flex items-center gap-1">
-                                <User size={12} />
-                                {approval.requestedByName}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <BookOpen size={12} />
-                                {approval.lesson?.subjectName ?? "—"}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <GraduationCap size={12} />
-                                {approval.lesson?.className ?? "—"}
-                              </span>
-                            </div>
-
-                            {/* Aim preview */}
-                            {approval.lesson?.aim && (
-                              <p className="text-xs text-gray-400 mt-2 line-clamp-2">
-                                <span className="font-semibold text-gray-500">
-                                  Aim:
-                                </span>{" "}
-                                {approval.lesson.aim}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: Actions */}
-                      <div className="flex items-center gap-3 sm:flex-col sm:items-end">
-                        {/* Date & Media count */}
-                        <div className="flex items-center gap-3 text-xs text-gray-400">
-                          <span>{getTimeAgo(approval.createdAt)}</span>
-                          {(approval.lesson?.mediaCount ?? 0) > 0 && (
-                            <span className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded-md">
-                              <FileText size={10} />
-                              {approval.lesson?.mediaCount} files
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Action button */}
-                        {isPending ? (
-                          <button
-                            onClick={() => handleReview(approval)}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-chestnut text-white text-sm font-semibold hover:bg-chestnut/90 transition-colors shadow-sm"
-                          >
-                            Review
-                            <ChevronRight size={14} />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleReview(approval)}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
-                          >
-                            View Details
-                            <ChevronRight size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <t.icon className={`h-3.5 w-3.5 ${t.tone}`} /> {t.label}
+                  </span>
+                  <span className="mt-1.5 block text-2xl font-semibold tabular-nums text-foreground">
+                    {loading ? <span aria-hidden className="inline-block h-7 w-10 animate-pulse rounded-md bg-muted align-middle" /> : counts[t.key]}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{t.hint}</span>
+                </button>
               );
             })}
           </div>
-        )}
+
+          {/* ── Search ── */}
+          <div className="relative">
+            <Label htmlFor="approval-search" className="sr-only">
+              Search submissions
+            </Label>
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="approval-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by teacher, subject, topic or class"
+              className="pr-9 pl-9"
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {!loading && !error && (
+            <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
+              {visible.length} {filter === "all" ? "" : filter} submission{visible.length === 1 ? "" : "s"}
+              {query.trim() && ` matching "${query.trim()}"`}
+              {filter === "pending" && visible.length > 1 && " · oldest first"}
+            </p>
+          )}
+
+          {/* ── List ── */}
+          {loading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i} className="gap-3 p-5">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-full" />
+                </Card>
+              ))}
+            </div>
+          ) : error ? (
+            <Card className="items-center gap-3 px-6 py-12 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <AlertCircle className="h-6 w-6" />
+              </span>
+              <p className="text-sm text-foreground">{error}</p>
+              <Button size="sm" onClick={() => void fetchApprovals()}>
+                Try again
+              </Button>
+            </Card>
+          ) : visible.length === 0 ? (
+            <Card className="items-center gap-2 px-6 py-14 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-chestnut/10 text-chestnut">
+                <Inbox className="h-6 w-6" />
+              </span>
+              <p className="text-sm font-semibold text-foreground">
+                {query.trim() ? "No submissions match" : filter === "pending" ? "All caught up" : `No ${filter === "all" ? "" : filter} submissions`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {query.trim()
+                  ? "Try a different teacher, subject or class."
+                  : filter === "pending"
+                    ? "No lessons are waiting for your review."
+                    : "Submissions in this group will appear here."}
+              </p>
+            </Card>
+          ) : (
+            <ul className="space-y-3">
+              {visible.map((approval) => {
+                const isPending = approval.status === "Pending";
+                const expiry = isPending ? expiryInfo(approval.expiresAt) : null;
+                const mediaCount = approval.lesson?.mediaCount ?? 0;
+                return (
+                  <li key={approval.id}>
+                    <Card className="gap-0 py-0 transition-shadow hover:shadow-md">
+                      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge status={approval.status} />
+                            {expiry && (
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  expiry.urgent ? "text-red-500 dark:text-red-400" : "text-muted-foreground"
+                                }`}
+                              >
+                                {expiry.label}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-2 truncate text-sm font-semibold text-foreground sm:text-base">{buildLessonTitle(approval)}</h3>
+                          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">{approval.requestedByName}</span>
+                            <span className="inline-flex items-center gap-1">
+                              <BookOpen className="h-3 w-3" /> {approval.lesson?.subjectName ?? "—"}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <GraduationCap className="h-3 w-3" /> {approval.lesson?.className ?? "—"}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Paperclip className="h-3 w-3" /> {mediaCount} file{mediaCount === 1 ? "" : "s"}
+                            </span>
+                          </p>
+                          {approval.lesson?.aim && (
+                            <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground">Aim: </span>
+                              {approval.lesson.aim}
+                            </p>
+                          )}
+                          {approval.status === "Rejected" && approval.rejectionReason && (
+                            <p className="mt-2 line-clamp-1 text-xs text-red-600 dark:text-red-400">{approval.rejectionReason}</p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                          <span className="text-[11px] text-muted-foreground" title={new Date(approval.createdAt).toLocaleString()}>
+                            Submitted {timeAgo(approval.createdAt)}
+                          </span>
+                          <Button size="sm" variant={isPending ? "default" : "outline"} onClick={() => openReview(approval)}>
+                            {isPending ? "Review" : "View details"} <ChevronRight />
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
 
-      {/* Review Modal */}
+      {/* Keyed by approval so each one opens fresh (no leftover reject form). */}
       {selectedApproval && (
         <LessonReviewModal
+          key={selectedApproval.id}
           open={reviewOpen}
           onOpenChange={setReviewOpen}
           approval={selectedApproval}
@@ -424,7 +355,7 @@ const LessonApproval = () => {
           isLoading={actionLoading}
         />
       )}
-    </>
+    </div>
   );
 };
 

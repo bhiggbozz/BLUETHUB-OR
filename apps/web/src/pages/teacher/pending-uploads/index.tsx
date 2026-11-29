@@ -9,28 +9,44 @@
  */
 
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Upload,
-  Loader2,
-  CheckCircle2,
   AlertCircle,
-  Trash2,
-  RefreshCw,
-  Wifi,
-  WifiOff,
+  CheckCircle2,
+  ChevronRight,
   Clock,
+  CloudUpload,
   HardDrive,
+  Loader2,
   Music,
   Pencil,
-  ChevronRight,
   Play,
+  RefreshCw,
+  Send,
+  Trash2,
+  Upload,
+  Wifi,
+  WifiOff,
   XCircle,
-  Menu,
+  type LucideIcon,
 } from "lucide-react";
-import { Button } from "@bluethub/ui-kit";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@bluethub/ui-kit";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { fadeUp, stagger } from "@/utils/motion";
+import { usePendingUploads } from "@/layouts/teacher/shell/pending-uploads";
+import { TcBadge, TcEmpty, TcSkeletonRows, TcStat, TeacherPageHeader, tcBtn } from "../component/ui/primitives";
 import { useAuthContext } from "@/contexts/auth-context";
 import {
   getAllSessions,
@@ -41,6 +57,7 @@ import {
 import type { LocalSession, LocalAudioChunk, LocalStrokeBatch } from "@/utils/constant";
 import { useSessionUpload, type UploadResults } from "@/hooks/useSessionUpload";
 import { boardSessionService } from "@/services/board-session";
+import { manifestBoardDimensions, manifestCoordFields } from "@/utils/board-space";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -107,257 +124,245 @@ function getStatusLabel(session: SessionUploadStats): string {
 
 // ── Session Card Component ───────────────────────────────────────────────────
 
+type CardTone = "bad" | "warn" | "good" | "brand";
+
+const TONE_RING: Record<CardTone, string> = {
+  bad: "bg-rose-500",
+  warn: "bg-amber-500",
+  good: "bg-emerald-500",
+  brand: "bg-[var(--tc-brand)]",
+};
+
+const TONE_ICON: Record<CardTone, string> = {
+  bad: "bg-rose-50 text-rose-600",
+  warn: "bg-amber-50 text-amber-700",
+  good: "bg-emerald-50 text-emerald-700",
+  brand: "bg-[var(--tc-brand-soft)] text-[var(--tc-brand)]",
+};
+
+function cardTone(session: SessionUploadStats): CardTone {
+  const c = getStatusColor(session);
+  return c === "red" ? "bad" : c === "amber" ? "warn" : c === "green" ? "good" : "brand";
+}
+
+function Meter({
+  icon: Icon,
+  label,
+  sent,
+  total,
+  failed,
+  barClass,
+}: {
+  icon: LucideIcon;
+  label: string;
+  sent: number;
+  total: number;
+  failed: number;
+  barClass: string;
+}) {
+  const pct = total > 0 ? Math.round((sent / total) * 100) : 0;
+  return (
+    <div className="rounded-xl bg-[var(--tc-sunken)] p-3 ring-1 ring-[var(--tc-line)]">
+      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--tc-subtle)]">
+        <Icon className="size-3.5" />
+        {label}
+      </div>
+      <p className="tc-num text-lg font-semibold text-[var(--tc-ink)]">
+        {sent}
+        <span className="text-sm font-medium text-[var(--tc-subtle)]">/{total}</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label={`${label} uploaded`}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--tc-line)]"
+      >
+        <div className={cn("h-full rounded-full transition-[width] duration-500", barClass)} style={{ width: `${pct}%` }} />
+      </div>
+      {failed > 0 && <p className="mt-1 text-[11px] font-medium text-rose-600">{failed} failed</p>}
+    </div>
+  );
+}
+
+function Fact({ icon: Icon, label, value, hint }: { icon: LucideIcon; label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-xl bg-[var(--tc-sunken)] p-3 ring-1 ring-[var(--tc-line)]">
+      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--tc-subtle)]">
+        <Icon className="size-3.5" />
+        {label}
+      </div>
+      <p className="tc-num text-lg font-semibold text-[var(--tc-ink)]">{value}</p>
+      {hint && <p className="mt-0.5 text-[11px] text-[var(--tc-subtle)]">{hint}</p>}
+    </div>
+  );
+}
+
 interface SessionCardProps {
   data: SessionUploadStats;
   isUploading: boolean;
+  /** Another session is uploading, so this one has to wait. */
+  isBlocked: boolean;
+  isOnline: boolean;
   uploadProgress: number;
   onResume: () => void;
   onDelete: () => void;
   onRetryFailed: () => void;
 }
 
-function SessionCard({
-  data,
-  isUploading,
-  uploadProgress,
-  onResume,
-  onDelete,
-  onRetryFailed,
-}: SessionCardProps) {
+function SessionCard({ data, isUploading, isBlocked, isOnline, uploadProgress, onResume, onDelete, onRetryFailed }: SessionCardProps) {
   const { session, stats } = data;
-  const statusColor = getStatusColor(data);
+  const tone = cardTone(data);
   const statusLabel = getStatusLabel(data);
 
   const hasFailed = stats.audioFailed > 0 || stats.strokesFailed > 0;
   const isComplete = stats.audioPending === 0 && stats.strokesPending === 0 && !hasFailed;
+  const busy = isUploading || isBlocked;
+  const offlineHint = !isOnline ? "Reconnect to upload" : undefined;
+  const title = session.lesson.subjectName || "Untitled class";
+  const subtitle = [session.lesson.className, session.lesson.topic].filter(Boolean).join(" · ");
 
   return (
-    <div className={cn(
-      "bg-white rounded-2xl border-2 overflow-hidden transition-all",
-      statusColor === "red" && "border-red-200",
-      statusColor === "amber" && "border-amber-200",
-      statusColor === "green" && "border-green-200",
-      statusColor === "blue" && "border-blue-200",
-    )}>
-      {/* Header */}
-      <div className={cn(
-        "px-4 py-3 flex items-center justify-between",
-        statusColor === "red" && "bg-red-50",
-        statusColor === "amber" && "bg-amber-50",
-        statusColor === "green" && "bg-green-50",
-        statusColor === "blue" && "bg-blue-50",
-      )}>
-        <div className="flex items-center gap-3">
-          <div className={cn(
-            "w-10 h-10 rounded-xl flex items-center justify-center",
-            statusColor === "red" && "bg-red-100 text-red-600",
-            statusColor === "amber" && "bg-amber-100 text-amber-600",
-            statusColor === "green" && "bg-green-100 text-green-600",
-            statusColor === "blue" && "bg-blue-100 text-blue-600",
-          )}>
-            {hasFailed ? (
-              <XCircle className="w-5 h-5" />
-            ) : isComplete ? (
-              <CheckCircle2 className="w-5 h-5" />
-            ) : (
-              <Upload className="w-5 h-5" />
-            )}
-          </div>
-          <div>
-            <h3 className="font-semibold text-gray-900 text-sm">
-              {session.lesson.subjectName || "Untitled Class"}
-            </h3>
-            <p className="text-xs text-gray-500">
-              {session.lesson.className} • {formatDate(session.createdAt)}
+    <motion.article
+      layout
+      variants={fadeUp}
+      className="tc-card relative overflow-hidden"
+      aria-busy={isUploading}
+    >
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", TONE_RING[tone])} />
+
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", TONE_ICON[tone])}>
+            {hasFailed ? <XCircle className="size-5" /> : isComplete ? <CheckCircle2 className="size-5" /> : <Upload className="size-5" />}
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-[15px] font-semibold text-[var(--tc-ink)]">{title}</h3>
+            <p className="truncate text-xs text-[var(--tc-muted)]">
+              {subtitle ? `${subtitle} · ` : ""}
+              <time dateTime={session.createdAt}>{formatDate(session.createdAt)}</time>
             </p>
           </div>
         </div>
-        <span className={cn(
-          "text-xs font-semibold px-2.5 py-1 rounded-full",
-          statusColor === "red" && "bg-red-100 text-red-700",
-          statusColor === "amber" && "bg-amber-100 text-amber-700",
-          statusColor === "green" && "bg-green-100 text-green-700",
-          statusColor === "blue" && "bg-blue-100 text-blue-700",
-        )}>
-          {statusLabel}
-        </span>
+        <TcBadge tone={tone}>{statusLabel}</TcBadge>
       </div>
 
-      {/* Stats Grid */}
-      <div className="px-4 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {/* Audio Progress */}
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <Music className="w-4 h-4 text-blue-500" />
-            <span className="text-xs font-medium text-gray-600">Audio</span>
-          </div>
-          <p className="text-lg font-bold text-gray-900">
-            {stats.audioSent}/{stats.totalAudio}
-          </p>
-          <div className="mt-1.5 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-blue-500 rounded-full transition-all"
-              style={{ width: `${stats.totalAudio > 0 ? (stats.audioSent / stats.totalAudio) * 100 : 0}%` }}
-            />
-          </div>
-          {stats.audioFailed > 0 && (
-            <p className="text-xs text-red-500 mt-1">{stats.audioFailed} failed</p>
-          )}
-        </div>
-
-        {/* Strokes Progress */}
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <Pencil className="w-4 h-4 text-purple-500" />
-            <span className="text-xs font-medium text-gray-600">Board</span>
-          </div>
-          <p className="text-lg font-bold text-gray-900">
-            {stats.strokesSent}/{stats.totalStrokes}
-          </p>
-          <div className="mt-1.5 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-purple-500 rounded-full transition-all"
-              style={{ width: `${stats.totalStrokes > 0 ? (stats.strokesSent / stats.totalStrokes) * 100 : 0}%` }}
-            />
-          </div>
-          {stats.strokesFailed > 0 && (
-            <p className="text-xs text-red-500 mt-1">{stats.strokesFailed} failed</p>
-          )}
-        </div>
-
-        {/* Duration */}
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <Clock className="w-4 h-4 text-emerald-500" />
-            <span className="text-xs font-medium text-gray-600">Duration</span>
-          </div>
-          <p className="text-lg font-bold text-gray-900">
-            {formatDuration(session.recording.totalDurationMs)}
-          </p>
-        </div>
-
-        {/* Size */}
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <HardDrive className="w-4 h-4 text-orange-500" />
-            <span className="text-xs font-medium text-gray-600">Size</span>
-          </div>
-          <p className="text-lg font-bold text-gray-900">
-            {formatBytes(stats.totalSizeBytes)}
-          </p>
-          <p className="text-xs text-gray-400 mt-0.5">
-            {formatBytes(stats.uploadedSizeBytes)} uploaded
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-2.5 px-5 pb-4 sm:grid-cols-4">
+        <Meter icon={Music} label="Audio" sent={stats.audioSent} total={stats.totalAudio} failed={stats.audioFailed} barClass="bg-[var(--tc-brand)]" />
+        <Meter icon={Pencil} label="Board" sent={stats.strokesSent} total={stats.totalStrokes} failed={stats.strokesFailed} barClass="bg-violet-500" />
+        <Fact icon={Clock} label="Length" value={formatDuration(session.recording.totalDurationMs)} />
+        <Fact icon={HardDrive} label="Size" value={formatBytes(stats.totalSizeBytes)} hint={`${formatBytes(stats.uploadedSizeBytes)} uploaded`} />
       </div>
 
-      {/* Upload Progress Bar (when uploading) */}
-      {isUploading && (
-        <div className="px-4 pb-3">
-          <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
-            <span>Uploading...</span>
-            <span>{uploadProgress}%</span>
-          </div>
-          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-300"
-              style={{ width: `${uploadProgress}%` }}
-            />
-          </div>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {isUploading && (
+          <motion.div
+            key="progress"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden px-5"
+          >
+            <div className="pb-4">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-[var(--tc-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="size-3.5 animate-spin text-[var(--tc-brand)]" />
+                  Uploading — keep this tab open
+                </span>
+                <span className="tc-num" aria-live="polite">{uploadProgress}%</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Upload progress"
+                aria-valuenow={uploadProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-2 overflow-hidden rounded-full bg-[var(--tc-line)]"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--tc-brand)] to-[var(--tc-glow)] transition-[width] duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Actions */}
-      <div className="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tc-line)] bg-[var(--tc-sunken)]/60 px-5 py-3">
         <button
+          type="button"
           onClick={onDelete}
-          disabled={isUploading}
-          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-          title="Delete session"
+          disabled={busy}
+          className={cn(tcBtn.ghost, tcBtn.sm, "text-[var(--tc-muted)] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50")}
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="size-3.5" />
+          Delete
         </button>
 
-        <div className="flex items-center gap-2">
-          {hasFailed && (
-            <Button
-              onClick={onRetryFailed}
-              disabled={isUploading}
-              variant="outline"
-              className="h-9 px-3 text-sm font-medium rounded-lg border-red-200 text-red-600 hover:bg-red-50"
-            >
-              <RefreshCw className="w-4 h-4 mr-1.5" />
-              Retry Failed
-            </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {offlineHint && !isUploading && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--tc-subtle)]">
+              <WifiOff className="size-3.5" />
+              {offlineHint}
+            </span>
           )}
-
-          {!isComplete && (
-            <Button
+          {hasFailed && (
+            <button
+              type="button"
+              onClick={onRetryFailed}
+              disabled={busy || !isOnline}
+              className={cn(tcBtn.secondary, tcBtn.sm, "border-rose-200 text-rose-600 hover:border-rose-300 hover:text-rose-700")}
+            >
+              <RefreshCw className="size-3.5" />
+              Retry failed
+            </button>
+          )}
+          {!hasFailed && (
+            <button
+              type="button"
               onClick={onResume}
-              disabled={isUploading}
-              className={cn(
-                "h-9 px-4 text-sm font-semibold rounded-lg text-white transition-all",
-                isUploading
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-lg shadow-blue-500/25"
-              )}
+              disabled={busy || !isOnline}
+              className={cn(isComplete ? tcBtn.accent : tcBtn.primary, tcBtn.sm, "h-9 px-4")}
             >
               {isUploading ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-                  Uploading...
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Uploading…
+                </>
+              ) : isComplete ? (
+                <>
+                  <Send className="size-3.5" />
+                  Publish
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 mr-1.5" />
-                  Resume Upload
+                  <Play className="size-3.5" />
+                  Resume upload
                 </>
               )}
-            </Button>
-          )}
-
-          {isComplete && (
-            <Button
-              onClick={onResume}
-              disabled={isUploading}
-              className="h-9 px-4 text-sm font-semibold rounded-lg bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg shadow-green-500/25"
-            >
-              <CheckCircle2 className="w-4 h-4 mr-1.5" />
-              Publish
-            </Button>
+            </button>
           )}
         </div>
       </div>
-    </div>
+    </motion.article>
   );
 }
 
 // ── Main Page Component ──────────────────────────────────────────────────────
 
 const PendingUploads = () => {
-  const { openMobileNav } = useOutletContext<{ openMobileNav: () => void }>();
   const navigate = useNavigate();
   const { user } = useAuthContext();
   const [sessions, setSessions] = useState<SessionUploadStats[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const isOnline = useOnlineStatus();
   const [uploadingSessionId, setUploadingSessionId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SessionUploadStats | null>(null);
+  const { refresh: refreshShellBadge } = usePendingUploads();
 
   const { uploadSession, state: uploadState, reset: resetUpload } = useSessionUpload();
-
-  // Network status listener
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
 
   // Load sessions with pending uploads
   const loadSessions = useCallback(async () => {
@@ -433,13 +438,14 @@ const PendingUploads = () => {
       );
 
       setSessions(sessionsWithStats);
+      void refreshShellBadge();
     } catch (err) {
       console.error("Failed to load sessions:", err);
       toast.error("Failed to load pending uploads");
     } finally {
       setLoading(false);
     }
-  }, [user?.id, user?.emailAddress]);
+  }, [user?.id, user?.emailAddress, refreshShellBadge]);
 
   useEffect(() => {
     loadSessions();
@@ -482,11 +488,9 @@ const PendingUploads = () => {
 
   // Handle delete session
   const handleDeleteSession = async (sessionId: string) => {
-    if (!confirm("Delete this recording? This cannot be undone.")) return;
-
     try {
       await cleanupEntireSession(sessionId);
-      toast.success("Session deleted");
+      toast.success("Recording deleted from this device");
       await loadSessions();
     } catch (err) {
       console.error("Delete failed:", err);
@@ -508,6 +512,8 @@ const PendingUploads = () => {
 
     return {
       version: "2.0" as const,
+      // Marks normalized-coordinate recordings + their aspect ratio (utils/board-space.ts).
+      ...manifestCoordFields(session.recording),
       session: {
         id: session.id,
         lessonId: session.lessonId,
@@ -590,7 +596,7 @@ const PendingUploads = () => {
       })),
       boards: [{
         index: 1,
-        dimensions: { width: session.recording.screenWidth, height: session.recording.screenHeight },
+        dimensions: manifestBoardDimensions(session.recording),
         strokeCount: strokeBatches.length,
       }],
       chapters: session.adjustments.chapters.map((c) => ({
@@ -612,108 +618,128 @@ const PendingUploads = () => {
   );
   const totalSize = sessions.reduce((sum, s) => sum + s.stats.totalSizeBytes, 0);
 
+  const failedSessions = sessions.filter((s) => s.stats.audioFailed + s.stats.strokesFailed > 0).length;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-lg border-b border-gray-200/50">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-3">
-              <button
-                className="p-2 -ml-2 rounded-xl hover:bg-gray-100 transition-colors"
-              >  
-                <Menu className="lg:hidden  w-5 h-5 text-gray-600" onClick={openMobileNav} />
-              </button>
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">Pending Uploads</h1>
-                <p className="text-xs text-gray-500">
-                  {sessions.length} session{sessions.length !== 1 ? "s" : ""} • {formatBytes(totalSize)}
-                </p>
-              </div>
-            </div>
-
-            {/* Network Status */}
-            <div className={cn(
-              "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full",
-              isOnline ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
-            )}>
-              {isOnline ? (
-                <>
-                  <Wifi className="w-3.5 h-3.5" />
-                  Online
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3.5 h-3.5" />
-                  Offline
-                </>
+    <div className="mx-auto max-w-4xl">
+      <TeacherPageHeader
+        eyebrow="Live class"
+        title="Pending uploads"
+        icon={CloudUpload}
+        description="Recordings saved on this device that still need to reach the server. Upload them to publish the lesson to your students."
+        actions={
+          <>
+            <span
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold",
+                isOnline ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600"
               )}
-            </div>
-          </div>
-        </div>
-      </header>
+              role="status"
+            >
+              {isOnline ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
+              {isOnline ? "Online" : "Offline"}
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadSessions()}
+              disabled={loading || !!uploadingSessionId}
+              className={tcBtn.secondary}
+            >
+              <RefreshCw className={cn(loading && "animate-spin")} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
-      {/* Summary Banner */}
-      {(totalPending > 0 || totalFailed > 0) && (
-        <div className="bg-amber-50 border-b border-amber-200">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3">
-            <div className="flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-              <p className="text-sm text-amber-800">
-                <span className="font-semibold">{totalPending} chunks</span> pending upload
-                {totalFailed > 0 && (
-                  <>, <span className="font-semibold text-red-600">{totalFailed} failed</span></>
-                )}
-              </p>
-            </div>
-          </div>
+      {!loading && sessions.length > 0 && (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <TcStat label="Recordings waiting" value={sessions.length} icon={CloudUpload} tone="brand" />
+          <TcStat label="Chunks pending" value={totalPending} icon={Upload} tone={totalPending > 0 ? "warn" : "neutral"} />
+          <TcStat label="Chunks failed" value={totalFailed} icon={XCircle} tone={totalFailed > 0 ? "bad" : "neutral"} />
+          <TcStat label="On this device" value={formatBytes(totalSize)} icon={HardDrive} />
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-4" />
-            <p className="text-gray-500">Loading sessions...</p>
-          </div>
-        ) : sessions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-green-100 rounded-2xl flex items-center justify-center mb-4">
-              <CheckCircle2 className="w-8 h-8 text-green-500" />
-            </div>
-            <h2 className="text-lg font-semibold text-gray-900 mb-2">All caught up!</h2>
-            <p className="text-gray-500 text-sm max-w-xs">
-              No pending uploads. All your class recordings have been uploaded successfully.
-            </p>
-            <Button
-              onClick={() => navigate("/teacher")}
-              className="mt-6 rounded-xl"
-            >
-              Go to Dashboard
-              <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-4">
+      {!loading && (totalPending > 0 || totalFailed > 0) && (
+        <div
+          role="status"
+          className={cn(
+            "mb-5 flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm",
+            totalFailed > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-800"
+          )}
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            {totalFailed > 0
+              ? `${failedSessions} recording${failedSessions === 1 ? " has" : "s have"} failed chunks. Retry when your connection is stable — nothing is lost until you delete it.`
+              : "Uploads resume from where they stopped. Keep this tab open while a recording uploads."}
+            {!isOnline && " You're offline right now, so uploads are paused."}
+          </p>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="tc-card p-5" aria-busy>
+          <TcSkeletonRows rows={3} />
+        </div>
+      ) : sessions.length === 0 ? (
+        <div className="tc-card">
+          <TcEmpty
+            icon={CheckCircle2}
+            title="All caught up"
+            hint="Every class you recorded on this device has been uploaded. New recordings appear here if the upload is interrupted."
+            action={
+              <button type="button" onClick={() => navigate("/teacher")} className={tcBtn.primary}>
+                Go to dashboard
+                <ChevronRight />
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="space-y-4">
+          <AnimatePresence initial={false}>
             {sessions.map((sessionData) => (
               <SessionCard
                 key={sessionData.session.id}
                 data={sessionData}
                 isUploading={uploadingSessionId === sessionData.session.id}
-                uploadProgress={
-                  uploadingSessionId === sessionData.session.id
-                    ? uploadState.overallProgress
-                    : 0
-                }
+                isBlocked={!!uploadingSessionId && uploadingSessionId !== sessionData.session.id}
+                isOnline={isOnline}
+                uploadProgress={uploadingSessionId === sessionData.session.id ? uploadState.overallProgress : 0}
                 onResume={() => handleResumeUpload(sessionData.session.id)}
-                onDelete={() => handleDeleteSession(sessionData.session.id)}
+                onDelete={() => setDeleteTarget(sessionData)}
                 onRetryFailed={() => handleRetryFailed(sessionData.session.id)}
               />
             ))}
-          </div>
-        )}
-      </main>
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="max-w-sm rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this recording?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.session.lesson.subjectName || "This class"} ({deleteTarget ? formatBytes(deleteTarget.stats.totalSizeBytes) : ""}) will be
+              removed from this device. Anything not yet uploaded is lost, and this can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (deleteTarget) void handleDeleteSession(deleteTarget.session.id);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete recording
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -7,7 +7,27 @@ import {
     Circle,
     Arrow,
     RegularPolygon,
+    Group,
 } from "react-konva";
+import {
+    BOARD_ASPECT,
+    BOARD_COORD_SPACE,
+    clampAspect,
+    publishRecordingAspect,
+    shouldSuggestRotate,
+    ERASER_WIDTH_UNITS,
+    LINE_STROKE_UNITS,
+    PEN_WIDTH_UNITS,
+    SHAPE_STROKE_UNITS,
+    denormalizePoints,
+    fitBoard,
+    isNormalizedPoints,
+    normLength,
+    normX,
+    normY,
+    normalizePoints,
+    widthToPx,
+} from "@/utils/board-space";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { gzipCompress, gzipDecompress } from "@/utils/gzip";
 import { addStrokes, getClassBySessionAndBoard, getSession } from "@/utils/db";
@@ -27,6 +47,7 @@ import ClassBottom from "@/layouts/teacher/class/component/class-bottom";
 import { clampCircle, clampRect, clampToBoard, clampTriangle, makeDragBoundFunc } from "@/utils/clamp";
 import type { Box } from "konva/lib/shapes/Transformer";
 import MediaFrame from "./media-frame";
+import RotateHint from "@/component/rotate-hint";
 import { useSession } from "@/contexts/session-context";
 import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
@@ -78,7 +99,8 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
     const activeStrokePointsRef = useRef<number[]>([]);
     const activeLineRef = useRef<Konva.Line | null>(null);
 
-    const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
+    // Stage size = the available container area (measured, never fixed).
+    const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     // Finger-writing zoom: the stage is scaled/panned on screen only.
     // Saved strokes stay in logical board coordinates (dimensions), so
     // live students and replay always see the board at normal size.
@@ -104,18 +126,60 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
     const activeShapeId = useRef<string | null>(null);
     const isDraggable = actions === ACTIONS.SELECT;
 
-    const boardW = dimensions.width;
-    const boardH = dimensions.height;
+    const stageW = dimensions.width;
+    const stageH = dimensions.height;
+
+    /* ── Board shape: the teacher's own area, locked ─────────────────────────
+       The board takes the shape of the space this teacher actually has (kept
+       within 4:3..21:9), so there are no empty bars on their screen. The shape
+       may follow window resizes only while the board is still empty and not
+       recording; after that it is LOCKED, so nothing already drawn can move or
+       stretch (a later resize just letterboxes). The locked ratio is published
+       for the session, which stores it with the recording for replay. */
+    const [lockedAspect, setLockedAspect] = useState<number | null>(null);
+    // Set when resuming a saved session: its stored ratio always wins.
+    const aspectFixedRef = useRef(false);
+    const boardIsEmpty =
+        strokes.length === 0 && rectangles.length === 0 && circles.length === 0 &&
+        triangles.length === 0 && arrows.length === 0 && straightLines.length === 0;
+
+    useEffect(() => {
+        if (stageW <= 0 || stageH <= 0 || aspectFixedRef.current) return;
+        if (lockedAspect !== null && (isRecording || !boardIsEmpty)) return;
+        const next = clampAspect(stageW, stageH);
+        if (next !== lockedAspect) setLockedAspect(next);
+    }, [stageW, stageH, isRecording, boardIsEmpty, lockedAspect]);
+
+    useEffect(() => {
+        if (lockedAspect !== null) publishRecordingAspect(lockedAspect);
+    }, [lockedAspect]);
+
+    const aspect = lockedAspect ?? BOARD_ASPECT;
+
+    /* ── Board rectangle (resolution independence) ──────────────────────────
+       The board is the largest rectangle of `aspect` that fits the stage,
+       centred; any rest is letterbox. Everything stored is a fraction of THIS
+       rectangle (0..1), so corners stay corners and the centre stays the
+       centre on every screen. boardW/boardH are its current pixel size, used
+       only for on-screen interaction maths and rendering. */
+    const board = useMemo(() => fitBoard(stageW, stageH, aspect), [stageW, stageH, aspect]);
+    const boardW = board.width;
+    const boardH = board.height;
+
+    // Normalize: board pixels → 0..1 fractions (for state/storage).
+    const nx = useCallback((px: number) => normX(px, board), [board]);
+    const ny = useCallback((px: number) => normY(px, board), [board]);
+    const nLen = useCallback((px: number) => normLength(px, board), [board]);
 
     const { sendStroke, sendShape } = useSession();
 
     /* ── Finger-writing zoom helpers ────────────────────────────────────────
        Screen space = logical space * zoom + pan. Keeping pan within these
-       bounds means the board always fills the viewport (no blank gutters). */
+       bounds means the stage always fills the viewport (no blank gutters). */
     const clampPan = useCallback((p: Position, z: number): Position => ({
-        x: Math.min(0, Math.max(boardW - boardW * z, p.x)),
-        y: Math.min(0, Math.max(boardH - boardH * z, p.y)),
-    }), [boardW, boardH]);
+        x: Math.min(0, Math.max(stageW - stageW * z, p.x)),
+        y: Math.min(0, Math.max(stageH - stageH * z, p.y)),
+    }), [stageW, stageH]);
 
     /* Zoom while keeping the board point under `center` (viewport coords) fixed. */
     const applyZoom = useCallback((center: Position, nextZoomRaw: number) => {
@@ -135,19 +199,38 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
     }, [clampPan]);
 
     const zoomBy = useCallback((delta: number) => {
-        applyZoom({ x: boardW / 2, y: boardH / 2 }, zoom + delta);
-    }, [applyZoom, boardW, boardH, zoom]);
+        applyZoom({ x: stageW / 2, y: stageH / 2 }, zoom + delta);
+    }, [applyZoom, stageW, stageH, zoom]);
 
     const resetZoom = useCallback(() => {
         setZoom(1);
         setPan({ x: 0, y: 0 });
     }, []);
 
-    /* Screen (stage-container) coords -> logical board coords used for storage. */
-    const toLogical = useCallback((pos: Position): Position => ({
-        x: (pos.x - pan.x) / zoom,
-        y: (pos.y - pan.y) / zoom,
-    }), [pan, zoom]);
+    /* Pointer → board pixels: undo zoom/pan, then subtract the letterbox
+       offset so (0,0) is the board's top-left corner. `inside` is false when
+       the pointer is on the letterbox bars. */
+    const toBoardPx = useCallback((pos: Position): { pos: Position; inside: boolean } => {
+        const x = (pos.x - pan.x) / zoom - board.x;
+        const y = (pos.y - pan.y) / zoom - board.y;
+        return { pos: { x, y }, inside: x >= 0 && y >= 0 && x <= board.width && y <= board.height };
+    }, [pan, zoom, board]);
+
+    /* Konva drag/transform callbacks speak ABSOLUTE (screen) positions. These
+       convert to board pixels and back so the existing clamp helpers keep
+       working with the letterbox offset and the zoom applied. */
+    const absToBoard = useCallback((p: Position): Position => ({
+        x: (p.x - pan.x) / zoom - board.x,
+        y: (p.y - pan.y) / zoom - board.y,
+    }), [pan, zoom, board]);
+    const boardToAbs = useCallback((p: Position): Position => ({
+        x: (p.x + board.x) * zoom + pan.x,
+        y: (p.y + board.y) * zoom + pan.y,
+    }), [pan, zoom, board]);
+    const inBoard = useCallback(
+        (fn: (p: Position) => Position) => (abs: Position) => boardToAbs(fn(absToBoard(abs))),
+        [absToBoard, boardToAbs]
+    );
 
     const touchDistance = (touches: TouchList): number => {
         const a = touches[0];
@@ -205,6 +288,14 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
                         //     savedDurationSeconds,
                         // });
 
+                        // Resume at the board shape this recording was made at, so
+                        // its saved strokes line up exactly. (Legacy sessions have
+                        // no stored ratio and keep the current measured shape.)
+                        if (session.recording.boardAspectRatio) {
+                            aspectFixedRef.current = true;
+                            setLockedAspect(session.recording.boardAspectRatio);
+                        }
+
                         // Set the session ID in local state (synchronous, immediate)
                         setLoadedSessionId(continueSessionId);
 
@@ -253,9 +344,10 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
 
         const updateDimensions = () => {
             const rect = element.getBoundingClientRect();
+            // No minimum/fixed size: the board is whatever 16:9 fits here.
             setDimensions({
-                width: Math.max(rect.width - 14, 400),
-                height: Math.max(rect.height - 14, 500),
+                width: Math.max(0, rect.width - 14),
+                height: Math.max(0, rect.height - 14),
             });
             // Board size changed (e.g. orientation flip) — stale zoom/pan would
             // no longer line up with the new logical space, so reset it.
@@ -349,6 +441,10 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
                                     id: saved.id,
                                     type: saved.type,
                                     points: parsed,
+                                    // LEGACY fallback: drafts saved before normalization hold
+                                    // pixels. They're flagged and drawn as-is (unscaled, from
+                                    // the board's top-left), never rewritten.
+                                    coordSpace: isNormalizedPoints(parsed) ? BOARD_COORD_SPACE : "legacy-px",
                                     color: saved.color,
                                     width: saved.width,
                                     timestamp: saved.timestamp,
@@ -402,10 +498,44 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
     }, [currentBoard, sessionIdRef, loadedSessionId, isInitialized]);
 
     /* ✅ FIX 2: Stable dragBoundFunc factories memoized by board dimensions */
-    const boardClamp = useCallback(
-        (pos: Position) => clampToBoard(pos, boardW, boardH),
-        [boardW, boardH]
+    const boardClamp = useMemo(
+        () => inBoard((pos: Position) => clampToBoard(pos, boardW, boardH)),
+        [inBoard, boardW, boardH]
     );
+
+    /* ── Denormalize for rendering ──────────────────────────────────────────
+       State holds 0..1 fractions; these turn them into pixels for the board's
+       CURRENT size. Recomputed on resize, so a resize never touches data.
+       Shapes without v === 2 are LEGACY pixel drafts and are drawn as-is. */
+    const px = useMemo(() => ({
+        x: (n: number) => n * boardW,
+        y: (n: number) => n * boardH,
+        len: (n: number) => n * boardW,
+        width: (units: number) => widthToPx(units, board),
+    }), [board, boardW, boardH]);
+
+    const rectPx = useCallback((r: rectangle) => r.v === 2
+        ? { x: px.x(r.x), y: px.y(r.y), width: px.x(r.width), height: px.y(r.height) }
+        : { x: r.x, y: r.y, width: r.width, height: r.height }, [px]);
+    const circlePx = useCallback((c: circle) => c.v === 2
+        ? { x: px.x(c.x), y: px.y(c.y), radius: px.len(c.radius) }
+        : { x: c.x, y: c.y, radius: c.radius }, [px]);
+    const trianglePx = useCallback((t: triangle) => t.v === 2
+        ? { x: px.x(t.x), y: px.y(t.y), size: px.len(t.size) }
+        : { x: t.x, y: t.y, size: t.size }, [px]);
+    const pointsPx = useCallback((pts: number[], v?: 2) => v === 2 ? denormalizePoints(pts, board) : pts, [board]);
+    const shapeStrokePx = useCallback((units: number | undefined, v?: 2, legacyPx = 2) =>
+        v === 2 ? px.width(units ?? SHAPE_STROKE_UNITS) : legacyPx, [px]);
+
+    const renderedStrokes = useMemo(() => strokes.map((s) => {
+        const legacy = s.coordSpace === "legacy-px";
+        const isEraser = s.type === "eraser";
+        return {
+            ...s,
+            pxPoints: legacy ? s.points : denormalizePoints(s.points, board),
+            pxWidth: legacy ? (isEraser ? 30 : 1) : px.width(s.width || (isEraser ? ERASER_WIDTH_UNITS : PEN_WIDTH_UNITS)),
+        };
+    }), [strokes, board, px]);
 
     /* ---------------- DRAWING ---------------- */
     const shapeDownEvent = useCallback(async (shape: {
@@ -433,7 +563,10 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
         const timerDuration = Math.max(0, strokeTimesRef.current.endElapsedMs - strokeTimesRef.current.startElapsedMs);
         const duration = Math.max(50, wallDuration || timerDuration);
 
-        const compressed = await gzipCompress(JSON.stringify(shape));
+        // Shapes are already normalized in state; v: 2 marks the stored JSON as
+        // board fractions so a reload never mistakes it for legacy pixels.
+        const storedShape = { ...shape, v: 2 as const };
+        const compressed = await gzipCompress(JSON.stringify(storedShape));
         const base64Data = btoa(String.fromCharCode(...compressed));
 
         const compressedShape = {
@@ -441,7 +574,8 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
             sessionId: sessionIdRef || draftSessionIdKeyRef.current,
             data: base64Data,
             color: shape.stroke || shape.fillColor || "#df4b26",
-            width: shape.strokeWidth || 2,
+            // Width units (1/10000 of board width), see utils/board-space.ts.
+            width: shape.strokeWidth || SHAPE_STROKE_UNITS,
             type: shape.type,
             timestamp,
             duration,
@@ -457,9 +591,9 @@ const Class = ({ BottomBar = ClassBottom }: ClassProps = {}) => {
             if (isRecording) {
                 sendShape({
                     id: shape.id,
-                    shape: shape as Record<string, unknown>,
+                    shape: storedShape as Record<string, unknown>,
                     color: shape.stroke || shape.fillColor || "#df4b26",
-                    strokeWidth: shape.strokeWidth || 2,
+                    strokeWidth: shape.strokeWidth || SHAPE_STROKE_UNITS,
                     shapeType: shape.type,
                     currentBoard,
                     startTime,
@@ -498,14 +632,18 @@ const penDownEvent = useCallback(async (
     const endTime = strokeTimesRef.current.end;
     const strokeId = sessionIdRef || draftSessionIdKeyRef.current;
 
-    const smoothed = updatedStroke;
+    // Normalize: the in-progress stroke is in board pixels; from here on only
+    // 0..1 fractions of the board exist (state, IndexedDB, upload).
+    const smoothed = normalizePoints(updatedStroke, board);
 
-    const newStroke = {
+    const newStroke: Stroke = {
         type,
         id: crypto.randomUUID(),
         points: smoothed,
+        coordSpace: BOARD_COORD_SPACE,
         color: type === "eraser" ? "#000" : selectedFillColor || "#df4b26",
-        width: type === "eraser" ? 30 : 2,
+        // Width in 1/10000 of board width — scales with the board on replay.
+        width: type === "eraser" ? ERASER_WIDTH_UNITS : PEN_WIDTH_UNITS,
         timestamp,
         duration,
         startTime,
@@ -559,7 +697,7 @@ const penDownEvent = useCallback(async (
     } catch (err) {
         // console.error("❌ Failed to save stroke to IndexedDB:", err);
     }
-}, [currentStroke, isRecording, sessionIdRef, selectedFillColor, currentBoard, dispatch, timerElapsedSeconds, sendStroke]);
+}, [currentStroke, isRecording, sessionIdRef, selectedFillColor, currentBoard, dispatch, timerElapsedSeconds, sendStroke, board]);
 
     /* ── startDrawing ───────────────────────────────────────────────────────── */
     const startDrawing = useCallback((rawPos: Position) => {
@@ -582,11 +720,13 @@ const penDownEvent = useCallback(async (
             case ACTIONS.ERASER:
                 setCurrentStroke([pos.x, pos.y]); // unchanged
                 break;
+            // Shapes go into state normalized (v: 2): positions as board fractions,
+            // radius/size as a fraction of board width, strokeWidth in width units.
             case ACTIONS.RECTANGLE: {
                 const id = crypto.randomUUID();
                 activeShapeId.current = id;
                 setRectangles(prev => [...prev, {
-                    id, x: pos.x, y: pos.y,
+                    id, v: 2, x: nx(pos.x), y: ny(pos.y),
                     width: 0, height: 0,
                     fillColor: selectedFillColor || "transparent",
                 }]);
@@ -596,7 +736,7 @@ const penDownEvent = useCallback(async (
                 const id = crypto.randomUUID();
                 activeShapeId.current = id;
                 setCircles(prev => [...prev, {
-                    id, x: pos.x, y: pos.y,
+                    id, v: 2, x: nx(pos.x), y: ny(pos.y),
                     radius: 0,
                     fillColor: selectedFillColor || "transparent",
                 }]);
@@ -606,11 +746,11 @@ const penDownEvent = useCallback(async (
                 const id = crypto.randomUUID();
                 activeShapeId.current = id;
                 setTriangles(prev => [...prev, {
-                    id, x: pos.x, y: pos.y,
+                    id, v: 2, x: nx(pos.x), y: ny(pos.y),
                     size: 0,
                     fillColor: selectedFillColor || "#000",
                     stroke: selectedFillColor || "#ffffff",
-                    strokeWidth: 2,
+                    strokeWidth: SHAPE_STROKE_UNITS,
                 }]);
                 break;
             }
@@ -618,8 +758,8 @@ const penDownEvent = useCallback(async (
                 const id = crypto.randomUUID();
                 activeShapeId.current = id;
                 setArrows(prev => [...prev, {
-                    id,
-                    points: [pos.x, pos.y, pos.x, pos.y],
+                    id, v: 2,
+                    points: [nx(pos.x), ny(pos.y), nx(pos.x), ny(pos.y)],
                     stroke: strokeColor,
                     fillColor: selectedFillColor || "transparent",
                 }]);
@@ -629,16 +769,16 @@ const penDownEvent = useCallback(async (
                 const id = crypto.randomUUID();
                 activeShapeId.current = id;
                 setStraightLines(prev => [...prev, {
-                    id,
-                    points: [pos.x, pos.y, pos.x, pos.y],
+                    id, v: 2,
+                    points: [nx(pos.x), ny(pos.y), nx(pos.x), ny(pos.y)],
                     stroke: selectedFillColor || "#000",
-                    strokeWidth: 3,
+                    strokeWidth: LINE_STROKE_UNITS,
                     fillColor: selectedFillColor || "#000",
                 }]);
                 break;
             }
         }
-    }, [pauseTime, boardW, boardH, actions, selectedFillColor, timer.timerDisplay, timerRunning, timerElapsedSeconds]);
+    }, [pauseTime, boardW, boardH, actions, selectedFillColor, timer.timerDisplay, timerRunning, timerElapsedSeconds, nx, ny]);
 
     /* ── updateDrawing ──────────────────────────────────────────────────────── */
     const updateDrawing = useCallback((rawPos: Position) => {
@@ -664,9 +804,10 @@ const penDownEvent = useCallback(async (
                 const y = Math.max(0, Math.min(pos.y, start.y));
                 const maxX = Math.min(Math.max(pos.x, start.x), boardW);
                 const maxY = Math.min(Math.max(pos.y, start.y), boardH);
+                // Geometry is worked out in board pixels, then normalized for state.
                 setRectangles(prev => prev.map(r =>
                     r.id === activeShapeId.current
-                        ? { ...r, x, y, width: maxX - x, height: maxY - y }
+                        ? { ...r, x: nx(x), y: ny(y), width: nx(maxX - x), height: ny(maxY - y) }
                         : r
                 ));
                 break;
@@ -679,7 +820,7 @@ const penDownEvent = useCallback(async (
                 const maxRadius = Math.min(rawRadius, cx, boardW - cx, cy, boardH - cy);
                 setCircles(prev => prev.map(c =>
                     c.id === activeShapeId.current
-                        ? { ...c, x: cx, y: cy, radius: Math.max(0, maxRadius) }
+                        ? { ...c, x: nx(cx), y: ny(cy), radius: nLen(Math.max(0, maxRadius)) }
                         : c
                 ));
                 break;
@@ -690,7 +831,7 @@ const penDownEvent = useCallback(async (
                 const maxSize = Math.min(rawSize, start.x, boardW - start.x, start.y, boardH - start.y);
                 setTriangles(prev => prev.map(t =>
                     t.id === activeShapeId.current
-                        ? { ...t, size: Math.max(0, maxSize) }
+                        ? { ...t, size: nLen(Math.max(0, maxSize)) }
                         : t
                 ));
                 break;
@@ -699,7 +840,7 @@ const penDownEvent = useCallback(async (
             case ACTIONS.ARROW:
                 setArrows(prev => prev.map(a =>
                     a.id === activeShapeId.current
-                        ? { ...a, points: [start.x, start.y, pos.x, pos.y] }
+                        ? { ...a, points: [nx(start.x), ny(start.y), nx(pos.x), ny(pos.y)] }
                         : a
                 ));
                 break;
@@ -707,12 +848,12 @@ const penDownEvent = useCallback(async (
             case ACTIONS.LINE:
                 setStraightLines(prev => prev.map(l =>
                     l.id === activeShapeId.current
-                        ? { ...l, points: [start.x, start.y, pos.x, pos.y] }
+                        ? { ...l, points: [nx(start.x), ny(start.y), nx(pos.x), ny(pos.y)] }
                         : l
                 ));
                 break;
         }
-    }, [pauseTime, boardW, boardH, actions, timerRunning]);
+    }, [pauseTime, boardW, boardH, actions, timerRunning, nx, ny, nLen]);
 
     /* ── finishDrawing ──────────────────────────────────────────────────────── */
     const finishDrawing = useCallback(async () => {
@@ -767,15 +908,19 @@ const penDownEvent = useCallback(async (
     }, [pauseTime, actions, rectangles, circles, triangles, arrows, straightLines, penDownEvent, shapeDownEvent, timer.timerDisplay, timerRunning, timerElapsedSeconds]);
 
     /* ── Event handlers ─────────────────────────────────────────────────────── */
+    // Strokes may only START on the board; a press on the letterbox bars is
+    // ignored. Once drawing, moves past the edge are clamped by updateDrawing.
     const handleMouseDown = useCallback((e: KonvaEventObject<MouseEvent>) => {
         const pos = e.target.getStage()?.getPointerPosition();
-        if (pos) startDrawing(toLogical(pos));
-    }, [startDrawing, toLogical]);
+        if (!pos) return;
+        const hit = toBoardPx(pos);
+        if (hit.inside) startDrawing(hit.pos);
+    }, [startDrawing, toBoardPx]);
 
     const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
         const pos = e.target.getStage()?.getPointerPosition();
-        if (pos) updateDrawing(toLogical(pos));
-    }, [updateDrawing, toLogical]);
+        if (pos) updateDrawing(toBoardPx(pos).pos);
+    }, [updateDrawing, toBoardPx]);
 
     const handleMouseUp = useCallback(() => finishDrawing(), [finishDrawing]);
 
@@ -795,8 +940,10 @@ const penDownEvent = useCallback(async (
         }
 
         const pos = stage?.getPointerPosition();
-        if (pos) startDrawing(toLogical(pos));
-    }, [startDrawing, toLogical]);
+        if (!pos) return;
+        const hit = toBoardPx(pos);
+        if (hit.inside) startDrawing(hit.pos);
+    }, [startDrawing, toBoardPx]);
 
     const handleTouchMove = useCallback((e: KonvaEventObject<TouchEvent>) => {
         e.evt.preventDefault();
@@ -815,8 +962,8 @@ const penDownEvent = useCallback(async (
         }
 
         const pos = stage?.getPointerPosition();
-        if (pos) updateDrawing(toLogical(pos));
-    }, [updateDrawing, toLogical, applyZoom, zoom]);
+        if (pos) updateDrawing(toBoardPx(pos).pos);
+    }, [updateDrawing, toBoardPx, applyZoom, zoom]);
 
     const handleTouchEnd = useCallback((e: KonvaEventObject<TouchEvent>) => {
         e.evt.preventDefault();
@@ -836,53 +983,64 @@ const penDownEvent = useCallback(async (
 
     /* ✅ FIX 3: Pre-compute dragBoundFuncs per rectangle/circle/triangle
        using useMemo so they don't recreate on every render */
+    // Drag limits are computed in board pixels (current size) and wrapped by
+    // inBoard() so they also respect the letterbox offset and zoom.
     const rectBoundFuncs = useMemo(() =>
         Object.fromEntries(
-            rectangles.map(r => [
-                r.id,
-                makeDragBoundFunc(r.width, r.height, boardW, boardH),
-            ])
+            rectangles.map(r => {
+                const p = rectPx(r);
+                return [r.id, inBoard(makeDragBoundFunc(p.width, p.height, boardW, boardH))];
+            })
         ),
-        [rectangles, boardW, boardH]
+        [rectangles, boardW, boardH, rectPx, inBoard]
     );
 
     const circleBoundFuncs = useMemo(() =>
         Object.fromEntries(
-            circles.map(c => [
-                c.id,
-                (pos: Position) => ({
-                    x: Math.max(c.radius, Math.min(pos.x, boardW - c.radius)),
-                    y: Math.max(c.radius, Math.min(pos.y, boardH - c.radius)),
-                }),
-            ])
+            circles.map(c => {
+                const { radius } = circlePx(c);
+                return [
+                    c.id,
+                    inBoard((pos: Position) => ({
+                        x: Math.max(radius, Math.min(pos.x, boardW - radius)),
+                        y: Math.max(radius, Math.min(pos.y, boardH - radius)),
+                    })),
+                ];
+            })
         ),
-        [circles, boardW, boardH]
+        [circles, boardW, boardH, circlePx, inBoard]
     );
 
     const triangleBoundFuncs = useMemo(() =>
         Object.fromEntries(
-            triangles.map(t => [
-                t.id,
-                (pos: Position) => ({
-                    x: Math.max(t.size, Math.min(pos.x, boardW - t.size)),
-                    y: Math.max(t.size, Math.min(pos.y, boardH - t.size)),
-                }),
-            ])
+            triangles.map(t => {
+                const { size } = trianglePx(t);
+                return [
+                    t.id,
+                    inBoard((pos: Position) => ({
+                        x: Math.max(size, Math.min(pos.x, boardW - size)),
+                        y: Math.max(size, Math.min(pos.y, boardH - size)),
+                    })),
+                ];
+            })
         ),
-        [triangles, boardW, boardH]
+        [triangles, boardW, boardH, trianglePx, inBoard]
     );
 
+    // Transformer boxes are absolute; compare against the board's on-screen rect.
     const transformerBoundBox = useCallback((oldBox: Box, newBox: Box) => {
+        const topLeft = boardToAbs({ x: 0, y: 0 });
+        const bottomRight = boardToAbs({ x: boardW, y: boardH });
         if (
-            newBox.x < 0 ||
-            newBox.y < 0 ||
-            newBox.x + newBox.width > boardW ||
-            newBox.y + newBox.height > boardH
+            newBox.x < topLeft.x ||
+            newBox.y < topLeft.y ||
+            newBox.x + newBox.width > bottomRight.x ||
+            newBox.y + newBox.height > bottomRight.y
         ) {
             return oldBox;
         }
         return newBox;
-    }, [boardW, boardH]);
+    }, [boardW, boardH, boardToAbs]);
 
     return (
         <>
@@ -909,8 +1067,8 @@ const penDownEvent = useCallback(async (
                     overflow-hidden
                 ">
                         <Stage
-                            width={boardW}
-                            height={boardH}
+                            width={stageW}
+                            height={stageH}
                             x={pan.x}
                             y={pan.y}
                             scaleX={zoom}
@@ -924,17 +1082,22 @@ const penDownEvent = useCallback(async (
                             onTouchEnd={handleTouchEnd}
                         >
                             <Layer>
+                                {/* Letterbox: stage area outside the 16:9 board. */}
+                                <Rect x={0} y={0} width={stageW} height={stageH} fill="#f1f5f9" listening={false} />
+                                {/* Board group: (0,0) is the board's top-left, so children use board pixels. */}
+                                <Group x={board.x} y={board.y} clipX={0} clipY={0} clipWidth={boardW} clipHeight={boardH}>
                                 <Rect x={0} y={0} width={boardW} height={boardH} fill="#ffffff" onClick={() => trRef.current && trRef.current.nodes([])} />
 
-                                <Line points={[40, 0, 40, boardH]} stroke="#E5E7EB" strokeWidth={1} opacity={0.5} listening={false} />
-                                <Line points={[boardW - 40, 0, boardW - 40, boardH]} stroke="#E5E7EB" strokeWidth={1} opacity={0.5} listening={false} />
+                                {/* Margin guides at 4% of board width (relative, not fixed px). */}
+                                <Line points={[boardW * 0.04, 0, boardW * 0.04, boardH]} stroke="#E5E7EB" strokeWidth={1} opacity={0.5} listening={false} />
+                                <Line points={[boardW * 0.96, 0, boardW * 0.96, boardH]} stroke="#E5E7EB" strokeWidth={1} opacity={0.5} listening={false} />
 
-                                {strokes.map((s) => (
+                                {renderedStrokes.map((s) => (
                                     <Line
                                         key={s.id}
-                                        points={s.points}
+                                        points={s.pxPoints}
                                         stroke={s.color}
-                                        strokeWidth={s.type === "eraser" ? 30 : 1}
+                                        strokeWidth={s.pxWidth}
                                         lineCap="round"
                                         lineJoin="round"
                                         tension={0.4}
@@ -949,7 +1112,7 @@ const penDownEvent = useCallback(async (
                                     <Line
                                         points={currentStroke}
                                         stroke="#fff"
-                                        strokeWidth={30}
+                                        strokeWidth={px.width(ERASER_WIDTH_UNITS)}
                                         lineCap="round"
                                         lineJoin="round"
                                         tension={0.4}
@@ -957,45 +1120,46 @@ const penDownEvent = useCallback(async (
                                     />
                                 )}
 
-                                {rectangles.map((rectangle) => (
+                                {rectangles.map((rectangle) => {
+                                    const p = rectPx(rectangle);
+                                    return (
                                     <Rect
                                         key={rectangle.id}
-                                        x={rectangle.x}
-                                        y={rectangle.y}
-                                        height={rectangle.height}
-                                        width={rectangle.width}
+                                        x={p.x}
+                                        y={p.y}
+                                        height={p.height}
+                                        width={p.width}
                                         fill={rectangle.fillColor}
                                         stroke={strokeColor}
-                                        strokeWidth={2}
+                                        strokeWidth={shapeStrokePx(undefined, rectangle.v)}
                                         draggable={isDraggable}
                                         onClick={onClick}
                                         onDblClick={onDblClick}
                                         // ✅ FIX 3: Use precomputed function from memo
                                         dragBoundFunc={rectBoundFuncs[rectangle.id]}
                                         onDragEnd={(e) => {
+                                            // node.x()/y() are board pixels (inside the board Group).
                                             const node = e.target;
-                                            const clamped = clampRect(
-                                                { ...rectangle, x: node.x(), y: node.y() },
-                                                boardW,
-                                                boardH
-                                            );
+                                            const clamped = clampRect({ ...rectangle, ...p, x: node.x(), y: node.y() }, boardW, boardH);
                                             node.position({ x: clamped.x, y: clamped.y });
-                                            setRectangles(prev =>
-                                                prev.map(r => r.id === rectangle.id ? { ...r, x: clamped.x, y: clamped.y } : r)
-                                            );
+                                            const next = rectangle.v === 2 ? { x: nx(clamped.x), y: ny(clamped.y) } : { x: clamped.x, y: clamped.y };
+                                            setRectangles(prev => prev.map(r => r.id === rectangle.id ? { ...r, ...next } : r));
                                         }}
                                     />
-                                ))}
+                                    );
+                                })}
 
-                                {circles.map((circle) => (
+                                {circles.map((circle) => {
+                                    const p = circlePx(circle);
+                                    return (
                                     <Circle
                                         key={circle.id}
-                                        x={circle.x}
-                                        y={circle.y}
-                                        radius={circle.radius}
+                                        x={p.x}
+                                        y={p.y}
+                                        radius={p.radius}
                                         fill={circle.fillColor}
                                         stroke={strokeColor}
-                                        strokeWidth={2}
+                                        strokeWidth={shapeStrokePx(undefined, circle.v)}
                                         draggable={isDraggable}
                                         onClick={onClick}
                                         onDblClick={onDblClick}
@@ -1003,30 +1167,28 @@ const penDownEvent = useCallback(async (
                                         dragBoundFunc={circleBoundFuncs[circle.id]}
                                         onDragEnd={(e) => {
                                             const node = e.target;
-                                            const clamped = clampCircle(
-                                                { ...circle, x: node.x(), y: node.y() },
-                                                boardW,
-                                                boardH
-                                            );
+                                            const clamped = clampCircle({ ...circle, ...p, x: node.x(), y: node.y() }, boardW, boardH);
                                             node.position({ x: clamped.x, y: clamped.y });
-                                            setCircles(prev =>
-                                                prev.map(c => c.id === circle.id ? { ...c, x: clamped.x, y: clamped.y } : c)
-                                            );
+                                            const next = circle.v === 2 ? { x: nx(clamped.x), y: ny(clamped.y) } : { x: clamped.x, y: clamped.y };
+                                            setCircles(prev => prev.map(c => c.id === circle.id ? { ...c, ...next } : c));
                                         }}
                                     />
-                                ))}
+                                    );
+                                })}
 
-                                {triangles.map((triangle) => (
+                                {triangles.map((triangle) => {
+                                    const p = trianglePx(triangle);
+                                    return (
                                     <RegularPolygon
                                         key={triangle.id}
                                         id={triangle.id}
-                                        x={triangle.x}
-                                        y={triangle.y}
+                                        x={p.x}
+                                        y={p.y}
                                         sides={3}
-                                        radius={triangle.size}
+                                        radius={p.size}
                                         fill={triangle.fillColor}
                                         stroke={strokeColor}
-                                        strokeWidth={2}
+                                        strokeWidth={shapeStrokePx(triangle.strokeWidth, triangle.v)}
                                         draggable={isDraggable}
                                         onClick={onClick}
                                         onDblClick={onDblClick}
@@ -1034,25 +1196,21 @@ const penDownEvent = useCallback(async (
                                         dragBoundFunc={triangleBoundFuncs[triangle.id]}
                                         onDragEnd={(e) => {
                                             const node = e.target;
-                                            const clamped = clampTriangle(
-                                                { ...triangle, x: node.x(), y: node.y() },
-                                                boardW,
-                                                boardH
-                                            );
+                                            const clamped = clampTriangle({ ...triangle, ...p, x: node.x(), y: node.y() }, boardW, boardH);
                                             node.position({ x: clamped.x, y: clamped.y });
-                                            setTriangles(prev =>
-                                                prev.map(t => t.id === triangle.id ? { ...t, x: clamped.x, y: clamped.y } : t)
-                                            );
+                                            const next = triangle.v === 2 ? { x: nx(clamped.x), y: ny(clamped.y) } : { x: clamped.x, y: clamped.y };
+                                            setTriangles(prev => prev.map(t => t.id === triangle.id ? { ...t, ...next } : t));
                                         }}
                                     />
-                                ))}
+                                    );
+                                })}
 
                                 {arrows.map((arrow) => (
                                     <Arrow
                                         key={arrow.id}
-                                        points={arrow.points}
+                                        points={pointsPx(arrow.points, arrow.v)}
                                         stroke={arrow.stroke}
-                                        strokeWidth={2}
+                                        strokeWidth={shapeStrokePx(undefined, arrow.v)}
                                         fill={arrow.fillColor}
                                         draggable={isDraggable}
                                         onClick={onClick}
@@ -1065,9 +1223,9 @@ const penDownEvent = useCallback(async (
                                     <Line
                                         key={line.id}
                                         id={line.id}
-                                        points={line.points}
+                                        points={pointsPx(line.points, line.v)}
                                         stroke={line.stroke}
-                                        strokeWidth={line.strokeWidth || 3}
+                                        strokeWidth={shapeStrokePx(line.strokeWidth ?? LINE_STROKE_UNITS, line.v, line.strokeWidth || 3)}
                                         lineCap="round"
                                         lineJoin="round"
                                         draggable={isDraggable}
@@ -1078,6 +1236,9 @@ const penDownEvent = useCallback(async (
                                 ))}
 
 
+                                </Group>
+
+                                {/* Outside the clipped board group so handles at the edge stay visible. */}
                                 <Transformer
                                     ref={trRef}
                                     rotateEnabled={false}
@@ -1099,20 +1260,26 @@ const penDownEvent = useCallback(async (
                                     boundBoxFunc={transformerBoundBox}
                                 />
                             </Layer>
+                            {/* In-progress pen stroke, drawn imperatively in board pixels. */}
                             <Layer listening={false}>
-    <Line
-        ref={activeLineRef}
-        points={activeStrokePointsRef.current}
-        stroke={selectedFillColor || "#df4b26"}
-        strokeWidth={1}
-        lineCap="round"
-        lineJoin="round"
-        tension={0.4}
-    />
-</Layer>
+                                <Group x={board.x} y={board.y}>
+                                    <Line
+                                        ref={activeLineRef}
+                                        points={activeStrokePointsRef.current}
+                                        stroke={selectedFillColor || "#df4b26"}
+                                        strokeWidth={px.width(PEN_WIDTH_UNITS)}
+                                        lineCap="round"
+                                        lineJoin="round"
+                                        tension={0.4}
+                                    />
+                                </Group>
+                            </Layer>
                         </Stage>
 
                         <MediaFrame />
+
+                        {/* Wide board on an upright phone: suggest rotating for a bigger board. */}
+                        <RotateHint show={shouldSuggestRotate(aspect, stageW, stageH)} />
 
                         {/* Finger-writing zoom controls — enlarges the drawing surface on
                             screen only (pinch-to-zoom works too). Strokes are always saved
