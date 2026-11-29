@@ -110,6 +110,7 @@ export function useClassPresence({ hub, audio, students, enabled }: UseClassPres
         setTimeout(() => {
           leaveTimers.current.delete(studentId);
           commit(studentId, { state: "left", at: Date.now() });
+          playNotificationSound("leave");
           toast(`${nameOf(studentId)} left the class`, { icon: "🔴", id: `presence-${studentId}` });
         }, LEAVE_GRACE_MS)
       );

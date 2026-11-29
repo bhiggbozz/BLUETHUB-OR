@@ -49,6 +49,14 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // The pdf.js worker is emitted as an asset; keep it off the `.mjs`
+        // extension. Our nginx has no MIME type for `.mjs` and serves it as
+        // application/octet-stream, which browsers refuse to run as a module
+        // worker — every PDF then dropped to the "fallback viewer".
+        assetFileNames: (asset) => {
+          const name = asset.names?.[0] ?? "";
+          return name.endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]";
+        },
         manualChunks: {
           "vendor-react": ["react", "react-dom", "react-router-dom"],
           "vendor-redux": ["@reduxjs/toolkit", "react-redux"],
