@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@bluethub/ui-kit";
-import { Trash2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import BoardCanvas, { type BoardCanvasHandle } from "./board-canvas";
 import BoardToolRail from "./board/board-tool-rail";
 import BoardPageNav from "./board/board-page-nav";
-import { BoardPropertiesPanel, BoardPropertiesTrigger } from "./board/board-properties-panel";
+import BoardStage from "./board/board-stage";
+import { BoardPropertiesPanel } from "./board/board-properties-panel";
 import { useLiveBoardStrokes } from "@/hooks/useLiveBoardStrokes";
 import type { LiveBoardHubClient, BoardSnapshot } from "@/services/live-board-hub";
 import type { StrokeSegment } from "@/utils/stroke-segmentation";
@@ -62,6 +62,11 @@ interface LiveBoardProps {
   /** Class is over: the board stays visible but nothing can be drawn,
    * cleared, or switched (none of it would be saved any more). */
   locked?: boolean;
+  /** Show the "Teacher's board · B#" chip on the board itself (viewers only).
+   * The live room shows it in its own floating title instead. */
+  showBoardLabel?: boolean;
+  /** Fired whenever the board on screen changes (B1, B2, …). */
+  onCurrentBoardChange?: (board: number) => void;
 }
 
 /**
@@ -89,6 +94,8 @@ export default function LiveBoard({
   startedAtMs,
   serverOffsetMs,
   locked = false,
+  showBoardLabel = true,
+  onCurrentBoardChange,
 }: LiveBoardProps) {
   const board = useLiveBoardStrokes(initialSnapshot?.currentBoard ?? 1);
   const canvasRef = useRef<BoardCanvasHandle | null>(null);
@@ -189,6 +196,7 @@ export default function LiveBoard({
     if (locked) return;
     const from = board.currentBoard;
     const next = board.addBoard();
+    if (next === null) return; // already at MAX_BOARDS
     onLocalBoardSwitch?.(from, next);
     void hub.switchBoard(next);
     dataChannel.sendBoardData(encodeBoardMessage({ t: "switch", b: next }));
@@ -205,82 +213,53 @@ export default function LiveBoard({
     dataChannel.sendBoardData(encodeBoardMessage({ t: "clear", b: board.currentBoard }));
   };
 
+  // Lets the room show which board the class is on (e.g. in its title chip).
+  useEffect(() => {
+    onCurrentBoardChange?.(board.currentBoard);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.currentBoard]);
+
   return (
-    <div className={`flex h-full flex-col gap-2 ${className ?? ""}`}>
-      {/* Narrow screens only — on md+ the board switcher and Clear live in the
-          side panel instead, so this row's height goes to the board. */}
-      {canDraw && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-2.5 py-1.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] md:hidden">
-          <BoardPageNav
-            currentBoard={board.currentBoard}
-            availableBoards={board.availableBoards}
-            onSwitch={handleSwitchBoard}
-            onAdd={handleAddBoard}
-          />
-          <div className="flex shrink-0 items-center gap-2">
-            <BoardPropertiesTrigger
-              tool={tool}
-              width={width}
-              onWidthChange={setWidth}
-              widths={WIDTHS}
-              eraserWidth={30}
-              colorMode="palette"
-              color={color}
-              onColorChange={setColor}
-              palette={PALETTE}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleClear}
-              title="Clear this board"
-              aria-label="Clear this board"
-              className="h-8"
-            >
-              <Trash2 className="size-4" />
-            </Button>
+    <BoardStage
+      className={className}
+      canvas={
+        <BoardCanvas
+          ref={canvasRef}
+          strokes={board.strokes}
+          canDraw={canDraw && !locked}
+          color={color}
+          width={width}
+          tool={tool}
+          currentBoard={board.currentBoard}
+          onSegment={(segment) => {
+            board.addStroke(segment); // optimistic local echo — the author never gets one from the hub
+            void hub.sendStroke(segment); // keeps the hub snapshot current for late joiners/reconnects
+            dataChannel.sendBoardData(
+              encodeBoardMessage(strokeSegmentToWireMessage(segment, serverOffsetMs, startedAtMs))
+            ); // the actual live-sync path, riding the same connection as the audio
+            onLocalSegment?.(segment);
+          }}
+          onUndoSegments={(ids) => {
+            board.removeStrokes(ids);
+            ids.forEach((id) => {
+              void hub.removeStroke(id);
+              dataChannel.sendBoardData(encodeBoardMessage({ t: "remove", id }));
+            });
+          }}
+          viewOnlyLabel={canDraw || !showBoardLabel ? undefined : `Teacher's board · B${board.currentBoard}`}
+        />
+      }
+      overlay={
+        !canDraw &&
+        isLagging && (
+          <div className="pointer-events-none absolute left-1/2 top-16 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 shadow short:top-12">
+            <Loader2 className="size-3.5 animate-spin" /> Connection slow — catching up…
           </div>
-        </div>
-      )}
-
-      {!canDraw && isLagging && (
-        <div className="flex items-center gap-1.5 self-start rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-          <Loader2 className="size-3.5 animate-spin" /> Connection slow — catching up…
-        </div>
-      )}
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
-        {canDraw && (
-          <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} className="order-2 md:order-none" />
-        )}
-        <div className="order-1 min-h-0 flex-1 md:order-none">
-          <BoardCanvas
-            ref={canvasRef}
-            strokes={board.strokes}
-            canDraw={canDraw && !locked}
-            color={color}
-            width={width}
-            tool={tool}
-            currentBoard={board.currentBoard}
-            onSegment={(segment) => {
-              board.addStroke(segment); // optimistic local echo — the author never gets one from the hub
-              void hub.sendStroke(segment); // keeps the hub snapshot current for late joiners/reconnects
-              dataChannel.sendBoardData(
-                encodeBoardMessage(strokeSegmentToWireMessage(segment, serverOffsetMs, startedAtMs))
-              ); // the actual live-sync path, riding the same connection as the audio
-              onLocalSegment?.(segment);
-            }}
-            onUndoSegments={(ids) => {
-              board.removeStrokes(ids);
-              ids.forEach((id) => {
-                void hub.removeStroke(id);
-                dataChannel.sendBoardData(encodeBoardMessage({ t: "remove", id }));
-              });
-            }}
-            viewOnlyLabel={canDraw ? undefined : `Teacher's board · B${board.currentBoard}`}
-          />
-        </div>
-        {canDraw && (
+        )
+      }
+      toolRail={canDraw ? <BoardToolRail tool={tool} onToolChange={setTool} onUndo={handleUndo} /> : undefined}
+      panel={
+        canDraw ? (
           <BoardPropertiesPanel
             boardNav={
               <BoardPageNav
@@ -288,7 +267,7 @@ export default function LiveBoard({
                 availableBoards={board.availableBoards}
                 onSwitch={handleSwitchBoard}
                 onAdd={handleAddBoard}
-                className="flex-wrap overflow-visible"
+                layout="grid"
               />
             }
             onClear={handleClear}
@@ -302,8 +281,8 @@ export default function LiveBoard({
             onColorChange={setColor}
             palette={PALETTE}
           />
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    />
   );
 }

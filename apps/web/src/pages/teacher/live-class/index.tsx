@@ -32,6 +32,7 @@ import { getErrorMessage } from "@/utils/errors";
 import { formatWAT, serverOffsetMs, secondsUntil, formatCountdown } from "@/utils/live-class-time";
 import { cn } from "@/lib/utils";
 import { TcEmpty, TcError, TcSkeletonRows, TeacherPageHeader, tcBtn } from "../component/ui/primitives";
+import { enterFullscreenOnTouch, exitFullscreen } from "@/utils/fullscreen";
 
 const MIN_DURATION = 5;
 const MAX_DURATION = 40;
@@ -106,17 +107,22 @@ const TeacherLiveClassIndex = () => {
   );
 
   const handleStartScheduled = async (liveClass: LiveClassDto) => {
+    // Phones/tablets: full-screen board. Must happen inside the tap, before
+    // the await below, or the browser refuses it.
+    enterFullscreenOnTouch();
     setBusyId(liveClass.id);
     try {
       await liveClassService.start(liveClass.id);
       navigate(`/teacher/live-class/room/${liveClass.id}`);
     } catch (err) {
+      exitFullscreen(); // didn't start — don't leave the list stuck in full screen
       toast.error(getErrorMessage(err, "Could not start the live class."));
       setBusyId(null);
     }
   };
 
   const handleRejoin = (liveClass: LiveClassDto) => {
+    enterFullscreenOnTouch();
     navigate(`/teacher/live-class/room/${liveClass.id}`);
   };
 

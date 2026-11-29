@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { HubStroke } from "@/services/live-board-hub";
 
+/** Most boards one person can have in a live class (B1 … B15). */
+export const MAX_BOARDS = 15;
+
 interface BoardBuckets {
   [boardIndex: number]: HubStroke[];
 }
@@ -109,7 +112,9 @@ export function useLiveBoardStrokes(initialBoard = 1) {
     [registerBoard]
   );
 
-  const addBoard = useCallback(() => {
+  /** Creates and switches to the next board; null once MAX_BOARDS exist. */
+  const addBoard = useCallback((): number | null => {
+    if (availableBoards.length >= MAX_BOARDS) return null;
     const next = Math.max(...availableBoards, 0) + 1;
     registerBoard(next);
     switchBoard(next);
