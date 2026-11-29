@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AlertTriangle, Hammer, Loader2, RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, Hammer, Loader2, Printer, RefreshCw, Send } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, toast } from "@bluethub/ui-kit";
 import { useAuthContext } from "@/contexts/auth-context";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
@@ -238,6 +238,19 @@ const ClassCardsPage = () => {
                 <Button size="sm" variant="outline" onClick={handleSubmitAll} disabled={submittingAll} className="gap-1.5">
                   {submittingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
                   Submit all ready
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!cards.length}
+                  onClick={() =>
+                    navigate(
+                      `${location.pathname.replace(/\/class-cards\/?$/, "/class-print")}?classroomId=${classroomId}&termId=${termId}`
+                    )
+                  }
+                  className="gap-1.5"
+                >
+                  <Printer className="size-3.5" /> Print class
                 </Button>
               </div>
             </CardHeader>

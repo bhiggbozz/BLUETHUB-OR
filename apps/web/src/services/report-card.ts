@@ -1,3 +1,4 @@
+import axios from "axios";
 import { getTenantFromUrl } from "@/utils/subdomain";
 import { API, type TResponse } from ".";
 
@@ -21,12 +22,25 @@ import { API, type TResponse } from ".";
 //   POST /api/report-card/cards/{cardId}/approve
 //   POST /api/report-card/cards/{cardId}/reject
 //   POST /api/report-card/classes/{classroomId}/terms/{termId}/publish
-// Phase 2 adds: print, class-print, mine, children/{studentId}/cards, client-error.
 // settings.defaultAdditionalInfo (school-wide note) is echoed read-only as
 // additionalInfo on every card/print/student/parent view listed above.
 // GET /cards/{cardId} also carries previousTermBehaviour (that student's most
 // recent prior card's behaviour ratings, or null) — the frontend pre-fills any
 // unrated item from it, editable, with no fallback when it's null.
+//
+// Phase 2:
+//   GET  /api/report-card/cards/{cardId}/print    — CardPrintDto; authorized for
+//        the card's teacher/approver roles, the card's own student, and that
+//        student's parent (one endpoint, authorization by relationship).
+//   GET  /api/report-card/class-print?classroomId&termId&page&pageSize  — paginated
+//        ClassPrintDto; getClassPrint() walks every page and concatenates `cards`.
+//   GET  /api/report-card/verify/{cardId}?token=...  — PUBLIC: no Authorization,
+//        no X-Tenant-ID. Confirms authenticity only — no scores/grades/remarks.
+//        Any failure (wrong token, tampered, not approved, not found) is always
+//        exactly { valid: false, message }.
+//   GET  /api/report-card/mine                      — ReportCardListItemDto[]
+//   GET  /api/report-card/children/{studentId}/cards — ReportCardListItemDto[]
+//   POST /api/report-card/client-error               — fire-and-forget, { saved }
 // ───────────────────────────────────────────────────────────────────────────────
 
 const headers = () => ({ "X-Tenant-ID": getTenantFromUrl() });
@@ -312,6 +326,97 @@ export interface RejectCardPayload {
   reason: string;
 }
 
+// ── Phase 2, Area E — print & QR authenticity ──────────────────────────────
+
+/** Same fields `CardEditorDto` shows, minus draft-only `reviewNote`, plus the
+ * approval line and the opaque token the QR encodes. Authorized for the
+ * card's teacher/approver roles, the card's own student, and that student's
+ * parent — one endpoint, authorization by relationship. */
+export interface CardPrintDto {
+  cardId: string;
+  status: ReportCardStatus;
+  school: CardSchoolDto;
+  templateKey: string | null;
+  templateOptions: string | null;
+  studentId: string;
+  studentName: string;
+  classroomId: string;
+  className: string;
+  termId: string;
+  termName: string;
+  sessionName: string;
+  averageScore: number | null;
+  classPosition: number | null;
+  classSize: number | null;
+  showPosition: boolean;
+  attendance: CardAttendanceDto;
+  classTeacherRemark: string | null;
+  headTeacherRemark: string | null;
+  additionalInfo: string | null;
+  ratingMax: number;
+  gradeBands: GradeBandDto[];
+  subjects: CardSubjectRowDto[];
+  behaviour: CardBehaviourRowDto[];
+  /** Same carry-over source as CardEditorDto — only matters here if the
+   * printed card is still being finalized; usually null by Published. */
+  previousTermBehaviour: PreviousTermBehaviourDto | null;
+  publishedAt: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  /** Opaque — never displayed, only encoded into the QR's verify URL. */
+  verificationToken: string;
+}
+
+export interface ClassPrintDto {
+  classroomId: string;
+  className: string;
+  termName: string;
+  sessionName: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  cards: CardPrintDto[];
+}
+
+/** Deliberately excludes scores/grades/remarks — this confirms authenticity
+ * for anyone who scans the QR, not a way to read a student's grades from a
+ * leaked URL. `valid: false` covers a wrong/tampered/expired token alike,
+ * with a generic `message` and no other fields. */
+export interface VerifyCardDto {
+  valid: boolean;
+  studentName?: string;
+  className?: string;
+  termName?: string;
+  schoolName?: string;
+  status?: ReportCardStatus;
+  approvedByName?: string;
+  approvedAt?: string;
+  message?: string;
+}
+
+// ── Phase 2, Area F — student / parent view ────────────────────────────────
+
+export interface ReportCardListItemDto {
+  cardId: string;
+  termId: string;
+  termName: string;
+  sessionName: string;
+  className: string;
+  status: ReportCardStatus;
+  averageScore: number | null;
+  publishedAt: string | null;
+}
+
+// ── Phase 2, Area G — client-error logging ─────────────────────────────────
+
+export interface LogClientErrorPayload {
+  context: string;
+  message: string;
+  stack?: string;
+  cardId?: string;
+}
+
 export const reportCardService = {
   // Area A
   getSettings: () => API.get<TResponse<ReportCardSettingsDto>>("api/report-card/settings", { headers: headers() }),
@@ -379,6 +484,38 @@ export const reportCardService = {
       {},
       { headers: headers() }
     ),
+
+  // Phase 2, Area E
+  getCardPrint: (cardId: string) =>
+    API.get<TResponse<CardPrintDto>>(`api/report-card/cards/${cardId}/print`, { headers: headers() }),
+
+  /** One page — `class-print.tsx` walks every page and concatenates `cards`
+   * itself so a bulk print job is one print dialog, not one per page. */
+  getClassPrint: (classroomId: string, termId: string, page = 1, pageSize = 50) =>
+    API.get<TResponse<ClassPrintDto>>("api/report-card/class-print", {
+      headers: headers(),
+      params: { classroomId, termId, page, pageSize },
+    }),
+
+  /** Public, logged-out-safe verification lookup — deliberately bypasses the
+   * shared `API` instance, whose response interceptor redirects to /auth on
+   * any 401, and sends no Authorization/X-Tenant-ID headers at all (backend
+   * confirmed neither is needed — a stranger scanning the QR has no session
+   * and must never be bounced to a login page). */
+  verifyCard: (cardId: string, token: string) =>
+    axios.get<TResponse<VerifyCardDto>>(`${import.meta.env.VITE_API_BASE_URL}/api/report-card/verify/${cardId}`, {
+      params: { token },
+    }),
+
+  // Phase 2, Area F
+  getMyCards: () => API.get<TResponse<ReportCardListItemDto[]>>("api/report-card/mine", { headers: headers() }),
+
+  getChildCards: (studentId: string) =>
+    API.get<TResponse<ReportCardListItemDto[]>>(`api/report-card/children/${studentId}/cards`, { headers: headers() }),
+
+  // Phase 2, Area G — fire-and-forget; never let a failed error-report throw.
+  logClientError: (payload: LogClientErrorPayload) =>
+    API.post<TResponse<unknown>>("api/report-card/client-error", payload, { headers: headers() }).catch(() => undefined),
 };
 
 export default reportCardService;

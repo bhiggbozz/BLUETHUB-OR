@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Send } from "lucide-react";
+import { ArrowLeft, Loader2, Printer, Send } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -195,7 +195,14 @@ const CardEditorPage = () => {
           <h1 className="text-lg font-bold text-gray-900">{card.studentName}</h1>
           <p className="text-xs text-muted-foreground">{card.className} · {card.termName} · {card.sessionName}</p>
         </div>
-        <StatusBadge status={card.status} />
+        <div className="flex items-center gap-2">
+          <StatusBadge status={card.status} />
+          {(card.status === "Approved" || card.status === "Published") && (
+            <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => navigate("print")}>
+              <Printer className="size-3.5" /> Print
+            </Button>
+          )}
+        </div>
       </div>
 
       {card.reviewNote && (

@@ -18,6 +18,20 @@ export const isSchoolWideAdmin = (roleName?: string) => roleName === "Administra
  * is a separate, narrower set (see APPROVER_ROLES in approvals.tsx/card-editor.tsx). */
 export const GENERATOR_ROLES = ["Administrator", "SuperAdministrator", "HeadTeacher", "ClassTeacher"];
 
+export interface TemplateOptions {
+  bw?: boolean;
+}
+
+/** `templateOptions` is opaque JSON on the backend — parse defensively. */
+export function parseTemplateOptions(raw: string | null): TemplateOptions {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
+}
+
 export interface ClassroomOption {
   classroomId: string;
   className: string;

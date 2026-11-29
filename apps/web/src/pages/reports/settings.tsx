@@ -27,26 +27,13 @@ import {
 } from "@/services/report-card";
 import { getErrorMessage } from "@/utils/errors";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
-import { AccessDeniedCard, FeatureOffCard } from "./shared";
+import { AccessDeniedCard, FeatureOffCard, parseTemplateOptions } from "./shared";
 
 const TEMPLATES = [
   { key: "classic", label: "Classic", blurb: "Bordered table, serif headings — the traditional look." },
   { key: "modern", label: "Modern", blurb: "Soft rounded cards, sans-serif — a cleaner, newer look." },
   { key: "compact", label: "Compact", blurb: "Dense, smaller type — fits more on one page." },
 ];
-
-interface TemplateOptions {
-  bw?: boolean;
-}
-
-function parseTemplateOptions(raw: string | null): TemplateOptions {
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
-}
 
 const SAMPLE_SUBJECTS = [
   { name: "Mathematics", score: 85, grade: "A" },
