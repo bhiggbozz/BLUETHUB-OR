@@ -1,5 +1,4 @@
 import Downloadbtn from "@/assets/svg/downloadv.svg?react";
-import Chatroom from "@/assets/svg/Chatroom.svg?react";
 import Settings from "@/assets/svg/Qsettings.svg?react";
 const QuickAction = () => {
   const actions = [
@@ -16,13 +15,6 @@ const QuickAction = () => {
       iconClassName: "text-[#6C30D4]",
       cardClassName: "from-[#f6efff] to-[var(--st-surface)]",
       link: "/student/download-media",
-    },
-    {
-      label: "Chatroom",
-      icon: Chatroom,
-      iconClassName: "text-[#dd9b16]",
-      cardClassName: "from-[#fff8e8] to-[var(--st-surface)]",
-      link: "/student/Discussion-Forum",
     },
     {
       label: "Settings",

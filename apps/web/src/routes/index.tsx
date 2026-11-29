@@ -139,16 +139,22 @@ import ManageAssessments from '@/pages/teacher/assessment/manage';
 import PendingGrading from '@/pages/teacher/assessment/pending-grading';
 import ExamFocus from '@/pages/teacher/assessment/exam-focus';
 import AdminAnalytics from '@/pages/admin/dashboard/analytics-page';
+import ReportCardSettingsPage from '@/pages/reports/settings';
+import ReportCardSubjectScoresPage from '@/pages/reports/subject-scores';
+import ReportCardClassCardsPage from '@/pages/reports/class-cards';
+import ReportCardEditorPage from '@/pages/reports/card-editor';
+import ReportCardApprovalsPage from '@/pages/reports/approvals';
+import ReportCardPrintPage from '@/pages/reports/print/card-print';
+import ReportCardClassPrintPage from '@/pages/reports/print/class-print';
+import VerifyReportCardPage from '@/pages/verify/report-card';
+import StudentReportCardsPage from '@/pages/student/report-cards';
+import ParentReportCardsPage from '@/pages/parent/report-cards';
 import TeacherAnalytics from '@/pages/teacher/dashboard/analytics-page';
 import Attendance from '@/pages/teacher/attendance';
 import GradesProgress from '@/pages/student/component/grades-progress';
 import CourseIndex from '@/pages/student/courses';
 import Course from '@/pages/student/courses/component/course';
 import SubjectList from '@/pages/student/courses/component/subject-list';
-import DiscussionIndex from '@/pages/student/Discussion forum';
-import DiscussionLayout from '@/pages/student/Discussion forum/layout';
-import GroupDetailPanel from '@/pages/student/Discussion forum/group/group-detail-panel';
-import GroupChatRoom from '@/pages/student/Discussion forum/group/chat/group-chat';
 import AssessmentByClass from '@/pages/admin/assessment/by-class';
 import AssessmentBySubject from '@/pages/admin/assessment/by-subject';
 import AssessmentByStudent from '@/pages/admin/assessment/by-student';
@@ -217,6 +223,15 @@ const router = createBrowserRouter([
         path: '/replay',
         element: <ErrorBoundary fallbackMessage="Replay page error" >
             <Provider store={store}><Replay /></Provider>
+        </ErrorBoundary>
+    },
+    {
+        // Public, no route guard — the destination of the QR code printed on
+        // every report card. A stranger scanning with their own camera has no
+        // session and must never be bounced to a login page.
+        path: '/verify/report-card/:cardId',
+        element: <ErrorBoundary fallbackMessage="Verification page error">
+            <VerifyReportCardPage />
         </ErrorBoundary>
     },
 
@@ -555,6 +570,18 @@ const router = createBrowserRouter([
                     },
                 ],
             },
+            {
+                path: 'reports',
+                children: [
+                    { path: 'settings', element: <ReportCardSettingsPage /> },
+                    { path: 'subject-scores', element: <ReportCardSubjectScoresPage /> },
+                    { path: 'class-cards', element: <ReportCardClassCardsPage /> },
+                    { path: 'class-cards/:cardId', element: <ReportCardEditorPage /> },
+                    { path: 'class-cards/:cardId/print', element: <ReportCardPrintPage /> },
+                    { path: 'class-print', element: <ReportCardClassPrintPage /> },
+                    { path: 'approvals', element: <ReportCardApprovalsPage /> },
+                ],
+            },
         ]
     },
 
@@ -626,6 +653,17 @@ const router = createBrowserRouter([
             { path: "create-syllabus", element: <CreateSyllabus /> },
             { path: "analytics", element: <TeacherAnalytics /> },
             { path: "attendance", element: <Attendance /> },
+            {
+                path: "reports",
+                children: [
+                    { path: "subject-scores", element: <ReportCardSubjectScoresPage /> },
+                    { path: "class-cards", element: <ReportCardClassCardsPage /> },
+                    { path: "class-cards/:cardId", element: <ReportCardEditorPage /> },
+                    { path: "class-cards/:cardId/print", element: <ReportCardPrintPage /> },
+                    { path: "class-print", element: <ReportCardClassPrintPage /> },
+                    { path: "approvals", element: <ReportCardApprovalsPage /> },
+                ],
+            },
         ]
     },
 
@@ -638,6 +676,8 @@ const router = createBrowserRouter([
             { index: true, element: <ParentDashboard /> },
             { path: "attendance", element: <ParentAttendance /> },
             { path: "assessment", element: <ParentQuickAssessment /> },
+            { path: "report-cards", element: <ParentReportCardsPage /> },
+            { path: "report-cards/:cardId/print", element: <ReportCardPrintPage /> },
             {
                 path: "practice-quiz",
                 element: <ParentPracticeQuizLayout />,
@@ -686,6 +726,8 @@ const router = createBrowserRouter([
             },
             { path: "module", element: <StudentMyClassroom /> },
             { path: "Settings", element: <StudentSettings /> },
+            { path: "report-cards", element: <StudentReportCardsPage /> },
+            { path: "report-cards/:cardId/print", element: <ReportCardPrintPage /> },
             { path: "recorded-class/:classId/watch", element: <WatchClass /> },
             { path: "recorded-class/:classId/replay", element: <StudentReplay /> },
             { path: "quiz/:quizCode", element: <StudentQuizPage /> },
@@ -726,22 +768,6 @@ const router = createBrowserRouter([
                         element: <SubjectList />
                     }
                 ]
-            },
-            {
-                path: "Discussion-Forum",
-                element: <DiscussionIndex />,
-                children: [
-                    {
-                        index: true,
-                        element: <DiscussionLayout />
-                    },
-                    {
-                        path: ':groupName',
-                        element: <GroupDetailPanel />
-                    },
-                    { path: ':groupName/:groupId', element: <GroupChatRoom /> },
-                ]
-
             },
             {
                 path: "study-groups",

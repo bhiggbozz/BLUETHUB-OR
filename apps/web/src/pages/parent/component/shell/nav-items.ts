@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarDays, LayoutGrid, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
+import { CalendarCheck2, CalendarDays, FileText, LayoutGrid, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
 
 export interface ParentNavItem {
   name: string;
@@ -44,6 +44,14 @@ export const PARENT_NAV: ParentNavItem[] = [
     icon: ListChecks,
     description: "Send a short practice quiz straight to your child's account",
     hotkey: "q",
+  },
+  {
+    name: "Report cards",
+    short: "Reports",
+    path: "/parent/report-cards",
+    icon: FileText,
+    description: "Each child's published term report cards",
+    hotkey: "r",
   },
   {
     name: "Calendar",
