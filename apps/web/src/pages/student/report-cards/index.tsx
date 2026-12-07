@@ -5,7 +5,7 @@ import { ChevronRight, FileText, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@bluethub/ui-kit";
 import { getErrorMessage } from "@/utils/errors";
 import { reportCardService, type ReportCardListItemDto } from "@/services/report-card";
-import { EmptyCard, StatusBadge } from "@/pages/reports/shared";
+import { CardTypeBadge, EmptyCard, StatusBadge } from "@/pages/reports/shared";
 
 const StudentReportCardsPage = () => {
   const navigate = useNavigate();
@@ -48,6 +48,7 @@ const StudentReportCardsPage = () => {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <CardTypeBadge cardType={c.cardType} />
                   <StatusBadge status={c.status} />
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </div>

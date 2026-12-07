@@ -42,18 +42,32 @@ interface AssessmentGroup {
   items: PendingGradeItem[];
 }
 
+interface GradedRecord {
+  answerId: string;
+  studentId: string;
+  studentLabel: string;
+  questionTitle: string;
+  assessmentCode: string;
+  marks: number;
+  maxMarks: number;
+  feedback: string;
+  gradedAt: number;
+}
+
 const PendingGradingPage = () => {
   const navigate = useNavigate();
 
   const [items, setItems] = useState<PendingGradeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState("");
   const [gradingId, setGradingId] = useState<string | null>(null);
   const [gradeModal, setGradeModal] = useState<PendingGradeItem | null>(null);
-  const [marks, setMarks] = useState<number>(0);
+  const [marksInput, setMarksInput] = useState<string>("0");
   const [feedback, setFeedback] = useState("");
   const [boardViewItem, setBoardViewItem] = useState<PendingGradeItem | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [recentlyGraded, setRecentlyGraded] = useState<GradedRecord[]>([]);
 
   useEffect(() => {
     void fetchPending();
@@ -84,28 +98,38 @@ const PendingGradingPage = () => {
 
   const openGradeModal = (item: PendingGradeItem) => {
     setGradeModal(item);
-    setMarks(0);
+    setMarksInput("0");
     setFeedback("");
   };
 
   const handleGrade = async () => {
     if (!gradeModal) return;
-    if (marks < 0 || marks > gradeModal.maxMarks) {
+    const marks = Number(marksInput);
+    if (marksInput.trim() === "" || Number.isNaN(marks) || marks < 0 || marks > gradeModal.maxMarks) {
       toast.error(`Marks must be between 0 and ${gradeModal.maxMarks}`);
       return;
     }
-    if (!feedback.trim()) {
-      toast.error("Please provide feedback.");
-      return;
-    }
-
     setGradingId(gradeModal.answerId);
     try {
       await assessmentService.gradeAnswer(gradeModal.answerId, {
         manualMarksObtained: marks,
-        teacherFeedback: feedback.trim(),
+        teacherFeedback: feedback.trim() || "No feedback provided.",
       });
       toast.success("Answer graded successfully");
+      setRecentlyGraded((prev) => [
+        {
+          answerId: gradeModal.answerId,
+          studentId: gradeModal.studentId,
+          studentLabel: gradeModal.studentLabel,
+          questionTitle: gradeModal.questionTitle,
+          assessmentCode: gradeModal.assessmentCode,
+          marks,
+          maxMarks: gradeModal.maxMarks,
+          feedback: feedback.trim() || "No feedback provided.",
+          gradedAt: Date.now(),
+        },
+        ...prev,
+      ]);
       setGradeModal(null);
       setItems((prev) => prev.filter((i) => i.answerId !== gradeModal.answerId));
     } catch (error: any) {
@@ -119,17 +143,25 @@ const PendingGradingPage = () => {
     }
   };
 
+  const students = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const i of items) map.set(i.studentId, i.studentLabel);
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
+  }, [items]);
+
   const filtered = useMemo(() => {
-    if (!searchQuery.trim()) return items;
-    const q = searchQuery.toLowerCase();
-    return items.filter(
-      (i) =>
+    if (!selectedStudent) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((i) => {
+      if (i.studentId !== selectedStudent) return false;
+      if (!q) return true;
+      return (
         i.assessmentTitle.toLowerCase().includes(q) ||
-        i.studentName.toLowerCase().includes(q) ||
         i.assessmentCode.toLowerCase().includes(q) ||
-        i.questionTitle.toLowerCase().includes(q),
-    );
-  }, [items, searchQuery]);
+        i.questionTitle.toLowerCase().includes(q)
+      );
+    });
+  }, [items, searchQuery, selectedStudent]);
 
   const groups = useMemo(() => {
     const map = new Map<string, AssessmentGroup>();
@@ -166,38 +198,65 @@ const PendingGradingPage = () => {
         />
 
         <div className="space-y-5">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by assessment, student, or question…"
-              className="h-10 w-full rounded-xl border border-[var(--tc-line)] bg-white pl-10 pr-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
-            />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by assessment or question…"
+                className="h-10 w-full rounded-xl border border-[var(--tc-line)] bg-white pl-10 pr-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut"
+              />
+            </div>
+            <div className="relative sm:w-56">
+              <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--tc-subtle)]" />
+              <select
+                value={selectedStudent}
+                onChange={(e) => setSelectedStudent(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[var(--tc-line)] bg-white pl-10 pr-3 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut appearance-none"
+              >
+                <option value="" disabled>
+                  Select a student…
+                </option>
+                {students.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {loading ? (
             <div className="tc-card p-5" aria-busy>
               <TcSkeletonRows rows={4} />
             </div>
+          ) : !selectedStudent ? (
+            <div className="tc-card">
+              <TcEmpty
+                icon={Users}
+                title="Pick a student"
+                hint={
+                  items.length === 0
+                    ? "Theory and board answers that need a manual mark will appear here after students submit."
+                    : "Choose a student from the dropdown above to see their pending answers."
+                }
+              />
+            </div>
           ) : filtered.length === 0 ? (
             <div className="tc-card">
               <TcEmpty
                 icon={CheckCircle2}
-                title={items.length === 0 ? "All caught up" : "No answers match your search"}
-                hint={
-                  items.length === 0
-                    ? "Theory and board answers that need a manual mark will appear here after students submit."
-                    : "Try a different assessment, student or question."
-                }
+                title="No pending answers for this student"
+                hint="Try a different student, or a different assessment/question search."
               />
             </div>
           ) : (
             <div className="space-y-4">
               {groups.map((group) => {
                 const isOpen = expandedGroups.has(group.assessmentId);
-                const studentCount = new Set(group.items.map((i) => i.studentName)).size;
+                const studentCount = new Set(group.items.map((i) => i.studentId)).size;
                 return (
                   <div key={group.assessmentId} className="rounded-2xl border border-[var(--tc-line)] bg-white overflow-hidden transition-all hover:shadow-sm">
                     <button
@@ -247,7 +306,7 @@ const PendingGradingPage = () => {
                                   )}
                                 </div>
                                 <p className="text-xs text-[var(--tc-subtle)]">
-                                  {item.studentName} · {item.questionTitle}
+                                  {item.studentLabel} · {item.questionTitle}
                                 </p>
                               </div>
                               <div className="shrink-0 flex items-center gap-2">
@@ -302,6 +361,36 @@ const PendingGradingPage = () => {
               })}
             </div>
           )}
+
+          {selectedStudent && recentlyGraded.some((r) => r.studentId === selectedStudent) && (
+            <div className="tc-card">
+              <div className="flex items-center gap-2 px-5 py-3.5 border-b border-[var(--tc-line)]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <h3 className="text-sm font-bold text-[var(--tc-ink)]">Graded just now</h3>
+                <span className="text-[11px] text-[var(--tc-subtle)]">
+                  ({recentlyGraded.filter((r) => r.studentId === selectedStudent).length} this session)
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--tc-line)]">
+                {recentlyGraded.filter((r) => r.studentId === selectedStudent).map((r) => (
+                  <div key={`${r.answerId}-${r.gradedAt}`} className="flex items-start justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[var(--tc-ink)] truncate">
+                        {r.studentLabel} <span className="text-[var(--tc-subtle)] font-normal">· {r.questionTitle}</span>
+                      </p>
+                      <p className="text-xs text-[var(--tc-subtle)] mt-0.5 truncate">
+                        {r.assessmentCode} · "{r.feedback}"
+                      </p>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-emerald-600">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {r.marks}/{r.maxMarks}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -311,7 +400,7 @@ const PendingGradingPage = () => {
             <div className="bg-gradient-to-r from-[var(--tc-brand)] to-[var(--tc-brand-hover)] px-5 py-4">
               <h3 className="text-base font-bold text-white">Grade Answer</h3>
               <p className="text-xs text-blue-200 mt-0.5">
-                {gradeModal.studentName} · {gradeModal.assessmentCode}
+                {gradeModal.studentLabel} · {gradeModal.assessmentCode}
               </p>
             </div>
 
@@ -319,7 +408,7 @@ const PendingGradingPage = () => {
               <div className="rounded-xl bg-[var(--tc-sunken)] border border-[var(--tc-line)] p-3">
                 <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-wider mb-1">Question</p>
                 <p className="text-sm font-semibold text-[var(--tc-ink)]">{gradeModal.questionTitle}</p>
-                {gradeModal.questionText && (
+                {gradeModal.questionText && gradeModal.questionText.trim() !== gradeModal.questionTitle.trim() && (
                   <p className="text-xs text-[var(--tc-muted)] mt-1 whitespace-pre-wrap">{gradeModal.questionText}</p>
                 )}
               </div>
@@ -354,8 +443,12 @@ const PendingGradingPage = () => {
                     type="number"
                     min={0}
                     max={gradeModal.maxMarks}
-                    value={marks}
-                    onChange={(e) => setMarks(Math.max(0, Math.min(gradeModal.maxMarks, Number(e.target.value) || 0)))}
+                    value={marksInput}
+                    onChange={(e) => setMarksInput(e.target.value)}
+                    onBlur={() => {
+                      const n = Math.max(0, Math.min(gradeModal.maxMarks, Number(marksInput) || 0));
+                      setMarksInput(String(n));
+                    }}
                     className="w-24 h-10 rounded-xl border border-[var(--tc-line)] text-center text-sm font-bold text-[var(--tc-ink)] focus:outline-none focus:ring-2 focus:ring-chestnut/15"
                   />
                   <span className="text-xs text-[var(--tc-subtle)]">/ {gradeModal.maxMarks}</span>
@@ -365,13 +458,13 @@ const PendingGradingPage = () => {
               <div>
                 <label className="text-xs font-semibold text-[var(--tc-muted)] block mb-1.5">
                   <MessageSquare className="w-3.5 h-3.5 inline mr-1" />
-                  Feedback
+                  Feedback <span className="text-[var(--tc-subtle)] font-normal">(optional)</span>
                 </label>
                 <textarea
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
                   rows={3}
-                  placeholder="Provide feedback on the student's answer…"
+                  placeholder="Provide feedback on the student's answer… (optional)"
                   className="w-full rounded-xl border border-[var(--tc-line)] p-3 text-sm text-[var(--tc-muted)] placeholder:text-[var(--tc-subtle)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 resize-none"
                 />
               </div>
@@ -406,7 +499,7 @@ const PendingGradingPage = () => {
       {boardViewItem?.boards && boardViewItem.boards.length > 0 && (
         <BoardViewerModal
           boards={boardViewItem.boards}
-          studentName={boardViewItem.studentName}
+          studentName={boardViewItem.studentLabel}
           questionTitle={boardViewItem.questionTitle}
           onClose={() => setBoardViewItem(null)}
         />

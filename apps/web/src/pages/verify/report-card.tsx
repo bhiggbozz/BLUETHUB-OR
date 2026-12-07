@@ -65,7 +65,9 @@ const VerifyReportCardPage = () => {
             <span className="flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
               <ShieldCheck className="size-6" />
             </span>
-            <h1 className="text-base font-semibold text-gray-900">Genuine report card</h1>
+            <h1 className="text-base font-semibold text-gray-900">
+              Genuine {result.cardType === "CA" ? "continuous assessment report" : "report card"}
+            </h1>
             <div className="mt-2 w-full space-y-1.5 rounded-lg bg-gray-50 p-3 text-left text-sm">
               {result.studentName && (
                 <p>

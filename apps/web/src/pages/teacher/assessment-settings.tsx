@@ -139,32 +139,47 @@ const NumberField = ({
   max?: number;
   suffix?: string;
   disabled?: boolean;
-}) => (
-  <div className="flex flex-col gap-1.5">
-    <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
-      {label}
-    </Label>
-    <div className="relative">
-      <input
-        type="number"
-        disabled={disabled}
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          const n = parseInt(e.target.value, 10);
-          if (!isNaN(n)) onChange(Math.max(min ?? 0, Math.min(max ?? 999, n)));
-        }}
-        className="h-11 w-full rounded-xl border border-[var(--tc-line)] bg-white px-3 pr-8 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
-      />
-      {suffix && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--tc-subtle)] pointer-events-none">
-          {suffix}
-        </span>
-      )}
+}) => {
+  const [text, setText] = useState(String(value));
+
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase tracking-widest">
+        {label}
+      </Label>
+      <div className="relative">
+        <input
+          type="number"
+          disabled={disabled}
+          value={text}
+          min={min}
+          max={max}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = parseInt(e.target.value, 10);
+            if (!isNaN(n)) onChange(Math.max(min ?? 0, Math.min(max ?? 999, n)));
+          }}
+          onBlur={() => {
+            const n = parseInt(text, 10);
+            const clamped = isNaN(n) ? (min ?? 0) : Math.max(min ?? 0, Math.min(max ?? 999, n));
+            setText(String(clamped));
+            onChange(clamped);
+          }}
+          className="h-11 w-full rounded-xl border border-[var(--tc-line)] bg-white px-3 pr-8 text-sm text-[var(--tc-muted)] focus:outline-none focus:ring-2 focus:ring-chestnut/15 focus:border-chestnut disabled:opacity-50"
+        />
+        {suffix && (
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--tc-subtle)] pointer-events-none">
+            {suffix}
+          </span>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const AssessmentConfigPage = () => {
   const navigate = useNavigate();
@@ -180,6 +195,7 @@ const AssessmentConfigPage = () => {
   const [passMarkPercent, setPassMarkPercent] = useState(50);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [showResultImmediately, setShowResultImmediately] = useState(true);
+  const [showCorrectAnswers, setShowCorrectAnswers] = useState(true);
   const [easyMarks, setEasyMarks] = useState(1);
   const [mediumMarks, setMediumMarks] = useState(2);
   const [hardMarks, setHardMarks] = useState(3);
@@ -459,6 +475,10 @@ const AssessmentConfigPage = () => {
       toast.error("Select at least one question");
       return;
     }
+    if (!timeLimitMinutes || timeLimitMinutes <= 0) {
+      toast.error("Time limit must be greater than 0");
+      return;
+    }
 
     setCreating(true);
     try {
@@ -470,6 +490,7 @@ const AssessmentConfigPage = () => {
         shuffleQuestions,
         passMarkPercent,
         showResultImmediately,
+        showCorrectAnswers,
         easyMarks,
         mediumMarks,
         hardMarks,
@@ -570,7 +591,7 @@ const AssessmentConfigPage = () => {
                   {selectedIds.size} question{selectedIds.size === 1 ? "" : "s"} selected
                 </TcBadge>
               )}
-              <button type="button" onClick={handleCreate} disabled={creating || selectedIds.size === 0} className={tcBtn.accent}>
+              <button type="button" onClick={handleCreate} disabled={creating || selectedIds.size === 0 || !timeLimitMinutes || timeLimitMinutes <= 0} className={tcBtn.accent}>
                 {creating ? <Loader2 className="animate-spin" /> : <Check />}
                 Create assessment
               </button>
@@ -747,6 +768,12 @@ const AssessmentConfigPage = () => {
                   description="Display score right after submission"
                   checked={showResultImmediately}
                   onChange={setShowResultImmediately}
+                />
+                <Toggle
+                  label="Show Correct Answers"
+                  description="Let students see the question breakdown, their answer, and the correct answer in their result"
+                  checked={showCorrectAnswers}
+                  onChange={setShowCorrectAnswers}
                 />
               </div>
             </div>
@@ -957,7 +984,7 @@ const AssessmentConfigPage = () => {
           {selectedIds.size > 0 && (
             <Button
               onClick={handleCreate}
-              disabled={creating || !title.trim()}
+              disabled={creating || !title.trim() || !timeLimitMinutes || timeLimitMinutes <= 0}
               className="w-full h-12 rounded-xl bg-chestnut hover:bg-chestnut/90 text-white font-semibold text-sm"
             >
               {creating ? (

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AlertTriangle, Hammer, Loader2, Printer, RefreshCw, Send } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, toast } from "@bluethub/ui-kit";
-import { useAuthContext } from "@/contexts/auth-context";
+import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
 import { getErrorMessage } from "@/utils/errors";
-import { reportCardService, submitAllReadyCards, type BuildJobDto, type ClassCardListItemDto, type ReportCardStatus } from "@/services/report-card";
-import { AccessDeniedCard, FeatureOffCard, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, StatusBadge, useClassroomOptions, useCurrentTerms } from "./shared";
+import { reportCardService, submitAllReadyCards, type BuildJobDto, type ClassCardListItemDto, type ReportCardStatus, type ReportCardType } from "@/services/report-card";
+import { CardTypeToggle, FeatureOffCard, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, StatusBadge, useClassroomOptions, useCurrentTerms } from "./shared";
 
 const STATUS_FILTERS: { value: "All" | ReportCardStatus; label: string }[] = [
   { value: "All", label: "All statuses" },
@@ -21,6 +21,8 @@ const ClassCardsPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuthContext();
+  /** Everyone else on the teacher/admin trees (chiefly SubjectTeacher) can
+   * still look at cards for their classes — just not build/submit/toggle them. */
   const isGenerator = GENERATOR_ROLES.includes(user?.roleName ?? "");
   const { loading: featureLoading, enabled: featureEnabled } = useReportCardFeature();
   const { classrooms, loading: classroomsLoading } = useClassroomOptions(user);
@@ -28,7 +30,43 @@ const ClassCardsPage = () => {
 
   const [classroomId, setClassroomId] = useState("");
   const [termId, setTermId] = useState("");
+  const [cardType, setCardType] = useState<ReportCardType>("Term");
   const [statusFilter, setStatusFilter] = useState<"All" | ReportCardStatus>("All");
+
+  // A SubjectTeacher can teach several subjects across several classrooms —
+  // this page's classroom list has no subject dimension of its own (a class
+  // card combines every subject), so a Subject picker here is purely a
+  // navigation aid: pick a subject first to narrow the Classroom dropdown
+  // down to just the classrooms they teach it in.
+  const isSubjectTeacher = user?.roleName === "SubjectTeacher";
+  const [subjectFilter, setSubjectFilter] = useState("");
+
+  const mySubjects = useMemo(() => {
+    const roleData = user?.roleData;
+    if (!isSubjectTeacher || !roleData || !isTeacherRoleData(roleData)) return [];
+    const byId = new Map<string, string>();
+    roleData.classrooms.forEach((c) => c.subjects.forEach((s) => byId.set(s.subjectId, s.subjectName)));
+    return Array.from(byId, ([subjectId, subjectName]) => ({ subjectId, subjectName }));
+  }, [isSubjectTeacher, user]);
+
+  const visibleClassrooms = useMemo(() => {
+    if (!isSubjectTeacher || !subjectFilter) return classrooms;
+    const roleData = user?.roleData;
+    if (!roleData || !isTeacherRoleData(roleData)) return classrooms;
+    const allowedIds = new Set(
+      roleData.classrooms.filter((c) => c.subjects.some((s) => s.subjectId === subjectFilter)).map((c) => c.classroomId)
+    );
+    return classrooms.filter((c) => allowedIds.has(c.classroomId));
+  }, [isSubjectTeacher, subjectFilter, classrooms, user]);
+
+  // If the chosen subject no longer covers the previously-picked classroom,
+  // clear it rather than silently keep showing cards outside the filter.
+  useEffect(() => {
+    if (classroomId && !visibleClassrooms.some((c) => c.classroomId === classroomId)) {
+      setClassroomId("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleClassrooms]);
 
   // Default to the running term of the current academic session — teachers
   // can still switch terms manually afterwards.
@@ -46,7 +84,7 @@ const ClassCardsPage = () => {
   const [submittingAll, setSubmittingAll] = useState(false);
   const elapsedRef = useRef(0);
 
-  const scope = classroomId && termId ? { classroomId, termId } : null;
+  const scope = classroomId && termId ? { classroomId, termId, cardType } : null;
 
   const loadCards = () => {
     if (!scope) return;
@@ -66,7 +104,7 @@ const ClassCardsPage = () => {
     setJob(null);
     if (scope) loadCards();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classroomId, termId]);
+  }, [classroomId, termId, cardType]);
 
   // Poll the build job — 2s while fresh, back off to 5s after 30s elapsed —
   // same gated-interval shape as question-bank/index.tsx, different cadence.
@@ -139,31 +177,34 @@ const ClassCardsPage = () => {
     }
   };
 
-  if (!isGenerator) {
-    return (
-      <AccessDeniedCard
-        title="Only admins and class/head teachers generate report cards"
-        line="Ask a head teacher or admin if you need access to this page."
-        backTo="/"
-      />
-    );
-  }
-
   if (featureLoading) return null;
   if (featureEnabled === false) return <FeatureOffCard />;
 
   return (
     <div className="font-poppins w-full space-y-4 p-3 md:p-4">
       <h1 className="text-lg font-bold text-gray-900">Class Cards</h1>
+      {!isGenerator && (
+        <p className="text-xs text-muted-foreground">Viewing only — ask a head teacher or admin to build or submit cards.</p>
+      )}
       {!termsLoading && !hasCalendar && <NoCalendarBanner />}
 
       <Card>
-        <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
+        <CardContent className={`grid gap-3 pt-6 ${isSubjectTeacher ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+          {isSubjectTeacher && (
+            <FilterSelect
+              label="Subject"
+              value={subjectFilter}
+              onChange={setSubjectFilter}
+              options={mySubjects.map((s) => ({ id: s.subjectId, name: s.subjectName }))}
+              placeholder="Any subject"
+              disabled={classroomsLoading}
+            />
+          )}
           <FilterSelect
             label="Classroom"
             value={classroomId}
             onChange={setClassroomId}
-            options={classrooms.map((c) => ({ id: c.classroomId, name: c.className }))}
+            options={visibleClassrooms.map((c) => ({ id: c.classroomId, name: c.className }))}
             placeholder={classroomsLoading ? "Loading..." : "Select classroom"}
             disabled={classroomsLoading}
           />
@@ -175,6 +216,7 @@ const ClassCardsPage = () => {
             placeholder={termsLoading ? "Loading..." : !hasCalendar ? "Set up the academic calendar first" : "Select term"}
             disabled={termsLoading || !hasCalendar}
           />
+          <CardTypeToggle value={cardType} onChange={setCardType} />
         </CardContent>
       </Card>
 
@@ -188,6 +230,7 @@ const ClassCardsPage = () => {
             </p>
           )}
 
+          {isGenerator && (
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
               <div className="flex items-center gap-2">
@@ -216,12 +259,15 @@ const ClassCardsPage = () => {
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-sm">
-                <Switch checked={showPosition} disabled={togglingPosition} onCheckedChange={handleTogglePosition} />
-                Show class position on the cards
-              </label>
+              {cardType === "Term" && (
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={showPosition} disabled={togglingPosition} onCheckedChange={handleTogglePosition} />
+                  Show class position on the cards
+                </label>
+              )}
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader className="flex-row items-center justify-between">
@@ -235,17 +281,19 @@ const ClassCardsPage = () => {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" onClick={handleSubmitAll} disabled={submittingAll} className="gap-1.5">
-                  {submittingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-                  Submit all ready
-                </Button>
+                {isGenerator && (
+                  <Button size="sm" variant="outline" onClick={handleSubmitAll} disabled={submittingAll} className="gap-1.5">
+                    {submittingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                    Submit all ready
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={!cards.length}
                   onClick={() =>
                     navigate(
-                      `${location.pathname.replace(/\/class-cards\/?$/, "/class-print")}?classroomId=${classroomId}&termId=${termId}`
+                      `${location.pathname.replace(/\/class-cards\/?$/, "/class-print")}?classroomId=${classroomId}&termId=${termId}&cardType=${cardType}`
                     )
                   }
                   className="gap-1.5"

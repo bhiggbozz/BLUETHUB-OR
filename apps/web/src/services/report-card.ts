@@ -43,6 +43,23 @@ import { API, type TResponse } from ".";
 //   POST /api/report-card/client-error               — fire-and-forget, { saved }
 // ───────────────────────────────────────────────────────────────────────────────
 
+// Phase 3 — CA (continuous-assessment) report cards. A second, lighter card
+// type alongside the existing full "Term" card — scores only (no behaviour,
+// no remarks, no exam/total/grade/position), same Draft→PendingApproval→
+// Approved→Published workflow. `cardType` is threaded through every
+// list/build/publish/print-by-scope call; card-level calls (get/save/submit/
+// approve/reject by cardId) are unchanged since cardId already identifies one
+// specific card of either type.
+//   settings gains caEnabled / caTemplateKey / caTemplateOptions.
+//   POST /api/report-card/build                         body gains cardType ("Term" default)
+//   GET  /api/report-card/cards?...&cardType
+//   POST .../publish                                    body gains cardType
+//   GET  /api/report-card/class-print?...&cardType
+// All of ClassCardListItemDto / CardEditorDto / CardPrintDto / ClassPrintDto /
+// ReportCardListItemDto / VerifyCardDto gain a `cardType` field.
+
+export type ReportCardType = "Term" | "CA";
+
 const headers = () => ({ "X-Tenant-ID": getTenantFromUrl() });
 
 // ── Area A — settings ──────────────────────────────────────────────────────
@@ -68,6 +85,11 @@ export interface ReportCardSettingsDto {
   defaultAdditionalInfo: string | null;
   gradeBands: GradeBandDto[];
   behaviourItems: string[];
+  /** Phase 3 — whether the school issues CA (scores-only) interim cards at all. */
+  caEnabled: boolean;
+  /** Independent template picker for CA cards — same keys as templateKey. */
+  caTemplateKey: string | null;
+  caTemplateOptions: string | null;
 }
 
 /** Admin enters only the lowest score per band — the server derives maxScore. */
@@ -90,6 +112,9 @@ export interface UpdateSettingsPayload {
   gradeBands: GradeBandInput[];
   /** null keeps the current list. */
   behaviourItems: string[] | null;
+  caEnabled: boolean;
+  caTemplateKey: string;
+  caTemplateOptions: string;
 }
 
 // ── Area B — subject scores ──────────────────────────────────────────────────
@@ -227,6 +252,7 @@ export interface ClassCardListItemDto {
   studentId: string;
   name: string;
   cardId: string | null;
+  cardType: ReportCardType;
   status: ReportCardStatus;
   averageScore: number | null;
   classPosition: number | null;
@@ -271,6 +297,7 @@ export interface CardSchoolDto {
 
 export interface CardEditorDto {
   cardId: string;
+  cardType: ReportCardType;
   status: ReportCardStatus;
   reviewNote: string | null;
   school: CardSchoolDto;
@@ -334,6 +361,7 @@ export interface RejectCardPayload {
  * parent — one endpoint, authorization by relationship. */
 export interface CardPrintDto {
   cardId: string;
+  cardType: ReportCardType;
   status: ReportCardStatus;
   school: CardSchoolDto;
   templateKey: string | null;
@@ -369,6 +397,7 @@ export interface CardPrintDto {
 
 export interface ClassPrintDto {
   classroomId: string;
+  cardType: ReportCardType;
   className: string;
   termName: string;
   sessionName: string;
@@ -385,6 +414,7 @@ export interface ClassPrintDto {
  * with a generic `message` and no other fields. */
 export interface VerifyCardDto {
   valid: boolean;
+  cardType?: ReportCardType;
   studentName?: string;
   className?: string;
   termName?: string;
@@ -399,6 +429,7 @@ export interface VerifyCardDto {
 
 export interface ReportCardListItemDto {
   cardId: string;
+  cardType: ReportCardType;
   termId: string;
   termName: string;
   sessionName: string;
@@ -447,13 +478,13 @@ export const reportCardService = {
     API.put<TResponse<unknown>>("api/report-card/subjects/score", payload, { headers: headers() }),
 
   // Area C
-  buildClassCards: (payload: { classroomId: string; termId: string }) =>
+  buildClassCards: (payload: { classroomId: string; termId: string; cardType?: ReportCardType }) =>
     API.post<TResponse<BuildJobDto>>("api/report-card/build", payload, { headers: headers() }),
 
   getBuildJob: (jobId: string) =>
     API.get<TResponse<BuildJobDto>>(`api/report-card/jobs/${jobId}`, { headers: headers() }),
 
-  getClassCards: (params: { classroomId: string; termId: string }) =>
+  getClassCards: (params: { classroomId: string; termId: string; cardType?: ReportCardType }) =>
     API.get<TResponse<ClassCardListItemDto[]>>("api/report-card/cards", { headers: headers(), params }),
 
   setShowPosition: (classroomId: string, termId: string, show: boolean) =>
@@ -478,10 +509,10 @@ export const reportCardService = {
   rejectCard: (cardId: string, payload: RejectCardPayload) =>
     API.post<TResponse<unknown>>(`api/report-card/cards/${cardId}/reject`, payload, { headers: headers() }),
 
-  publishClass: (classroomId: string, termId: string) =>
+  publishClass: (classroomId: string, termId: string, cardType?: ReportCardType) =>
     API.post<TResponse<unknown>>(
       `api/report-card/classes/${classroomId}/terms/${termId}/publish`,
-      {},
+      { cardType },
       { headers: headers() }
     ),
 
@@ -491,10 +522,10 @@ export const reportCardService = {
 
   /** One page — `class-print.tsx` walks every page and concatenates `cards`
    * itself so a bulk print job is one print dialog, not one per page. */
-  getClassPrint: (classroomId: string, termId: string, page = 1, pageSize = 50) =>
+  getClassPrint: (classroomId: string, termId: string, page = 1, pageSize = 50, cardType?: ReportCardType) =>
     API.get<TResponse<ClassPrintDto>>("api/report-card/class-print", {
       headers: headers(),
-      params: { classroomId, termId, page, pageSize },
+      params: { classroomId, termId, page, pageSize, cardType },
     }),
 
   /** Public, logged-out-safe verification lookup — deliberately bypasses the

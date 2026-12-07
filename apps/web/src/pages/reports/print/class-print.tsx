@@ -4,8 +4,8 @@ import { Loader2, Printer } from "lucide-react";
 import { Button, Card, CardContent, toast } from "@bluethub/ui-kit";
 import { useAuthContext } from "@/contexts/auth-context";
 import { getErrorMessage } from "@/utils/errors";
-import { reportCardService, type ClassPrintDto } from "@/services/report-card";
-import { AccessDeniedCard, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, useClassroomOptions, useCurrentTerms } from "../shared";
+import { reportCardService, type ClassPrintDto, type ReportCardType } from "@/services/report-card";
+import { AccessDeniedCard, CardTypeToggle, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, useClassroomOptions, useCurrentTerms } from "../shared";
 import { CardDocument } from "./card-document";
 
 /** Bulk print for a whole class/term — staff-only, mirrors class-cards.tsx's
@@ -19,6 +19,7 @@ const ClassPrintPage = () => {
 
   const [classroomId, setClassroomId] = useState(searchParams.get("classroomId") ?? "");
   const [termId, setTermId] = useState(searchParams.get("termId") ?? "");
+  const [cardType, setCardType] = useState<ReportCardType>((searchParams.get("cardType") as ReportCardType) || "Term");
   const [data, setData] = useState<ClassPrintDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadProgress, setLoadProgress] = useState("");
@@ -32,11 +33,11 @@ const ClassPrintPage = () => {
     setLoading(true);
     setLoadProgress("");
     try {
-      const first = await reportCardService.getClassPrint(classroomId, effectiveTermId, 1, PAGE_SIZE);
+      const first = await reportCardService.getClassPrint(classroomId, effectiveTermId, 1, PAGE_SIZE, cardType);
       let combined = first.data.data;
       for (let page = 2; page <= combined.totalPages; page++) {
         setLoadProgress(`Loading page ${page} of ${combined.totalPages}...`);
-        const next = await reportCardService.getClassPrint(classroomId, effectiveTermId, page, PAGE_SIZE);
+        const next = await reportCardService.getClassPrint(classroomId, effectiveTermId, page, PAGE_SIZE, cardType);
         combined = { ...next.data.data, cards: [...combined.cards, ...next.data.data.cards] };
       }
       setData(combined);
@@ -92,7 +93,7 @@ const ClassPrintPage = () => {
         {!termsLoading && !hasCalendar && <NoCalendarBanner />}
 
         <Card className="mt-3">
-          <CardContent className="grid gap-3 pt-6 sm:grid-cols-3">
+          <CardContent className="grid gap-3 pt-6 sm:grid-cols-4">
             <FilterSelect
               label="Classroom"
               value={classroomId}
@@ -109,6 +110,7 @@ const ClassPrintPage = () => {
               placeholder={termsLoading ? "Loading..." : !hasCalendar ? "Set up the academic calendar first" : "Select term"}
               disabled={termsLoading || !hasCalendar}
             />
+            <CardTypeToggle value={cardType} onChange={setCardType} />
             <div className="flex flex-col gap-1.5">
               <div className="flex items-end gap-2">
                 <Button type="button" disabled={!classroomId || !effectiveTermId || loading} onClick={handleLoad} className="gap-1.5">

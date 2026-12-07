@@ -26,6 +26,8 @@ import {
   type GradeBandInput,
 } from "@/services/report-card";
 import { getErrorMessage } from "@/utils/errors";
+import { localData } from "@/utils";
+import type { SchoolInfo } from "@/services";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
 import { AccessDeniedCard, FeatureOffCard, parseTemplateOptions } from "./shared";
 
@@ -154,6 +156,7 @@ function FullCardPreview({
   gradeBands,
   behaviourItems,
   defaultAdditionalInfo,
+  scoresOnly = false,
 }: {
   templateKey: string;
   bw: boolean;
@@ -164,6 +167,9 @@ function FullCardPreview({
   gradeBands: GradeBandDto[];
   behaviourItems: string[];
   defaultAdditionalInfo: string;
+  /** Phase 3 — CA cards show subjects + CA mark only: no exam/total/grade
+   * columns, no position/average line, no behaviour or remark sections. */
+  scoresOnly?: boolean;
 }) {
   const accent = bw ? "#111827" : "#A33B20";
   const grade = (g: string) => (bw ? "#374151" : g === "A" ? "#1E7D42" : g === "B" ? "#A33B20" : g === "C" ? "#B45309" : "#B91C1C");
@@ -180,12 +186,20 @@ function FullCardPreview({
   const roundedCards = templateKey === "modern";
   const dense = templateKey === "compact";
 
+  // Real school name/logo/address — so this preview matches what the actual
+  // printed card (card-document.tsx) will show, not a made-up school name.
+  const school = localData.retrieve("schoolInfo") as SchoolInfo | null;
+
   return (
     <div className={`w-full rounded-xl border bg-white p-5 text-sm ${serif ? "font-serif border-gray-300" : "border-gray-200"} ${dense ? "text-xs leading-snug" : ""}`}>
       <div className={`flex items-center justify-between gap-3 rounded-lg px-4 py-3 ${roundedCards ? "rounded-xl" : ""}`} style={{ backgroundColor: bw ? "#F3F4F6" : `${accent}14` }}>
-        <div>
-          <p className="text-[11px] uppercase tracking-wide text-gray-500">Bluethub Model School</p>
-          <h3 className="font-bold" style={{ color: accent }}>Term Report Card</h3>
+        <div className="flex items-center gap-3">
+          {school?.logoUrl && <img src={school.logoUrl} alt="" className="size-10 shrink-0 rounded object-contain" />}
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-gray-500">{school?.schoolName || "Your school"}</p>
+            <h3 className="font-bold" style={{ color: accent }}>{scoresOnly ? "Continuous Assessment Report" : "Term Report Card"}</h3>
+            {school?.address && <p className="text-[10px] text-gray-400">{school.address}</p>}
+          </div>
         </div>
         <div className="text-right text-[11px] text-gray-500">
           <p>First Term · 2025/2026</p>
@@ -193,12 +207,13 @@ function FullCardPreview({
         </div>
       </div>
 
-      <div className={`mt-3 grid grid-cols-2 gap-2 text-xs ${serif ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+      <div className={`mt-3 grid grid-cols-2 gap-2 text-xs ${serif && !scoresOnly ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         <div><p className="text-gray-400">Student</p><p className="font-semibold text-gray-900">Ada Lovelace</p></div>
         <div><p className="text-gray-400">Class</p><p className="font-semibold text-gray-900">JSS 2 Gold</p></div>
         {/* Most Nigerian schools have dropped class position from report cards — kept here only
-            for the Classic template, for schools that still want it. */}
-        {serif && <div><p className="text-gray-400">Position</p><p className="font-semibold text-gray-900">3rd of 28</p></div>}
+            for the Classic template, for schools that still want it. CA cards never show it —
+            there's no class ranking before the exam exists. */}
+        {serif && !scoresOnly && <div><p className="text-gray-400">Position</p><p className="font-semibold text-gray-900">3rd of 28</p></div>}
         <div><p className="text-gray-400">Attendance</p><p className="font-semibold text-gray-900">56/60 days</p></div>
       </div>
 
@@ -206,51 +221,71 @@ function FullCardPreview({
         <thead>
           <tr className={`text-left text-gray-500 ${serif ? "border-b border-gray-400" : "border-b border-gray-200"}`}>
             <th className="py-1.5 pr-2 font-semibold">Subject</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">CA /{caMaxMarks}</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">Exam /{examMaxMarks}</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">Total</th>
-            <th className="py-1.5 text-right font-semibold">Grade</th>
+            {scoresOnly ? (
+              <th className="py-1.5 text-right font-semibold">CA Score /{caMaxMarks}</th>
+            ) : (
+              <>
+                <th className="py-1.5 pr-2 text-right font-semibold">CA /{caMaxMarks}</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Exam /{examMaxMarks}</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Total</th>
+                <th className="py-1.5 text-right font-semibold">Grade</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.name} className={`${roundedCards ? "odd:bg-gray-50" : "border-b border-gray-100"}`}>
               <td className="py-1.5 pr-2 text-gray-800">{r.name}</td>
-              <td className="py-1.5 pr-2 text-right text-gray-600">{r.ca}</td>
-              <td className="py-1.5 pr-2 text-right text-gray-600">{r.exam}</td>
-              <td className="py-1.5 pr-2 text-right font-semibold text-gray-900">{r.score}</td>
-              <td className="py-1.5 text-right font-bold" style={{ color: grade(r.grade) }}>{r.grade}</td>
+              {scoresOnly ? (
+                <td className="py-1.5 text-right font-semibold text-gray-900">{r.ca}</td>
+              ) : (
+                <>
+                  <td className="py-1.5 pr-2 text-right text-gray-600">{r.ca}</td>
+                  <td className="py-1.5 pr-2 text-right text-gray-600">{r.exam}</td>
+                  <td className="py-1.5 pr-2 text-right font-semibold text-gray-900">{r.score}</td>
+                  <td className="py-1.5 text-right font-bold" style={{ color: grade(r.grade) }}>{r.grade}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-right text-xs text-gray-500">Average: <span className="font-semibold text-gray-900">{average}%</span></p>
+      {!scoresOnly && (
+        <p className="mt-2 text-right text-xs text-gray-500">Average: <span className="font-semibold text-gray-900">{average}%</span></p>
+      )}
 
-      <div className="mt-4">
-        <p className="text-xs font-semibold text-gray-700">Behaviour & Attitude</p>
-        <div className="mt-1.5 space-y-1">
-          {items.map((item, i) => (
-            <div key={item} className="flex items-center justify-between text-xs">
-              <span className="text-gray-600">{item}</span>
-              <span className="flex items-center gap-0.5">
-                {Array.from({ length: ratingMax }, (_, star) => (
-                  <span key={star} className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: star < sampleRating(i) ? accent : "#E5E7EB" }} />
-                ))}
-              </span>
-            </div>
-          ))}
+      {!scoresOnly && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold text-gray-700">Behaviour & Attitude</p>
+          <div className="mt-1.5 space-y-1">
+            {items.map((item, i) => (
+              <div key={item} className="flex items-center justify-between text-xs">
+                <span className="text-gray-600">{item}</span>
+                <span className="flex items-center gap-0.5">
+                  {Array.from({ length: ratingMax }, (_, star) => (
+                    <span key={star} className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: star < sampleRating(i) ? accent : "#E5E7EB" }} />
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mt-4 space-y-2">
-        <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs italic text-gray-600">
-          <span className="font-semibold not-italic text-gray-700">Class Teacher's Remark: </span>
-          "Ada is attentive and consistently submits work on time. Keep encouraging her with extra reading at home."
-        </div>
-        <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs italic text-gray-600">
-          <span className="font-semibold not-italic text-gray-700">Head Teacher's Remark: </span>
-          "A pleasing result. Well done."
-        </div>
+        {!scoresOnly && (
+          <>
+            <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs italic text-gray-600">
+              <span className="font-semibold not-italic text-gray-700">Class Teacher's Remark: </span>
+              "Ada is attentive and consistently submits work on time. Keep encouraging her with extra reading at home."
+            </div>
+            <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs italic text-gray-600">
+              <span className="font-semibold not-italic text-gray-700">Head Teacher's Remark: </span>
+              "A pleasing result. Well done."
+            </div>
+          </>
+        )}
         {defaultAdditionalInfo.trim() ? (
           <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs text-gray-600">
             <span className="font-semibold text-gray-700">Additional Information: </span>
@@ -263,7 +298,7 @@ function FullCardPreview({
         )}
       </div>
 
-      {annualSummary && (
+      {annualSummary && !scoresOnly && (
         <div className="mt-3 rounded-lg bg-gray-50 p-2.5 text-xs text-gray-600">
           <span className="font-semibold text-gray-700">Annual Summary: </span>
           Average across all three terms: 83%. Promoted to JSS 3.
@@ -305,6 +340,13 @@ const ReportCardSettingsPage = () => {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [defaultAdditionalInfo, setDefaultAdditionalInfo] = useState("");
 
+  // Phase 3 — CA (continuous-assessment) report cards: a second, scores-only
+  // card with its own enable switch and its own independent template choice.
+  const [caEnabled, setCaEnabled] = useState(false);
+  const [caTemplateKey, setCaTemplateKey] = useState("classic");
+  const [caBw, setCaBw] = useState(false);
+  const [previewCardType, setPreviewCardType] = useState<"Term" | "CA">("Term");
+
   useEffect(() => {
     if (!isAdmin) {
       setLoading(false);
@@ -324,6 +366,9 @@ const ReportCardSettingsPage = () => {
         setDefaultAdditionalInfo(s.defaultAdditionalInfo ?? "");
         setGradeBands(s.gradeBands);
         setBehaviourItems(s.behaviourItems);
+        setCaEnabled(s.caEnabled);
+        setCaTemplateKey(s.caTemplateKey ?? "classic");
+        setCaBw(!!parseTemplateOptions(s.caTemplateOptions).bw);
       })
       .catch((err) => {
         if (err?.response?.status === 403) setForbidden(true);
@@ -412,6 +457,9 @@ const ReportCardSettingsPage = () => {
         defaultAdditionalInfo: defaultAdditionalInfo.trim() || null,
         gradeBands: gradeBands.map((b) => ({ grade: b.grade, minScore: b.minScore, meaning: b.meaning })),
         behaviourItems,
+        caEnabled,
+        caTemplateKey,
+        caTemplateOptions: JSON.stringify({ bw: caBw }),
       });
       const s = res.data.data;
       setIsCustomised(s.isCustomised);
@@ -510,7 +558,7 @@ const ReportCardSettingsPage = () => {
           <CardTitle className="flex items-center gap-2">
             <Palette className="size-4" /> Template
           </CardTitle>
-          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPreviewOpen(true)}>
+          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => { setPreviewCardType("Term"); setPreviewOpen(true); }}>
             <Eye className="size-3.5" /> Preview with sample data
           </Button>
         </CardHeader>
@@ -541,17 +589,72 @@ const ReportCardSettingsPage = () => {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Palette className="size-4" /> CA Report Card
+          </CardTitle>
+          {caEnabled && (
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => { setPreviewCardType("CA"); setPreviewOpen(true); }}>
+              <Eye className="size-3.5" /> Preview with sample data
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+            <div>
+              <p className="text-sm font-medium text-foreground">Issue CA report cards</p>
+              <p className="text-xs text-muted-foreground">
+                A lighter, scores-only interim card (CA marks only — no exam, total, grade, behaviour or remarks) a class
+                teacher can build and publish mid-term, before the exam happens.
+              </p>
+            </div>
+            <Switch checked={caEnabled} onCheckedChange={setCaEnabled} />
+          </div>
+
+          {caEnabled && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setCaTemplateKey(t.key)}
+                    className={`rounded-xl border-2 p-3 text-left transition-colors ${
+                      caTemplateKey === t.key ? "border-chestnut bg-chestnut/5" : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <MiniCardPreview templateKey={t.key} bw={caBw} />
+                    <p className="mt-2 text-sm font-semibold text-gray-900">{t.label}</p>
+                    <p className="text-xs text-muted-foreground">{t.blurb}</p>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Black and white</p>
+                  <p className="text-xs text-muted-foreground">Every template must stay readable on a mono printer.</p>
+                </div>
+                <Switch checked={caBw} onCheckedChange={setCaBw} />
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       <AlertDialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <AlertDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{TEMPLATES.find((t) => t.key === templateKey)?.label} template — sample card</AlertDialogTitle>
+            <AlertDialogTitle>
+              {TEMPLATES.find((t) => t.key === (previewCardType === "CA" ? caTemplateKey : templateKey))?.label} template — sample {previewCardType === "CA" ? "CA " : ""}card
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This is a made-up student used only to show how scores, grades, behaviour ratings and remarks will lay out — not a real report card.
+              This is a made-up student used only to show how {previewCardType === "CA" ? "CA scores" : "scores, grades, behaviour ratings and remarks"} will lay out — not a real report card.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <FullCardPreview
-            templateKey={templateKey}
-            bw={bw}
+            templateKey={previewCardType === "CA" ? caTemplateKey : templateKey}
+            bw={previewCardType === "CA" ? caBw : bw}
             caMaxMarks={caMaxMarks}
             examMaxMarks={examMaxMarks}
             ratingMax={ratingMax}
@@ -559,6 +662,7 @@ const ReportCardSettingsPage = () => {
             gradeBands={gradeBands}
             behaviourItems={behaviourItems}
             defaultAdditionalInfo={defaultAdditionalInfo}
+            scoresOnly={previewCardType === "CA"}
           />
           <AlertDialogFooter>
             <AlertDialogCancel>Close</AlertDialogCancel>

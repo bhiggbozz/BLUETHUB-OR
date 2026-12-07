@@ -23,7 +23,7 @@ export function getTenantFromUrl(): string {
   const isNetlify = hostname.endsWith('.netlify.app') || hostname.endsWith('.trycloudflare.com'); // TEMP: trycloudflare for two-device test, revert after
 
   if (isLocal || isNetlify) {
-    const tenant = (import.meta.env.VITE_TENANT_ID as string) || 'green';
+    const tenant = (import.meta.env.VITE_TENANT_ID as string) || 'wood';
     // console.log('[getTenantFromUrl] dev/staging → using env fallback:', tenant);
     return tenant;
   }

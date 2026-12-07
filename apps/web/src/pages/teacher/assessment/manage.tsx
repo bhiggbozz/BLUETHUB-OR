@@ -328,6 +328,10 @@ const ManageAssessmentsPage = () => {
                               <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase">Show Result</p>
                               <p className="text-base font-bold text-[var(--tc-ink)]">{a.showResultImmediately ? "Yes" : "No"}</p>
                             </div>
+                            <div className="rounded-md bg-white border border-[var(--tc-line)] p-3 text-center">
+                              <p className="text-[11px] font-semibold text-[var(--tc-subtle)] uppercase">Correct Answers</p>
+                              <p className="text-base font-bold text-[var(--tc-ink)]">{a.showCorrectAnswers ? "Yes" : "No"}</p>
+                            </div>
                           </div>
                         </div>
 

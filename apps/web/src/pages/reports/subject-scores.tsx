@@ -21,7 +21,7 @@ import {
   TableRow,
   toast,
 } from "@bluethub/ui-kit";
-import { useAuthContext } from "@/contexts/auth-context";
+import { isTeacherRoleData, useAuthContext } from "@/contexts/auth-context";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
 import { getErrorMessage } from "@/utils/errors";
 import {
@@ -34,7 +34,7 @@ import {
   type SubjectItemDto,
   type SubjectSheetDto,
 } from "@/services/report-card";
-import { AccessDeniedCard, FeatureOffCard, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, useClassroomOptions, useClassroomSubjects, useCurrentTerms } from "./shared";
+import { FeatureOffCard, FilterSelect, GENERATOR_ROLES, NoCalendarBanner, useClassroomOptions, useClassroomSubjects, useCurrentTerms } from "./shared";
 
 const MAX_ITEMS = 20;
 
@@ -67,6 +67,56 @@ const SubjectScoresPage = () => {
   const { subjects, loading: subjectsLoading } = useClassroomSubjects(classroomId || null);
   const [subjectId, setSubjectId] = useState("");
   const [termId, setTermId] = useState("");
+
+  // A SubjectTeacher picks items/CA-Exam assessments only for the subject(s)
+  // they're actually assigned to teach in this classroom — they choose which
+  // assessment IDs feed into CA vs Exam for their own subject, same as a
+  // HeadTeacher/ClassTeacher/admin would for any subject. Outside their own
+  // subject they're view-only, same as everyone else.
+  const mySubjectIds = useMemo(() => {
+    const roleData = user?.roleData;
+    if (isGenerator || !roleData || !isTeacherRoleData(roleData)) return null;
+    return new Set(roleData.classrooms.find((c) => c.classroomId === classroomId)?.subjects.map((s) => s.subjectId) ?? []);
+  }, [isGenerator, user, classroomId]);
+
+  // A ClassTeacher's job here is to fill the gaps a SubjectTeacher hasn't
+  // covered yet — once a subject already has items/assessments configured
+  // (by its SubjectTeacher, or anyone else), the ClassTeacher shouldn't be
+  // able to pick it and override that setup. HeadTeacher/Administrator are
+  // exempt — they can still touch any subject.
+  const isClassTeacher = user?.roleName === "ClassTeacher";
+  const [configuredSubjectIds, setConfiguredSubjectIds] = useState<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!isClassTeacher || !classroomId || !termId || subjects.length === 0) {
+      setConfiguredSubjectIds(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.all(
+      subjects.map((s) =>
+        reportCardService
+          .getSubjectItems({ classroomId, subjectId: s.subjectId, termId })
+          .then((res) => (res.data.data.items.length > 0 ? s.subjectId : null))
+          .catch(() => null)
+      )
+    ).then((configured) => {
+      if (!cancelled) setConfiguredSubjectIds(new Set(configured.filter((id): id is string => !!id)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isClassTeacher, classroomId, termId, subjects]);
+
+  const visibleSubjects = mySubjectIds
+    ? subjects.filter((s) => mySubjectIds.has(s.subjectId))
+    : isClassTeacher && configuredSubjectIds
+      ? subjects.filter((s) => !configuredSubjectIds.has(s.subjectId))
+      : subjects;
+
+  const canEdit =
+    (isGenerator && !(isClassTeacher && configuredSubjectIds?.has(subjectId))) ||
+    (!!mySubjectIds && mySubjectIds.has(subjectId));
 
   // Default to the running term of the current academic session — teachers
   // can still switch terms manually afterwards.
@@ -103,16 +153,32 @@ const SubjectScoresPage = () => {
       .finally(() => setLoadingItems(false));
   };
 
+  /** Read-only viewers (SubjectTeacher) can't trigger Preview/Generate — show
+   * whatever's already been generated and saved, if anything. */
+  const loadSavedSheet = () => {
+    if (!scope) return;
+    setSheetLoading(true);
+    reportCardService
+      .getSubjectSheet(scope)
+      .then((res) => setSheet(res.data.data))
+      .catch(() => setSheet(null))
+      .finally(() => setSheetLoading(false));
+  };
+
   useEffect(() => {
     setSheet(null);
     setDraftItems([]);
-    if (scope) loadItemsAndCandidates();
+    if (!scope) return;
+    if (canEdit) loadItemsAndCandidates();
+    else loadSavedSheet();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classroomId, subjectId, termId]);
 
   const usedSourceIds = useMemo(() => new Set(draftItems.map((i) => i.sourceId).filter(Boolean)), [draftItems]);
-  const availableQuizzes = candidates?.quizzes.filter((c) => !usedSourceIds.has(c.sourceId)) ?? [];
-  const availableAssessments = candidates?.assessments.filter((c) => !usedSourceIds.has(c.sourceId)) ?? [];
+  // Only this term's own quizzes/assessments can be picked as CA/Exam items —
+  // a report card must be built from work actually done within its own term.
+  const availableQuizzes = candidates?.quizzes.filter((c) => c.inTerm && !usedSourceIds.has(c.sourceId)) ?? [];
+  const availableAssessments = candidates?.assessments.filter((c) => c.inTerm && !usedSourceIds.has(c.sourceId)) ?? [];
 
   const examCount = draftItems.filter((i) => i.isExam).length;
   const caItems = draftItems.filter((i) => !i.isExam);
@@ -164,6 +230,11 @@ const SubjectScoresPage = () => {
       });
       setDraftItems(toDraft(res.data.data.items));
       toast.success("Items saved.");
+      // This subject now counts as "configured" — drop it out of this
+      // ClassTeacher's pickable list from here on (next render).
+      if (isClassTeacher && res.data.data.items.length > 0) {
+        setConfiguredSubjectIds((prev) => new Set(prev).add(subjectId));
+      }
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to save items."));
     } finally {
@@ -209,22 +280,23 @@ const SubjectScoresPage = () => {
     }
   };
 
-  if (!isGenerator) {
-    return (
-      <AccessDeniedCard
-        title="Only admins and class/head teachers generate report cards"
-        line="Ask a head teacher or admin if you need access to this page."
-        backTo="/"
-      />
-    );
-  }
-
   if (featureLoading) return null;
   if (featureEnabled === false) return <FeatureOffCard />;
 
   return (
     <div className="font-poppins w-full space-y-4 p-3 md:p-4">
       <h1 className="text-lg font-bold text-gray-900">Subject Scores</h1>
+      {!canEdit && subjectId && (
+        <p className="text-xs text-muted-foreground">
+          Viewing only — ask the subject teacher, a head teacher or admin to change scores or items for this subject.
+        </p>
+      )}
+      {isClassTeacher && classroomId && termId && (
+        <p className="text-xs text-muted-foreground">
+          Only subjects without items set up yet are shown here — once a subject's items are saved (by its subject
+          teacher or anyone else), it drops off this list so you don't override their setup.
+        </p>
+      )}
       {!termsLoading && !hasCalendar && <NoCalendarBanner />}
 
       <Card>
@@ -241,7 +313,7 @@ const SubjectScoresPage = () => {
             label="Subject"
             value={subjectId}
             onChange={setSubjectId}
-            options={subjects.map((s) => ({ id: s.subjectId, name: s.subjectName }))}
+            options={visibleSubjects.map((s) => ({ id: s.subjectId, name: s.subjectName }))}
             placeholder={subjectsLoading ? "Loading..." : "Select subject"}
             disabled={!classroomId || subjectsLoading}
           />
@@ -257,13 +329,16 @@ const SubjectScoresPage = () => {
       </Card>
 
       {!scope ? (
-        <p className="text-sm text-muted-foreground">Pick a classroom, subject and term to set up items.</p>
-      ) : loadingItems ? (
+        <p className="text-sm text-muted-foreground">
+          {canEdit ? "Pick a classroom, subject and term to set up items." : "Pick a classroom, subject and term to view scores."}
+        </p>
+      ) : (canEdit ? loadingItems : sheetLoading) ? (
         <div className="flex justify-center py-10">
           <Loader2 className="size-6 animate-spin text-chestnut" />
         </div>
       ) : (
         <>
+          {canEdit && (
           <Card>
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle>Items ({draftItems.length}/{MAX_ITEMS})</CardTitle>
@@ -345,7 +420,7 @@ const SubjectScoresPage = () => {
                   <SelectTrigger disabled={availableQuizzes.length === 0}><SelectValue placeholder="Add a quiz" /></SelectTrigger>
                   <SelectContent>
                     {availableQuizzes.map((q) => (
-                      <SelectItem key={q.sourceId} value={q.sourceId}>{q.name}{!q.inTerm && " (outside this term)"}</SelectItem>
+                      <SelectItem key={q.sourceId} value={q.sourceId}>{q.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -356,7 +431,7 @@ const SubjectScoresPage = () => {
                   <SelectTrigger disabled={availableAssessments.length === 0}><SelectValue placeholder="Add an assessment" /></SelectTrigger>
                   <SelectContent>
                     {availableAssessments.map((a) => (
-                      <SelectItem key={a.sourceId} value={a.sourceId}>{a.name}{!a.inTerm && " (outside this term)"}</SelectItem>
+                      <SelectItem key={a.sourceId} value={a.sourceId}>{a.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -384,22 +459,27 @@ const SubjectScoresPage = () => {
               </div>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle>Results</CardTitle>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handlePreview} disabled={sheetLoading} className="gap-1.5">
-                  {sheetLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" />} Preview
-                </Button>
-                <Button type="button" size="sm" onClick={handleGenerate} disabled={generating} className="gap-1.5 bg-chestnut text-white hover:bg-chestnut/90">
-                  {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />} Generate
-                </Button>
-              </div>
+              {canEdit && (
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handlePreview} disabled={sheetLoading} className="gap-1.5">
+                    {sheetLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" />} Preview
+                  </Button>
+                  <Button type="button" size="sm" onClick={handleGenerate} disabled={generating} className="gap-1.5 bg-chestnut text-white hover:bg-chestnut/90">
+                    {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />} Generate
+                  </Button>
+                </div>
+              )}
             </CardHeader>
             <CardContent>
               {!sheet ? (
-                <p className="text-sm text-muted-foreground">Preview or generate to see results.</p>
+                <p className="text-sm text-muted-foreground">
+                  {canEdit ? "Preview or generate to see results." : "Scores haven't been generated for this subject yet."}
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
@@ -431,14 +511,18 @@ const SubjectScoresPage = () => {
                             return (
                               <TableCell key={item.id}>
                                 <div className="flex items-center gap-1">
-                                  <Input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    defaultValue={entry.score ?? ""}
-                                    className="h-7 w-16"
-                                    onBlur={(e) => handleScoreChange(item.id, s.studentId, e.target.value)}
-                                  />
+                                  {canEdit ? (
+                                    <Input
+                                      type="number"
+                                      min={0}
+                                      max={100}
+                                      defaultValue={entry.score ?? ""}
+                                      className="h-7 w-16"
+                                      onBlur={(e) => handleScoreChange(item.id, s.studentId, e.target.value)}
+                                    />
+                                  ) : (
+                                    <span>{entry.score ?? "—"}</span>
+                                  )}
                                   {entry.source === "Override" && <span title="Overridden" className="text-[10px] text-amber-600">*</span>}
                                   {entry.pendingGrading && (
                                     <AlertTriangle className="size-3 text-amber-500" aria-label="Waiting for manual grading" />
@@ -455,7 +539,7 @@ const SubjectScoresPage = () => {
                       ))}
                     </TableBody>
                   </Table>
-                  {!sheet.saved && (
+                  {canEdit && !sheet.saved && (
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-700">
                       <RefreshCw className="size-3.5" /> This is a preview — nothing is saved until you click Generate.
                     </p>

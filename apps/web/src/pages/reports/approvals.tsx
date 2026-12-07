@@ -20,8 +20,8 @@ import { CheckCheck, Loader2, Send } from "lucide-react";
 import { useAuthContext } from "@/contexts/auth-context";
 import { useReportCardFeature } from "@/hooks/useReportCardFeature";
 import { getErrorMessage } from "@/utils/errors";
-import { approveAllPending, reportCardService, type ClassCardListItemDto } from "@/services/report-card";
-import { AccessDeniedCard, FeatureOffCard, FilterSelect, NoCalendarBanner, StatusBadge, useClassroomOptions, useCurrentTerms } from "./shared";
+import { approveAllPending, reportCardService, type ClassCardListItemDto, type ReportCardType } from "@/services/report-card";
+import { AccessDeniedCard, CardTypeToggle, FeatureOffCard, FilterSelect, NoCalendarBanner, StatusBadge, useClassroomOptions, useCurrentTerms } from "./shared";
 
 const APPROVER_ROLES = ["HeadTeacher", "Administrator", "SuperAdministrator"];
 
@@ -39,6 +39,7 @@ const ApprovalsPage = () => {
 
   const [classroomId, setClassroomId] = useState("");
   const [termId, setTermId] = useState("");
+  const [cardType, setCardType] = useState<ReportCardType>("Term");
 
   // Default to the running term of the current academic session — approvers
   // can still switch terms manually afterwards.
@@ -52,7 +53,7 @@ const ApprovalsPage = () => {
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
-  const scope = classroomId && termId ? { classroomId, termId } : null;
+  const scope = classroomId && termId ? { classroomId, termId, cardType } : null;
 
   const loadCards = () => {
     if (!scope) return;
@@ -68,7 +69,7 @@ const ApprovalsPage = () => {
     setCards([]);
     if (scope) loadCards();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classroomId, termId]);
+  }, [classroomId, termId, cardType]);
 
   const pending = useMemo(() => cards.filter((c) => c.status === "PendingApproval"), [cards]);
   const approvedCount = useMemo(() => cards.filter((c) => c.status === "Approved").length, [cards]);
@@ -95,7 +96,7 @@ const ApprovalsPage = () => {
     if (!scope) return;
     setPublishing(true);
     try {
-      await reportCardService.publishClass(scope.classroomId, scope.termId);
+      await reportCardService.publishClass(scope.classroomId, scope.termId, scope.cardType);
       toast.success("Published.");
       setPublishOpen(false);
       loadCards();
@@ -112,7 +113,7 @@ const ApprovalsPage = () => {
       {!termsLoading && !hasCalendar && <NoCalendarBanner />}
 
       <Card>
-        <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
+        <CardContent className="grid gap-3 pt-6 sm:grid-cols-3">
           <FilterSelect
             label="Classroom"
             value={classroomId}
@@ -129,6 +130,7 @@ const ApprovalsPage = () => {
             placeholder={termsLoading ? "Loading..." : !hasCalendar ? "Set up the academic calendar first" : "Select term"}
             disabled={termsLoading || !hasCalendar}
           />
+          <CardTypeToggle value={cardType} onChange={setCardType} />
         </CardContent>
       </Card>
 
@@ -176,9 +178,9 @@ const ApprovalsPage = () => {
       <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish this class's report cards?</AlertDialogTitle>
+            <AlertDialogTitle>Publish this class's {cardType === "CA" ? "CA report cards" : "report cards"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Students and parents will see these cards. Publish {approvedCount} card{approvedCount === 1 ? "" : "s"}? Cards not yet approved are untouched.
+              Students and parents will see these cards. Publish {approvedCount} {cardType === "CA" ? "CA " : ""}card{approvedCount === 1 ? "" : "s"}? Cards not yet approved are untouched.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

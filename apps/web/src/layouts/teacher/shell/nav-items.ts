@@ -93,7 +93,6 @@ export const TEACHER_NAV: TeacherNavGroup[] = [
         icon: FileQuestion,
         keywords: ["questions", "scan", "ocr", "extract"],
         children: [
-          { name: "Question Bank", path: "/teacher/question-bank", disabled: true },
           { name: "Browse Question Bank", path: "/teacher/assessment/view-questions" },
           { name: "Extract Question", path: "/teacher/assessment/upload-scan" },
           { name: "Create Question", path: "/teacher/assessment/createQuiz" },
@@ -128,8 +127,8 @@ export const TEACHER_NAV: TeacherNavGroup[] = [
   {
     label: "Reports",
     items: [
-      { name: "Subject Scores", icon: ClipboardList, path: "/teacher/reports/subject-scores", roles: ["HeadTeacher", "ClassTeacher"], keywords: ["report card", "grades", "ca", "exam"] },
-      { name: "Class Cards", icon: IdCard, path: "/teacher/reports/class-cards", roles: ["HeadTeacher", "ClassTeacher"], keywords: ["report card", "remarks", "behaviour"] },
+      { name: "Subject Scores", icon: ClipboardList, path: "/teacher/reports/subject-scores", keywords: ["report card", "grades", "ca", "exam"] },
+      { name: "Class Cards", icon: IdCard, path: "/teacher/reports/class-cards", keywords: ["report card", "remarks", "behaviour"] },
       { name: "Report Approvals", icon: CheckCheck, path: "/teacher/reports/approvals", roles: ["HeadTeacher"], keywords: ["report card", "publish", "review"] },
     ],
   },

@@ -13,6 +13,19 @@ type Outcome = "correct" | "wrong" | "pending" | "skipped";
 const outcomeOf = (a: AnswerResult): Outcome =>
   a.isSkipped ? "skipped" : a.isCorrect === true ? "correct" : a.isCorrect === false ? "wrong" : "pending";
 
+const isObjective = (questionType: number) => questionType === 1 || questionType === 4;
+
+const QUESTION_TYPE_LABEL: Record<number, string> = {
+  1: "Multiple Choice",
+  2: "Short Answer",
+  3: "Essay",
+  4: "True / False",
+  5: "Fill in the Blank",
+  6: "Image Based",
+  7: "Board Based",
+  8: "Mixed",
+};
+
 const OUTCOME: Record<Outcome, { label: string; icon: React.ElementType; chip: string; score: string }> = {
   correct: { label: "Correct", icon: CheckCircle2, chip: "bg-emerald-50 text-emerald-600", score: "text-emerald-600" },
   wrong: { label: "Incorrect", icon: XCircle, chip: "bg-rose-50 text-rose-600", score: "text-rose-600" },
@@ -113,7 +126,9 @@ const AssessmentResultPage = () => {
               { k: "Marks", v: `${obtained.toFixed(0)} / ${result.totalMarks.toFixed(0)}` },
               { k: "Auto-marked", v: result.autoMarksObtained.toFixed(0) },
               { k: "Teacher-marked", v: result.manualMarksObtained.toFixed(0) },
-              { k: "Submitted", v: new Date(result.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
+              result.position != null && result.totalStudents != null
+                ? { k: "Class rank", v: `${result.position} / ${result.totalStudents}` }
+                : { k: "Submitted", v: new Date(result.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
             ].map((s) => (
               <div key={s.k} className="bg-white px-5 py-3.5">
                 <dt className="text-[11px] font-medium text-[var(--st-subtle)]">{s.k}</dt>
@@ -144,7 +159,7 @@ const AssessmentResultPage = () => {
               Your teacher hasn't enabled a per-question breakdown for this assessment.
             </p>
           ) : (
-            <ol className="grid gap-2 sm:grid-cols-2">
+            <ol className="grid gap-2">
               {result.answers.map((answer, i) => {
                 const o = OUTCOME[outcomeOf(answer)];
                 return (
@@ -154,15 +169,49 @@ const AssessmentResultPage = () => {
                         <o.icon className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13.5px] font-semibold text-[var(--st-text)]">Question {i + 1}</p>
+                        <p className="text-[13.5px] font-semibold text-[var(--st-text)]">
+                          {answer.questionTitle || `Question ${i + 1}`}
+                        </p>
                         <p className="text-[11px] text-[var(--st-subtle)]">
-                          {answer.questionType === 0 ? "Objective" : "Theory"} · {o.label}
+                          {QUESTION_TYPE_LABEL[answer.questionType] ?? "Question"} · {o.label}
                         </p>
                       </div>
                       <span className={cn("st-num shrink-0 text-sm font-semibold", o.score)}>
                         {answer.isSkipped ? "—" : `${answer.marksObtained.toFixed(0)}/${answer.maxMarks.toFixed(0)}`}
                       </span>
                     </div>
+                    {answer.questionText && answer.questionText.trim() !== (answer.questionTitle ?? "").trim() && (
+                      <p className="mt-2 text-xs text-[var(--st-muted)]">{answer.questionText}</p>
+                    )}
+                    {isObjective(answer.questionType) ? (
+                      <div className="mt-2.5 space-y-1 rounded-lg bg-[var(--st-sunken)] px-3 py-2 text-xs">
+                        <p className="text-[var(--st-muted)]">
+                          You answered:{" "}
+                          <span className="font-semibold text-[var(--st-text)]">
+                            {answer.selectedOptionText ? answer.selectedOptionText : "(not answered)"}
+                          </span>
+                          {answer.selectedOptionLabel && ` (${answer.selectedOptionLabel})`}
+                        </p>
+                        {answer.isCorrect !== true && answer.correctOptionText && (
+                          <p className="text-emerald-700">
+                            Correct answer:{" "}
+                            <span className="font-semibold">{answer.correctOptionText}</span>
+                            {answer.correctOptionLabel && ` (${answer.correctOptionLabel})`}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      !answer.isSkipped &&
+                      answer.typedAnswer && (
+                        <div className="mt-2.5 rounded-lg bg-[var(--st-sunken)] px-3 py-2">
+                          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--st-faint)]">Your answer</p>
+                          <div
+                            className="text-xs text-[var(--st-muted)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-1"
+                            dangerouslySetInnerHTML={{ __html: answer.typedAnswer }}
+                          />
+                        </div>
+                      )
+                    )}
                     {answer.teacherFeedback && (
                       <p className="mt-2.5 flex gap-2 rounded-lg bg-[var(--st-brand-softer)] px-3 py-2 text-xs text-[var(--st-muted)]">
                         <MessageSquareText className="mt-0.5 size-3.5 shrink-0 text-[var(--st-brand-fg)]" />

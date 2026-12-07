@@ -35,6 +35,7 @@ const gradeColor = (g: string, bw: boolean) =>
  * the student/parent "my report cards" view — so every surface renders a
  * published card identically. */
 export function CardDocument({ card, verifyUrl }: { card: CardPrintDto; verifyUrl: string }) {
+  const isCA = card.cardType === "CA";
   const templateKey = card.templateKey ?? "classic";
   const bw = !!parseTemplateOptions(card.templateOptions).bw;
   const accent = bw ? "#111827" : "#A33B20";
@@ -59,12 +60,13 @@ export function CardDocument({ card, verifyUrl }: { card: CardPrintDto; verifyUr
         style={{ backgroundColor: bw ? "#F3F4F6" : `${accent}14` }}
       >
         <div className="flex items-center gap-3">
-          {card.school.logoUrl && <img src={card.school.logoUrl} alt="" className="size-10 rounded object-contain" />}
+          {card.school.logoUrl && <img src={card.school.logoUrl} alt="" className="size-10 shrink-0 rounded object-contain" />}
           <div>
             <p className="text-[11px] uppercase tracking-wide text-gray-500">{card.school.name}</p>
             <h3 className="font-bold" style={{ color: accent }}>
-              Term Report Card
+              {isCA ? "Continuous Assessment Report" : "Term Report Card"}
             </h3>
+            {card.school.address && <p className="text-[10px] text-gray-400">{card.school.address}</p>}
           </div>
         </div>
         <div className="text-right text-[11px] text-gray-500">
@@ -83,8 +85,9 @@ export function CardDocument({ card, verifyUrl }: { card: CardPrintDto; verifyUr
           <p className="font-semibold text-gray-900">{card.className}</p>
         </div>
         {/* Most Nigerian schools have dropped class position from report cards —
-            kept here only for the Classic template, for schools that still want it. */}
-        {serif && card.showPosition && card.classPosition != null && (
+            kept here only for the Classic template, for schools that still want it.
+            CA cards never show it — there's no class ranking before the exam exists. */}
+        {!isCA && serif && card.showPosition && card.classPosition != null && (
           <div>
             <p className="text-gray-400">Position</p>
             <p className="font-semibold text-gray-900">
@@ -104,61 +107,79 @@ export function CardDocument({ card, verifyUrl }: { card: CardPrintDto; verifyUr
         <thead>
           <tr className={`text-left text-gray-500 ${serif ? "border-b border-gray-400" : "border-b border-gray-200"}`}>
             <th className="py-1.5 pr-2 font-semibold">Subject</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">CA</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">Exam</th>
-            <th className="py-1.5 pr-2 text-right font-semibold">Total</th>
-            <th className="py-1.5 text-right font-semibold">Grade</th>
+            {isCA ? (
+              <th className="py-1.5 text-right font-semibold">CA Score</th>
+            ) : (
+              <>
+                <th className="py-1.5 pr-2 text-right font-semibold">CA</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Exam</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Total</th>
+                <th className="py-1.5 text-right font-semibold">Grade</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
           {card.subjects.map((s) => (
             <tr key={s.subject} className={roundedCards ? "odd:bg-gray-50" : "border-b border-gray-100"}>
               <td className="py-1.5 pr-2 text-gray-800">{s.subject}</td>
-              <td className="py-1.5 pr-2 text-right text-gray-600">{s.caMarks}</td>
-              <td className="py-1.5 pr-2 text-right text-gray-600">
-                {s.examMissed ? <span className="italic text-gray-400">missed</span> : s.examMarks}
-              </td>
-              <td className="py-1.5 pr-2 text-right font-semibold text-gray-900">{s.total}</td>
-              <td className="py-1.5 text-right font-bold" style={{ color: gradeColor(s.grade, bw) }}>
-                {s.grade}
-              </td>
+              {isCA ? (
+                <td className="py-1.5 text-right font-semibold text-gray-900">{s.caMarks}</td>
+              ) : (
+                <>
+                  <td className="py-1.5 pr-2 text-right text-gray-600">{s.caMarks}</td>
+                  <td className="py-1.5 pr-2 text-right text-gray-600">
+                    {s.examMissed ? <span className="italic text-gray-400">missed</span> : s.examMarks}
+                  </td>
+                  <td className="py-1.5 pr-2 text-right font-semibold text-gray-900">{s.total}</td>
+                  <td className="py-1.5 text-right font-bold" style={{ color: gradeColor(s.grade, bw) }}>
+                    {s.grade}
+                  </td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-right text-xs text-gray-500">
-        Average: <span className="font-semibold text-gray-900">{card.averageScore != null ? `${card.averageScore}%` : "—"}</span>
-      </p>
+      {!isCA && (
+        <p className="mt-2 text-right text-xs text-gray-500">
+          Average: <span className="font-semibold text-gray-900">{card.averageScore != null ? `${card.averageScore}%` : "—"}</span>
+        </p>
+      )}
 
-      <div className="mt-4">
-        <p className="text-xs font-semibold text-gray-700">Behaviour &amp; Attitude</p>
-        <div className="mt-1.5 space-y-1">
-          {card.behaviour.map((b) => (
-            <div key={b.item} className="text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">{b.item}</span>
-                <span className="flex items-center gap-0.5">
-                  {Array.from({ length: card.ratingMax }, (_, i) => i + 1).map((n) => (
-                    <span
-                      key={n}
-                      className="inline-block h-2 w-2 rounded-full"
-                      style={{ backgroundColor: b.rating != null && n <= b.rating ? accent : "#E5E7EB" }}
-                    />
-                  ))}
-                </span>
+      {!isCA && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold text-gray-700">Behaviour &amp; Attitude</p>
+          <div className="mt-1.5 space-y-1">
+            {card.behaviour.map((b) => (
+              <div key={b.item} className="text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-600">{b.item}</span>
+                  <span className="flex items-center gap-0.5">
+                    {Array.from({ length: card.ratingMax }, (_, i) => i + 1).map((n) => (
+                      <span
+                        key={n}
+                        className="inline-block h-2 w-2 rounded-full"
+                        style={{ backgroundColor: b.rating != null && n <= b.rating ? accent : "#E5E7EB" }}
+                      />
+                    ))}
+                  </span>
+                </div>
+                {b.comment && <p className="text-[11px] text-gray-500">{b.comment}</p>}
               </div>
-              {b.comment && <p className="text-[11px] text-gray-500">{b.comment}</p>}
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mt-4 space-y-2">
-        <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs text-gray-700">
-          <span className="font-semibold text-gray-800">Class Teacher's Remark: </span>
-          {card.classTeacherRemark || "—"}
-        </div>
-        {card.headTeacherRemark && (
+        {!isCA && (
+          <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs text-gray-700">
+            <span className="font-semibold text-gray-800">Class Teacher's Remark: </span>
+            {card.classTeacherRemark || "—"}
+          </div>
+        )}
+        {!isCA && card.headTeacherRemark && (
           <div className="rounded-lg border border-dashed border-gray-300 p-2.5 text-xs text-gray-700">
             <span className="font-semibold text-gray-800">Head Teacher's Remark: </span>
             {card.headTeacherRemark}

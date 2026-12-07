@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { schoolService } from "@/services/school";
 import { calendarService, type CalendarTermDto } from "@/services/calendar";
 import { isTeacherRoleData } from "@/contexts/auth-context";
-import type { ReportCardStatus } from "@/services/report-card";
+import type { ReportCardStatus, ReportCardType } from "@/services/report-card";
 
 /** Administrator/SuperAdministrator see every classroom in the school;
  * every other staff role (SubjectTeacher/ClassTeacher/HeadTeacher) is scoped
@@ -169,6 +169,48 @@ export function FilterSelect({
         </SelectContent>
       </Select>
     </div>
+  );
+}
+
+/** Two-way segmented control for Term vs CA report cards — a type isn't a
+ * long list, so this is a toggle rather than a FilterSelect dropdown. */
+export function CardTypeToggle({ value, onChange }: { value: ReportCardType; onChange: (v: ReportCardType) => void }) {
+  const options: { value: ReportCardType; label: string }[] = [
+    { value: "Term", label: "Term" },
+    { value: "CA", label: "CA" },
+  ];
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[11px] font-semibold text-muted-foreground">Card type</Label>
+      <div className="inline-flex rounded-lg border border-border p-0.5">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              value === o.value ? "bg-chestnut text-white" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Small pill shown next to a listed card so Term vs CA cards are visually
+ * distinct wherever both can appear in the same list (student/parent views). */
+export function CardTypeBadge({ cardType }: { cardType: ReportCardType }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+        cardType === "CA" ? "bg-sky-50 text-sky-700" : "bg-gray-100 text-gray-600"
+      }`}
+    >
+      {cardType === "CA" ? "CA" : "Term"}
+    </span>
   );
 }
 

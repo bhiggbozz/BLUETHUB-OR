@@ -16,6 +16,7 @@ export interface CreateAssessmentPayload {
   shuffleQuestions: boolean;
   passMarkPercent: number;
   showResultImmediately: boolean;
+  showCorrectAnswers: boolean;
   easyMarks: number;
   mediumMarks: number;
   hardMarks: number;
@@ -129,6 +130,12 @@ export interface AnswerResult {
   typedAnswer: string | null;
   teacherFeedback: string | null;
   isSkipped: boolean;
+  questionTitle?: string;
+  questionText?: string;
+  selectedOptionText?: string | null;
+  selectedOptionLabel?: string | null;
+  correctOptionText?: string | null;
+  correctOptionLabel?: string | null;
 }
 
 export interface AttemptResult {
@@ -144,6 +151,8 @@ export interface AttemptResult {
   isPassed: boolean;
   status: string;
   submittedAt: string;
+  position?: number;
+  totalStudents?: number;
   answers: AnswerResult[];
 }
 
@@ -192,6 +201,7 @@ export interface TeacherAssessmentItem {
   passMarkPercent: number;
   shuffleQuestions: boolean;
   showResultImmediately: boolean;
+  showCorrectAnswers?: boolean;
   questionCount: number;
   totalMarks: number;
   expiresAt?: string | null;
@@ -274,7 +284,8 @@ export interface PendingGradeItem {
   assessmentId: string;
   assessmentCode: string;
   assessmentTitle: string;
-  studentName: string;
+  studentId: string;
+  studentLabel: string;
   questionId: string;
   questionTitle: string;
   questionText: string;

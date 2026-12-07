@@ -113,7 +113,7 @@ const AttemptPage = () => {
   const answeredCount = useMemo(() => {
     let count = 0;
     for (const q of questions) {
-      if (q.options.length > 0) { if (selectedOptions[q.questionId]) count++; }
+      if (q.options.length > 0 || q.questionType === 4) { if (selectedOptions[q.questionId]) count++; }
       else {
         const isDraw = drawModeByQuestion[q.questionId];
         const meta = questionBoardMeta[q.questionId] ?? [];
@@ -130,11 +130,12 @@ const AttemptPage = () => {
       const isDraw = drawModeByQuestion[q.questionId];
       const meta = questionBoardMeta[q.questionId] ?? [];
       const hasBoard = meta.length > 0;
+      const isSelectable = q.options.length > 0 || q.questionType === 4;
       const payload: any = {
         attemptId, questionId: q.questionId,
-        selectedOptionId: q.options.length > 0 ? (selectedOptions[q.questionId] ?? null) : null,
-        typedAnswer: q.options.length === 0 && !isDraw ? (typedAnswers[q.questionId] ?? null) : null,
-        isSkipped: q.options.length > 0 ? !selectedOptions[q.questionId] : isDraw ? !hasBoard && !typedAnswers[q.questionId]?.trim() : !typedAnswers[q.questionId]?.trim(),
+        selectedOptionId: isSelectable ? (selectedOptions[q.questionId] ?? null) : null,
+        typedAnswer: !isSelectable && !isDraw ? (typedAnswers[q.questionId] ?? null) : null,
+        isSkipped: isSelectable ? !selectedOptions[q.questionId] : isDraw ? !hasBoard && !typedAnswers[q.questionId]?.trim() : !typedAnswers[q.questionId]?.trim(),
       };
       if (isDraw && hasBoard) { if (sessionId) payload.boardSessionId = `${sessionId}_${q.questionId}`; }
       return payload;
@@ -195,7 +196,7 @@ const AttemptPage = () => {
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
   const isAnswered = (q: (typeof questions)[number]) => {
-    if (q.options.length > 0) return !!selectedOptions[q.questionId];
+    if (q.options.length > 0 || q.questionType === 4) return !!selectedOptions[q.questionId];
     const isDraw = drawModeByQuestion[q.questionId];
     const meta = questionBoardMeta[q.questionId] ?? [];
     return isDraw ? meta.length > 0 || !!typedAnswers[q.questionId]?.trim() : !!typedAnswers[q.questionId]?.trim();
@@ -369,7 +370,9 @@ const AttemptPage = () => {
               </span>
             </div>
             <MathText text={currentQuestion.title} className="mb-1 block text-base font-semibold leading-relaxed text-[var(--st-text)]" />
-            <MathText text={currentQuestion.textContent} className="mb-5 block text-sm leading-relaxed text-[var(--st-muted)]" />
+            {currentQuestion.textContent && currentQuestion.textContent.trim() !== currentQuestion.title.trim() && (
+              <MathText text={currentQuestion.textContent} className="mb-5 block text-sm leading-relaxed text-[var(--st-muted)]" />
+            )}
             {currentQuestion.imageUrl && (
               <div className="mb-5">
                 <img src={currentQuestion.imageUrl} alt="Question illustration" className="max-h-72 max-w-full rounded-xl border border-[var(--st-line)] object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
@@ -438,6 +441,7 @@ const AttemptPage = () => {
                 </div>
                 {!drawMode ? (
                   <RichTextEditor
+                    key={currentQuestion.questionId}
                     value={typedAnswers[currentQuestion.questionId] ?? ""}
                     onChange={(html) => setTypedAnswers((prev) => ({ ...prev, [currentQuestion.questionId]: html }))}
                   />

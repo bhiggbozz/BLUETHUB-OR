@@ -58,7 +58,7 @@ const StudentAssessmentList = () => {
   const [now] = useState(() => Date.now());
 
   const rows = useMemo(
-    () => (list.data ?? []).map((a) => ({ a, status: effectiveStatus(a, now) })),
+    () => [...(list.data ?? [])].reverse().map((a) => ({ a, status: effectiveStatus(a, now) })),
     [list.data, now]
   );
 

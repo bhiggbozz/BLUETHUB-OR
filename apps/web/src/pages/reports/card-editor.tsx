@@ -22,7 +22,7 @@ import {
 import { useAuthContext } from "@/contexts/auth-context";
 import { getErrorMessage } from "@/utils/errors";
 import { reportCardService, type CardEditorDto, type SaveCardBehaviourInput } from "@/services/report-card";
-import { AccessDeniedCard, GENERATOR_ROLES, StatusBadge } from "./shared";
+import { GENERATOR_ROLES, StatusBadge } from "./shared";
 
 const REMARK_MAX = 1000;
 const COMMENT_MAX = 300;
@@ -34,8 +34,9 @@ const CardEditorPage = () => {
   const navigate = useNavigate();
   const { user } = useAuthContext();
   const isApprover = APPROVER_ROLES.includes(user?.roleName ?? "");
+  /** Everyone else on the teacher/admin trees (chiefly SubjectTeacher) can
+   * still open a card to look at it — just not edit remarks/ratings. */
   const isGenerator = GENERATOR_ROLES.includes(user?.roleName ?? "");
-  const canView = isApprover || isGenerator;
 
   const [card, setCard] = useState<CardEditorDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,22 +91,8 @@ const CardEditorPage = () => {
   };
 
   useEffect(() => {
-    if (!canView) {
-      setLoading(false);
-      return;
-    }
     load();
-  }, [cardId, canView]);
-
-  if (!canView) {
-    return (
-      <AccessDeniedCard
-        title="Only admins, head teachers and class teachers can open this card"
-        line="Ask a head teacher or admin if you need access to this page."
-        backTo="/"
-      />
-    );
-  }
+  }, [cardId]);
 
   if (loading) {
     return (
@@ -116,8 +103,9 @@ const CardEditorPage = () => {
   }
   if (!card) return null;
 
+  const isCA = card.cardType === "CA";
   const isDraft = card.status === "Draft";
-  const canSubmit = isDraft && remark.trim().length > 0;
+  const canSubmit = isDraft && (isCA || remark.trim().length > 0);
 
   const handleSave = async () => {
     setSaving(true);
@@ -217,12 +205,17 @@ const CardEditorPage = () => {
           {card.subjects.map((s) => (
             <div key={s.subject} className="flex items-center justify-between border-b border-border py-1.5 text-sm last:border-0">
               <span>{s.subject}{s.hasPendingGrading && <span className="ml-1.5 text-[10px] font-medium text-amber-600">waiting for grading</span>}</span>
-              <span className="font-medium">{s.examMissed ? "Absent" : `${s.total.toFixed(1)} (${s.grade})`}</span>
+              <span className="font-medium">
+                {isCA ? s.caMarks.toFixed(1) : s.examMissed ? "Absent" : `${s.total.toFixed(1)} (${s.grade})`}
+              </span>
             </div>
           ))}
           <div className="flex items-center justify-between pt-2 text-sm font-semibold">
-            <span>Average</span>
-            <span>{card.averageScore != null ? `${card.averageScore.toFixed(1)}%` : "—"}{card.showPosition && card.classPosition != null && ` · Position ${card.classPosition}/${card.classSize}`}</span>
+            <span>{isCA ? "Average CA score" : "Average"}</span>
+            <span>
+              {card.averageScore != null ? `${card.averageScore.toFixed(1)}%` : "—"}
+              {!isCA && card.showPosition && card.classPosition != null && ` · Position ${card.classPosition}/${card.classSize}`}
+            </span>
           </div>
           <p className="text-xs text-muted-foreground">
             Attendance: {card.attendance.total === 0 ? "Not recorded" : `${card.attendance.present} of ${card.attendance.total}`}
@@ -230,71 +223,75 @@ const CardEditorPage = () => {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>Behaviour</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          {card.behaviour.map((b) => {
-            const row = ratings[b.item] ?? { rating: null, comment: "" };
-            return (
-              <div key={b.item} className="space-y-1.5 border-b border-border pb-3 last:border-0">
-                <Label className="text-sm">{b.item}</Label>
-                <div className="flex gap-1">
-                  {Array.from({ length: card.ratingMax }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      disabled={!isDraft}
-                      onClick={() => {
-                        setRatings((prev) => ({ ...prev, [b.item]: { ...row, rating: row.rating === n ? null : n } }));
+      {!isCA && (
+        <Card>
+          <CardHeader><CardTitle>Behaviour</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {card.behaviour.map((b) => {
+              const row = ratings[b.item] ?? { rating: null, comment: "" };
+              return (
+                <div key={b.item} className="space-y-1.5 border-b border-border pb-3 last:border-0">
+                  <Label className="text-sm">{b.item}</Label>
+                  <div className="flex gap-1">
+                    {Array.from({ length: card.ratingMax }, (_, i) => i + 1).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={!(isDraft && isGenerator)}
+                        onClick={() => {
+                          setRatings((prev) => ({ ...prev, [b.item]: { ...row, rating: row.rating === n ? null : n } }));
+                          setCarriedOverItems((prev) => { const next = { ...prev }; delete next[b.item]; return next; });
+                        }}
+                        className={`flex size-7 items-center justify-center rounded-full border text-xs font-semibold transition-colors ${
+                          row.rating != null && n <= row.rating ? "border-chestnut bg-chestnut text-white" : "border-border text-muted-foreground"
+                        } disabled:cursor-not-allowed disabled:opacity-70`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  {carriedOverItems[b.item] && isDraft && isGenerator && (
+                    <p className="text-[11px] italic text-muted-foreground">
+                      Carried over from {card.previousTermBehaviour?.termName} — edit if this term is different.
+                    </p>
+                  )}
+                  {isDraft && isGenerator ? (
+                    <Textarea
+                      value={row.comment}
+                      maxLength={COMMENT_MAX}
+                      placeholder="Comment (optional)"
+                      onChange={(e) => {
+                        setRatings((prev) => ({ ...prev, [b.item]: { ...row, comment: e.target.value } }));
                         setCarriedOverItems((prev) => { const next = { ...prev }; delete next[b.item]; return next; });
                       }}
-                      className={`flex size-7 items-center justify-center rounded-full border text-xs font-semibold transition-colors ${
-                        row.rating != null && n <= row.rating ? "border-chestnut bg-chestnut text-white" : "border-border text-muted-foreground"
-                      } disabled:cursor-not-allowed disabled:opacity-70`}
-                    >
-                      {n}
-                    </button>
-                  ))}
+                    />
+                  ) : (
+                    row.comment && <p className="text-sm text-muted-foreground">{row.comment}</p>
+                  )}
                 </div>
-                {carriedOverItems[b.item] && isDraft && (
-                  <p className="text-[11px] italic text-muted-foreground">
-                    Carried over from {card.previousTermBehaviour?.termName} — edit if this term is different.
-                  </p>
-                )}
-                {isDraft ? (
-                  <Textarea
-                    value={row.comment}
-                    maxLength={COMMENT_MAX}
-                    placeholder="Comment (optional)"
-                    onChange={(e) => {
-                      setRatings((prev) => ({ ...prev, [b.item]: { ...row, comment: e.target.value } }));
-                      setCarriedOverItems((prev) => { const next = { ...prev }; delete next[b.item]; return next; });
-                    }}
-                  />
-                ) : (
-                  row.comment && <p className="text-sm text-muted-foreground">{row.comment}</p>
-                )}
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader><CardTitle>Class teacher's remark</CardTitle></CardHeader>
-        <CardContent className="space-y-1.5">
-          {isDraft ? (
-            <>
-              <Textarea value={remark} maxLength={REMARK_MAX} rows={4} onChange={(e) => setRemark(e.target.value)} placeholder="A hardworking pupil..." />
-              <p className="text-right text-[11px] text-muted-foreground">{remark.length}/{REMARK_MAX}</p>
-            </>
-          ) : (
-            <p className="text-sm text-foreground">{card.classTeacherRemark || "—"}</p>
-          )}
-        </CardContent>
-      </Card>
+      {!isCA && (
+        <Card>
+          <CardHeader><CardTitle>Class teacher's remark</CardTitle></CardHeader>
+          <CardContent className="space-y-1.5">
+            {isDraft && isGenerator ? (
+              <>
+                <Textarea value={remark} maxLength={REMARK_MAX} rows={4} onChange={(e) => setRemark(e.target.value)} placeholder="A hardworking pupil..." />
+                <p className="text-right text-[11px] text-muted-foreground">{remark.length}/{REMARK_MAX}</p>
+              </>
+            ) : (
+              <p className="text-sm text-foreground">{card.classTeacherRemark || "—"}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-      {card.headTeacherRemark && (
+      {!isCA && card.headTeacherRemark && (
         <Card>
           <CardHeader><CardTitle>Head teacher's remark</CardTitle></CardHeader>
           <CardContent><p className="text-sm text-foreground">{card.headTeacherRemark}</p></CardContent>
@@ -311,11 +308,13 @@ const CardEditorPage = () => {
         </Card>
       )}
 
-      {isDraft && (
+      {isDraft && isGenerator && (
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} Save
-          </Button>
+          {!isCA && (
+            <Button variant="outline" onClick={handleSave} disabled={saving}>
+              {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} Save
+            </Button>
+          )}
           <Button
             onClick={handleSubmit}
             disabled={!canSubmit || submitting}
